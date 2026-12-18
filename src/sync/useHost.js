@@ -11,8 +11,9 @@ function load() {
     if (!saved?.fx) return initialState()
     // A refresh pauses the clock and leaves at least a second on it.
     const s = { ...reduce(saved, { type: 'PAUSE', now: Date.now() }) }
-    for (const key of ['classic', 'quick']) {
+    for (const key of ['classic', 'quick', 'millionaire']) {
       if (s[key]?.clock) s[key] = { ...s[key], clock: { ...s[key].clock, left: Math.max(1000, s[key].clock.left) } }
+      if (s[key]?.phoneClock) s[key] = { ...s[key], phoneClock: { ...s[key].phoneClock, left: Math.max(1000, s[key].phoneClock.left) } }
     }
     return s
   } catch {

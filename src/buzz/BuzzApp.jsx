@@ -44,6 +44,7 @@ function tell({ joined, hostOnline, view }, family) {
   if (!hostOnline) return { text: 'Waiting for the host' }
   const c = view?.classic
   if (view?.quick) return { text: 'No buzzers in Quick Five' }
+  if (view?.millionaire) return { text: 'No buzzers in Millionaire' }
   if (!c) return { text: 'Ready. Waiting for the game to start' }
   const player = (f) => c.families[f].players[c.pair % c.families[f].players.length]
   const other = 1 - family

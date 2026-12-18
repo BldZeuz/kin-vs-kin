@@ -37,7 +37,7 @@ function Facade({ hex, trim, lit }) {
 }
 
 // A row house with the family out on its stoop.
-export function FamilyHouse({ family, side, active, hopping, score = true, badge }) {
+export function FamilyHouse({ family, side, active, hopping, score = true, badge, seeds }) {
   const { hex, ink, trim } = paint(family.color)
   const shown = useCountUp(family.score ?? 0)
   const left = side === 0
@@ -62,7 +62,7 @@ export function FamilyHouse({ family, side, active, hopping, score = true, badge
               <div className="absolute -top-12 animate-pop border-[5px] border-[#17100b] bg-mustard px-3 text-[28px] leading-[32px] font-extrabold whitespace-nowrap"
                 style={i === 0 ? { [edge]: 0 } : undefined}>{p}</div>
             )}
-            <Person seed={side * 5 + i + 1} size={92} hop={active === i || hopping} style={{ animationDelay: `${i * 0.13}s` }} />
+            <Person seed={seeds?.[i] ?? (side * 5 + i + 1)} size={92} hop={active === i || hopping} style={{ animationDelay: `${i * 0.13}s` }} />
           </div>
         ))}
       </div>

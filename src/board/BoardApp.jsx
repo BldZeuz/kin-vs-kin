@@ -19,7 +19,7 @@ export default function BoardApp() {
     if (!fresh) return
     if (!view.muted) play(view.fx.type)
     // Animated directly: a CSS class would need a remount to replay.
-    if (['dup', 'strike'].includes(view.fx.type) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (['dup', 'strike', 'wrong'].includes(view.fx.type) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       scene.current.animate([0, -10, 10, -10, 10, 0].map((x) => ({ transform: `translateX(${x}px)` })), 450)
     }
   }, [view])

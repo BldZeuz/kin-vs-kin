@@ -4,6 +4,7 @@ import { FamilyHouse } from '../components/FamilyHouse.jsx'
 import { paint } from '../components/palette.js'
 import { ClassicBoard } from './ClassicBoard.jsx'
 import { QuickBoard } from './QuickBoard.jsx'
+import { MillionaireBoard } from './MillionaireBoard.jsx'
 
 const PAPER = ['#c8331f', '#e6a91f', '#fbf5e6', '#2f7a5b', '#4b86bd']
 const Confetti = () => (
@@ -62,16 +63,19 @@ function Champions({ view }) {
 
 // The whole TV picture, drawn at 1600x900. The host's preview uses it too.
 export function BoardScene({ view, at, muted, sceneRef }) {
-  const { classic, quick } = view ?? {}
+  const { classic, quick, millionaire } = view ?? {}
+  const millionaireConfetti = millionaire?.phase === 'over' && (millionaire.won || millionaire.payout?.amount > 0 || Boolean(millionaire.payout?.label))
   return (
     <>
-      <Scenery board={classic?.phase !== 'over'} />
+      <Scenery board={classic?.phase !== 'over' && millionaire?.phase !== 'over'} />
       <div ref={sceneRef} className="absolute inset-0">
         {classic?.phase === 'over' ? <Champions view={classic} />
           : classic ? <ClassicBoard view={classic} fx={view.fx} at={at} muted={muted} />
-            : quick ? <QuickBoard view={quick} at={at} muted={muted} /> : <Lobby />}
+            : quick ? <QuickBoard view={quick} at={at} muted={muted} />
+              : millionaire ? <MillionaireBoard view={millionaire} at={at} muted={muted} />
+                : <Lobby />}
       </div>
-      {quick?.won && <Confetti />}
+      {(quick?.won || millionaireConfetti) && <Confetti />}
     </>
   )
 }

@@ -43,3 +43,50 @@ describe('what the TV can see', () => {
     expect(seen(run(s, { type: 'Q_START' }, answer('later')[0]))).not.toMatch(/typed|later/)
   })
 })
+
+describe('millionaire visibility', () => {
+  const mkQ = (id, correct = 2) => ({
+    id, tier: 1, question: `Prompt-${id}`,
+    options: [`opt-${id}-0`, `opt-${id}-1`, `opt-${id}-2`, `opt-${id}-3`],
+    correct, note: `secret-note-${id}`,
+  })
+  const start = run(initialState(), {
+    type: 'START_MILLIONAIRE',
+    player: { name: 'Leo', color: 'bottle', seed: 1 },
+    currency: '₱',
+    ladder: [
+      { amount: 50, label: '', safe: false },
+      { amount: 100, label: '', safe: true },
+    ],
+    questions: [mkQ('m1', 2), mkQ('m2', 0)],
+    backups: { 1: [mkQ('mb', 1)], 2: [], 3: [] },
+  })
+
+  it('hides future questions, backups, host notes, and unrevealed options', () => {
+    const intro = seen(start)
+    expect(intro).not.toMatch(/Prompt-m1|Prompt-m2|Prompt-mb|opt-m1|secret-note|backups/)
+    expect(publicState(start, 0).millionaire.correct).toBe(null)
+
+    const partial = run(start, { type: 'M_SHOW_QUESTION', showAll: false }, { type: 'M_REVEAL_OPTION' })
+    const pText = seen(partial)
+    expect(pText).toMatch(/Prompt-m1/)
+    expect(pText).toMatch(/opt-m1-0/)
+    expect(pText).not.toMatch(/opt-m1-[123]|Prompt-m2|Prompt-mb|secret-note|backups/)
+    expect(publicState(partial, 0).millionaire.correct).toBe(null)
+
+    const locked = run(partial, { type: 'M_REVEAL_OPTION', all: true }, { type: 'M_SELECT', index: 1 })
+    expect(publicState(locked, 0).millionaire.correct).toBe(null)
+    expect(seen(locked)).not.toMatch(/secret-note|Prompt-m2|Prompt-mb/)
+  })
+
+  it('reveals correct answer only after result or walk-away reveal, and hides on undo', () => {
+    const base = run(start, { type: 'M_SHOW_QUESTION' }, { type: 'M_SELECT', index: 1 })
+    const res = run(base, { type: 'M_REVEAL_RESULT' })
+    expect(publicState(res, 0).millionaire.correct).toBe(2)
+    expect(publicState(run(res, { type: 'UNDO' }), 0).millionaire.correct).toBe(null)
+
+    const walked = run(base, { type: 'M_WALK' })
+    expect(publicState(walked, 0).millionaire.correct).toBe(null)
+    expect(publicState(run(walked, { type: 'M_REVEAL_WALK_ANSWER' }), 0).millionaire.correct).toBe(2)
+  })
+})

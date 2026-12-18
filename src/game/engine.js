@@ -1,20 +1,17 @@
 // All game rules, as one pure reducer. Every action may carry `now` (ms).
+import { newClock, clockLeft, stop, go } from './clock.js'
 import { normalize } from './match.js'
+import { MILLIONAIRE_UNDOABLE, millionaireStep, startMillionaire } from './millionaire.js'
 
+export { clockLeft }
 export const MULTIPLIERS = [1, 2, 3]
 export const TURN_MS = 20000
 export const QUICK_MS = [20000, 25000]
 export const QUICK_TARGET = 200
 const MAX_UNDO = 40
 
-// ---- clock ----------------------------------------------------------------
-const newClock = (total, now) => ({ total, left: total, since: now })
-export const clockLeft = (c, now) => (!c ? 0 : c.since === null ? c.left : Math.max(0, c.left - (now - c.since)))
-const stop = (c, now) => c && { ...c, left: clockLeft(c, now), since: null }
-const go = (c, now) => c && (c.since === null ? { ...c, since: now } : c)
-
 export const initialState = () => ({
-  screen: 'menu', classic: null, quick: null, muted: false, fx: { id: 0, type: null }, past: [],
+  screen: 'menu', classic: null, quick: null, millionaire: null, muted: false, fx: { id: 0, type: null }, past: [],
 })
 
 // ---- main game --------------------------------------------------------------
@@ -197,9 +194,17 @@ const UNDOABLE = new Set(['BUZZ', 'RULE', 'CHOOSE', 'REVEAL_NEXT', 'NEXT', 'SHOW
 const withFx = (s, type) => (type ? { ...s, fx: { id: s.fx.id + 1, type } } : s)
 
 function onClock(s, fn) {
-  const key = s.screen === 'quick' ? 'quick' : 'classic'
-  return s[key]?.clock ? { ...s, [key]: { ...s[key], clock: fn(s[key].clock) } } : s
+  const key = s.screen
+  if (key === 'menu' || !s[key]) return s
+  const game = s[key]
+  if (key === 'millionaire' && game.phoneClock) {
+    return { ...s, [key]: { ...game, phoneClock: fn(game.phoneClock) } }
+  }
+  return game.clock ? { ...s, [key]: { ...game, clock: fn(game.clock) } } : s
 }
+
+const STEPPERS = { classic: classicStep, quick: quickStep, millionaire: millionaireStep }
+const isUndoable = (type) => UNDOABLE.has(type) || MILLIONAIRE_UNDOABLE.has(type)
 
 export function reduce(s, a) {
   const now = a.now ?? 0
@@ -208,6 +213,8 @@ export function reduce(s, a) {
       return withFx({ ...s, screen: 'classic', classic: startClassic(a), past: [] }, 'flop')
     case 'START_QUICK':
       return withFx({ ...s, screen: 'quick', quick: startQuick(a), past: [] }, 'flop')
+    case 'START_MILLIONAIRE':
+      return withFx({ ...s, screen: 'millionaire', millionaire: startMillionaire(a), past: [] }, 'flop')
     case 'QUIT':
       return { ...initialState(), muted: s.muted, fx: { id: s.fx.id + 1, type: null } }
     case 'MUTE':
@@ -219,16 +226,27 @@ export function reduce(s, a) {
     case 'UNDO': {
       if (!s.past.length) return s
       const back = { ...s, ...s.past.at(-1), past: s.past.slice(0, -1) }
+      if (back.screen === 'millionaire' && back.millionaire) {
+        const m = back.millionaire
+        return withFx({
+          ...back,
+          millionaire: {
+            ...m,
+            clock: m.clock ? { ...m.clock, since: null } : null,
+            phoneClock: m.phoneClock ? { ...m.phoneClock, since: null } : null,
+          },
+        }, 'flop')
+      }
       return withFx(onClock(back, (c) => ({ ...c, left: c.total, since: null })), 'flop')
     }
   }
-  const key = s.screen === 'quick' ? 'quick' : 'classic'
-  if (!s[key]) return s
-  const result = (key === 'quick' ? quickStep : classicStep)(s[key], a, now)
+  const key = s.screen
+  if (key === 'menu' || !s[key] || !STEPPERS[key]) return s
+  const result = STEPPERS[key](s[key], a, now)
   if (!result) return s
   const [next, fx] = result
-  const past = UNDOABLE.has(a.type)
-    ? [...s.past, { classic: s.classic, quick: s.quick }].slice(-MAX_UNDO)
+  const past = isUndoable(a.type)
+    ? [...s.past, { classic: s.classic, quick: s.quick, millionaire: s.millionaire }].slice(-MAX_UNDO)
     : ['Q_START', 'Q_HANDOFF'].includes(a.type) ? [] : s.past
   return withFx({ ...s, [key]: next, past }, fx)
 }

@@ -1,6 +1,7 @@
 // Builds the only data the TV ever receives. It copies allowed fields one by
 // one, so anything new in the game state stays private unless added here.
 import { bankOf, clockLeft, currentSurvey, multiplier, quickPoints, quickTotal, rowShown } from '../game/engine.js'
+import { currentPayout, currentQuestion, safePayout } from '../game/millionaire.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
 
@@ -54,6 +55,42 @@ function quickView(q, now) {
   }
 }
 
+function millionaireView(m, now) {
+  const q = currentQuestion(m)
+  const showCorrect = m.phase === 'result' || m.phase === 'over' || (m.phase === 'walked' && m.revealWalkAnswer)
+  const options = [0, 1, 2, 3].map((i) => {
+    if (m.phase === 'intro' || i >= m.shownOptions) return null
+    return { text: q.options[i], eliminated: m.eliminated.includes(i) }
+  })
+  return {
+    phase: m.phase,
+    player: { name: m.player.name, color: m.player.color, seed: m.player.seed },
+    currency: m.currency,
+    rung: m.rung,
+    cleared: m.cleared,
+    won: m.won,
+    payout: m.payout,
+    currentPayout: currentPayout(m),
+    safePayout: safePayout(m),
+    ladder: m.ladder.map(({ amount, label, safe }) => ({ amount, label, safe })),
+    question: m.phase === 'intro' ? null : q.question,
+    options,
+    selected: m.selected,
+    correct: showCorrect ? q.correct : null,
+    lastOutcome: m.lastOutcome,
+    revealWalkAnswer: m.revealWalkAnswer,
+    lifelines: {
+      fifty: { ...m.lifelines.fifty },
+      phone: { ...m.lifelines.phone },
+      audience: { ...m.lifelines.audience },
+      switchQ: { ...m.lifelines.switchQ },
+    },
+    audience: m.audience?.shown ? m.audience.percents : null,
+    clock: publicClock(m.clock, now),
+    phoneClock: publicClock(m.phoneClock, now),
+  }
+}
+
 export function publicState(s, now) {
   return {
     screen: s.screen,
@@ -61,5 +98,6 @@ export function publicState(s, now) {
     fx: { id: s.fx.id, type: s.fx.type },
     classic: s.screen === 'classic' && s.classic ? classicView(s.classic, now) : null,
     quick: s.screen === 'quick' && s.quick ? quickView(s.quick, now) : null,
+    millionaire: s.screen === 'millionaire' && s.millionaire ? millionaireView(s.millionaire, now) : null,
   }
 }

@@ -53,6 +53,19 @@ const SOUNDS = {
   tick: () => noise(0, 0.03, 2600, 0.3),
   award: () => { pluck([392, 587, 494, 784], 0.1); knock(0.45) },
   win: () => { pluck([392, 494, 440, 587, 523, 784, 988], 0.13); [0.9, 1.05, 1.2].forEach(knock) },
+  lock: () => {
+    note(110, 0, 0.55, { type: 'sawtooth', vol: 0.08, to: 104 })
+    note(165, 0.05, 0.5, { type: 'triangle', vol: 0.18 })
+    knock(0)
+  },
+  lifeline: () => pluck([523, 659, 784, 1047], 0.07),
+  safe: () => { pluck([392, 494, 587, 784, 988], 0.09); knock(0.5) },
+  wrong: () => {
+    note(196, 0, 0.45, { type: 'sawtooth', vol: 0.12, to: 110 })
+    note(131, 0.18, 0.55, { type: 'triangle', vol: 0.3, to: 82 })
+    noise(0, 0.25, 600, 0.5)
+  },
+  walk: () => { pluck([330, 392, 494, 523], 0.12) },
 }
 
 export function play(type) {
