@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: kin-vs-kin
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run serve
+    healthCheckPath: /healthz
+    envVars:
+      # Render asks for these once, when you create the Blueprint.
+      - key: HOST_CODE
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

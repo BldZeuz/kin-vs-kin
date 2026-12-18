@@ -1,0 +1,78 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { initialState, reduce } from '../game/engine.js'
+import { connect } from './socket.js'
+import { publicState } from './publicState.js'
+
+const SAVE = 'kvk-game'
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE))
+    if (!saved?.fx) return initialState()
+    // A refresh pauses the clock and leaves at least a second on it.
+    const s = { ...reduce(saved, { type: 'PAUSE', now: Date.now() }) }
+    for (const key of ['classic', 'quick']) {
+      if (s[key]?.clock) s[key] = { ...s[key], clock: { ...s[key].clock, left: Math.max(1000, s[key].clock.left) } }
+    }
+    return s
+  } catch {
+    return initialState()
+  }
+}
+
+export function useGame() {
+  const [state, send] = useReducer(reduce, undefined, load)
+  useEffect(() => { localStorage.setItem(SAVE, JSON.stringify(state)) }, [state])
+  const dispatch = useCallback((action) => send({ ...action, now: Date.now() }), [])
+  return [state, dispatch]
+}
+
+// Finds the host code: automatic on the computer running the game.
+export function useHostCode() {
+  const [code, setCode] = useState(null)
+  const [needed, setNeeded] = useState(false)
+  const save = useCallback((c) => {
+    if (c) sessionStorage.setItem('kvk-code', c)
+    else sessionStorage.removeItem('kvk-code')
+    setCode(c)
+    setNeeded(!c)
+  }, [])
+  useEffect(() => {
+    fetch('/api/host-code')
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((r) => save(r.code))
+      .catch(() => save(sessionStorage.getItem('kvk-code')))
+  }, [save])
+  return { code, needed, save }
+}
+
+export function useHostSync(state, code, onWrongCode) {
+  const [status, setStatus] = useState({ online: false, boards: 0, replaced: false })
+  const socket = useRef(null)
+  const latest = useRef(state)
+  useEffect(() => { latest.current = state }, [state])
+
+  useEffect(() => {
+    if (!code) return
+    const push = () => socket.current.send({ type: 'state', state: publicState(latest.current, Date.now()) })
+    socket.current = connect('host', {
+      onOpen: (ws) => ws.send(JSON.stringify({ type: 'hello', code })),
+      onMessage: (m) => {
+        if (m.type === 'welcome') { setStatus((s) => ({ ...s, online: true })); push() }
+        if (m.type === 'boards') setStatus((s) => ({ ...s, boards: m.count }))
+      },
+      onClose: (refused) => {
+        setStatus((s) => ({ ...s, online: false, replaced: refused === 'replaced' }))
+        if (refused === 'wrong code') onWrongCode()
+      },
+    })
+    // Keeps a free Render service awake while a game is being hosted.
+    const awake = setInterval(() => socket.current.send({ type: 'ping' }), 60000)
+    return () => { clearInterval(awake); socket.current.close() }
+  }, [code, onWrongCode])
+
+  useEffect(() => {
+    socket.current?.send({ type: 'state', state: publicState(state, Date.now()) })
+  }, [state])
+  return status
+}

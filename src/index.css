@@ -1,0 +1,69 @@
+@import 'tailwindcss';
+@import '@fontsource/shrikhand/400.css';
+@import '@fontsource/barlow-semi-condensed/500.css';
+@import '@fontsource/barlow-semi-condensed/700.css';
+@import '@fontsource/barlow-semi-condensed/800.css';
+
+@theme {
+  --font-sign: 'Shrikhand', serif;
+  --font-body: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+
+  --color-tomato: #c8331f;
+  --color-mustard: #e6a91f;
+  --color-bottle: #1f4d3a;
+  --color-chalk: #fbf5e6;
+  --color-bark: #2e1d14;
+  --color-ply: #d8ac72;
+  --color-plydark: #b98a50;
+  --color-night: #16323f;
+  --color-blue: #2b5c8a;
+  --color-plum: #70355a;
+  --color-street: #2c353b;
+
+  --animate-sway: sway 5s ease-in-out infinite alternate;
+  --animate-drop: drop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  --animate-splat: splat 1.5s ease-out both;
+  --animate-stick: stick 0.35s cubic-bezier(0.2, 1.8, 0.5, 1) both;
+  --animate-hop: hop 0.6s ease-in-out infinite alternate;
+  --animate-press: press 0.35s ease-out;
+  --animate-fall: fall linear infinite;
+  --animate-twinkle: twinkle 3.2s steps(2, jump-none) infinite alternate;
+  --animate-pop: pop 0.3s cubic-bezier(0.2, 1.6, 0.5, 1) both;
+  --animate-unroll: unroll 0.5s ease-out both;
+
+  @keyframes sway { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+  @keyframes drop { from { transform: translateY(-120%) rotate(-5deg); } to { transform: none; } }
+  @keyframes splat {
+    0% { transform: translateY(60vh) scale(0.2) rotate(-90deg); opacity: 1; }
+    22% { transform: scale(1.15, 0.9); }
+    32%, 75% { transform: scale(1); opacity: 1; }
+    100% { transform: translateY(70px) scale(1, 1.15); opacity: 0; }
+  }
+  @keyframes stick { from { transform: scale(0); } to { transform: none; } }
+  @keyframes hop { from { transform: none; } to { transform: translateY(-14px); } }
+  @keyframes press { 40% { transform: translateY(8px) scaleY(0.85); } }
+  @keyframes fall {
+    from { transform: translateY(-40px) rotate(0); }
+    to { transform: translateY(960px) rotate(680deg); }
+  }
+  @keyframes twinkle { from { opacity: 1; } to { opacity: 0.55; } }
+  @keyframes pop { from { transform: scale(0.8); } to { transform: none; } }
+  @keyframes unroll { from { transform: scaleX(0); } to { transform: none; } }
+}
+
+@layer base {
+  html, body, #root { min-height: 100vh; }
+  body { @apply bg-chalk text-bark font-body font-medium antialiased; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-blue); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .motion-only { display: none !important; }
+  .splat-once { animation: none !important; opacity: 0; }
+}
