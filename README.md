@@ -23,6 +23,13 @@ Typed answers, hidden answers and AI rulings are never sent to the board.
 - One site runs one game at a time. Anyone with the link can watch the board; only the host code can control it.
 - The game itself is saved in the host's browser, so a server restart does not lose it.
 
+## Phone buzzers
+1. On the host screen press **Phone buzzers**.
+2. Scan the code with two phones and tap a family on each. At home, both phones must be on the same Wi-Fi as this computer.
+3. The buttons go live when the question appears. The first press to arrive wins and locks the other out.
+
+`A` and `L` still work, and **Undo** takes back a wrong buzz. Set the phones to keep their screens on; on Render the page does this itself where the browser allows it.
+
 ## Games
 - **Typical Game:** three rounds (points x1, x2, x3) with face-offs, strikes, steals and a tie-breaker.
 - **Quick Five:** the fast-money round. Five questions in 20 seconds, then the same five for a second player in 25. Reach 200 together.

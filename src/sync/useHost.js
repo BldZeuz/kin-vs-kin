@@ -46,8 +46,8 @@ export function useHostCode() {
   return { code, needed, save }
 }
 
-export function useHostSync(state, code, onWrongCode) {
-  const [status, setStatus] = useState({ online: false, boards: 0, replaced: false })
+export function useHostSync(state, code, onWrongCode, dispatch) {
+  const [status, setStatus] = useState({ online: false, boards: 0, buzzers: [0, 0], replaced: false })
   const socket = useRef(null)
   const latest = useRef(state)
   useEffect(() => { latest.current = state }, [state])
@@ -59,6 +59,8 @@ export function useHostSync(state, code, onWrongCode) {
       onOpen: (ws) => ws.send(JSON.stringify({ type: 'hello', code })),
       onMessage: (m) => {
         if (m.type === 'welcome') { setStatus((s) => ({ ...s, online: true })); push() }
+        if (m.type === 'buzz') dispatch({ type: 'BUZZ', family: m.family })
+        if (m.type === 'buzzers') setStatus((s) => ({ ...s, buzzers: m.counts }))
         if (m.type === 'boards') setStatus((s) => ({ ...s, boards: m.count }))
       },
       onClose: (refused) => {
@@ -69,7 +71,7 @@ export function useHostSync(state, code, onWrongCode) {
     // Keeps a free Render service awake while a game is being hosted.
     const awake = setInterval(() => socket.current.send({ type: 'ping' }), 60000)
     return () => { clearInterval(awake); socket.current.close() }
-  }, [code, onWrongCode])
+  }, [code, onWrongCode, dispatch])
 
   useEffect(() => {
     socket.current?.send({ type: 'state', state: publicState(state, Date.now()) })

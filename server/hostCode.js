@@ -1,4 +1,4 @@
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
+import { createHash, randomInt, scryptSync, timingSafeEqual } from 'node:crypto'
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const HOSTED_MIN = 10
@@ -13,6 +13,11 @@ export function resolveHostCode(value, hosted) {
   }
   return code
 }
+
+// Phones join with this short code. It comes from the host code, so it survives a
+// restart; scrypt makes it impractical to work backwards to the host code.
+export const buzzCodeFor = (hostCode) =>
+  Array.from(scryptSync(hostCode, 'kin-vs-kin buzzers', 5), (b) => LETTERS[b % LETTERS.length]).join('')
 
 const hash = (v) => createHash('sha256').update(String(v ?? '')).digest()
 export const sameCode = (a, b) => timingSafeEqual(hash(a), hash(b))

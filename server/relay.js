@@ -1,18 +1,39 @@
-// Passes the host's public game state to every TV. Boards can only listen.
+// Passes the host's public game state to every TV and phone buzzer.
+// Boards can only listen; a buzzer can only say "buzz" for its family.
 import { WebSocketServer, WebSocket } from 'ws'
 import { sameCode } from './hostCode.js'
 
 const send = (ws, msg) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(msg))
 
-export function createRelay(server, { hostCode, now = Date.now }) {
+export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
   const boards = new Set()
+  const buzzers = new Map() // socket -> family 0 or 1, or null while choosing
   let host = null
   let last = null
 
   const tellHost = () => host && send(host, { type: 'boards', count: boards.size })
   const stateMessage = () => ({ type: 'state', state: last?.state ?? null, age: last ? now() - last.at : 0, hostOnline: Boolean(host) })
-  const tellBoards = () => boards.forEach((b) => send(b, stateMessage()))
+  const tellBoards = () => [...boards, ...buzzers.keys()].forEach((b) => send(b, stateMessage()))
+  const tellBuzzers = () => host && send(host, { type: 'buzzers', counts: [0, 1].map((f) => [...buzzers.values()].filter((x) => x === f).length) })
+
+  function addBuzzer(ws) {
+    ws.on('message', (raw) => {
+      let msg
+      try { msg = JSON.parse(raw) } catch { return }
+      if (msg?.type === 'join' && [0, 1, null].includes(msg.family)) {
+        if (!sameCode(msg.code, buzzCode)) return void setTimeout(() => ws.close(4003, 'wrong code'), 500)
+        buzzers.set(ws, msg.family)
+        send(ws, { type: 'joined' })
+        send(ws, stateMessage())
+        tellBuzzers()
+      } else if (msg?.type === 'buzz' && (buzzers.get(ws) ?? null) !== null && last?.state?.classic?.phase === 'buzz') {
+        // Passed on in order of arrival. The host's game takes the first and ignores the rest.
+        if (host) send(host, { type: 'buzz', family: buzzers.get(ws) })
+      }
+    })
+    ws.on('close', () => { if (buzzers.delete(ws)) tellBuzzers() })
+  }
 
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://x')
@@ -21,6 +42,7 @@ export function createRelay(server, { hostCode, now = Date.now }) {
       ws.on('error', () => {})
       ws.alive = true
       ws.on('pong', () => { ws.alive = true })
+      if (url.searchParams.get('role') === 'buzzer') return addBuzzer(ws)
       if (url.searchParams.get('role') !== 'host') {
         boards.add(ws)
         send(ws, stateMessage())
@@ -37,6 +59,7 @@ export function createRelay(server, { hostCode, now = Date.now }) {
           if (host && host !== ws) host.close(4001, 'replaced')
           host = ws
           send(ws, { type: 'welcome' })
+          tellBuzzers()
           tellHost()
           tellBoards()
         } else if (msg.type === 'state' && ws === host) {

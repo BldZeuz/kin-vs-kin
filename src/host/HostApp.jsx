@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useGame, useHostCode, useHostSync } from '../sync/useHost.js'
+import { BuzzerSetup } from './BuzzerSetup.jsx'
 import { HostClassic } from './HostClassic.jsx'
 import { HostQuick } from './HostQuick.jsx'
 import { Menu } from './Menu.jsx'
@@ -32,6 +33,7 @@ function TopBar({ state, dispatch, status, info }) {
           {!status.online ? 'Connecting...' : status.boards ? `${status.boards} TV board${status.boards > 1 ? 's' : ''} connected` : 'No TV board connected'}
           {info && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
         </span>
+        {info && <BuzzerSetup info={info} counts={status.buzzers} families={state.classic?.families} />}
         {playing && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
         <Btn aria-pressed={state.muted} onClick={() => dispatch({ type: 'MUTE' })}>{state.muted ? 'Sound is off' : 'Sound is on'}</Btn>
         {playing && !leaving && <Btn onClick={() => setLeaving(true)}>Quit game</Btn>}
@@ -49,7 +51,7 @@ export default function HostApp() {
   const [wrong, setWrong] = useState(false)
   const forget = useCallback(() => { setWrong(true); save(null) }, [save])
   const [state, dispatch] = useGame()
-  const status = useHostSync(state, code, forget)
+  const status = useHostSync(state, code, forget, dispatch)
   const [info, setInfo] = useState(null)
   const [quickNames, setQuickNames] = useState(null)
 
@@ -83,7 +85,7 @@ export default function HostApp() {
       <main>
         {state.screen === 'menu' || quickNames ? <Menu dispatch={act} quickNames={quickNames} cancelQuick={() => setQuickNames(null)} />
           : state.screen === 'quick' ? <HostQuick state={state} dispatch={dispatch} code={code} ai={ai} />
-            : <HostClassic state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
+            : <HostClassic buzzers={status.buzzers} state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
       </main>
     </div>
   )

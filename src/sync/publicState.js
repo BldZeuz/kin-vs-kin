@@ -18,6 +18,7 @@ function classicView(c, now) {
     bank: bankOf(c),
     strikes: c.strikes,
     pair: c.pair,
+    first: c.first,
     answering: c.answering,
     winner: c.winner,
     control: c.control,

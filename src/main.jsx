@@ -5,7 +5,9 @@ import './index.css'
 // Loaded separately so the TV never downloads the questions file.
 const BoardApp = lazy(() => import('./board/BoardApp.jsx'))
 const HostApp = lazy(() => import('./host/HostApp.jsx'))
-const Screen = window.location.pathname.startsWith('/board') ? BoardApp : HostApp
+const BuzzApp = lazy(() => import('./buzz/BuzzApp.jsx'))
+const at = (path) => window.location.pathname.startsWith(path)
+const Screen = at('/board') ? BoardApp : at('/buzz') ? BuzzApp : HostApp
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

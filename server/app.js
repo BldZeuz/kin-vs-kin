@@ -3,7 +3,7 @@ import http from 'node:http'
 import os from 'node:os'
 import { createJudge, validItems } from './judge.js'
 import { createRelay } from './relay.js'
-import { sameCode } from './hostCode.js'
+import { buzzCodeFor, sameCode } from './hostCode.js'
 
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 const LOCAL_NAME = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
@@ -14,8 +14,9 @@ export const lanAddresses = () =>
 export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, fetchImpl, timeoutMs }) {
   const app = express()
   const server = http.createServer(app)
+  const buzzCode = buzzCodeFor(hostCode)
   const judge = createJudge({ apiKey, model, fetchImpl, timeoutMs })
-  const relay = createRelay(server, { hostCode })
+  const relay = createRelay(server, { hostCode, buzzCode })
   app.disable('x-powered-by')
   app.use(express.json({ limit: '20kb' }))
 
@@ -33,8 +34,8 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
 
   app.get('/api/info', hostOnly, (req, res) => {
     const { port } = server.address()
-    const boards = hosted ? [publicUrl && `${publicUrl}/board`].filter(Boolean) : lanAddresses().map((ip) => `http://${ip}:${port}/board`)
-    res.json({ ai: Boolean(apiKey), hosted, boards })
+    const sites = hosted ? [publicUrl].filter(Boolean) : lanAddresses().map((ip) => `http://${ip}:${port}`)
+    res.json({ ai: Boolean(apiKey), hosted, buzzCode, boards: sites.map((s) => `${s}/board`), buzzers: sites.map((s) => `${s}/buzz`) })
   })
   app.post('/api/judge', hostOnly, async (req, res) => {
     if (!validItems(req.body?.items)) return res.status(400).json({ ok: false, reason: 'bad-request' })

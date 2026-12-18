@@ -9,7 +9,7 @@ function HowToPlay() {
       <summary className="text-xl font-bold">How to play and set up the TV</summary>
       <div className="mt-4 grid max-w-4xl gap-x-10 gap-y-5 text-lg md:grid-cols-2">
         <div><h2 className="font-bold">Set up the TV</h2><p>Open the board address in the TV&rsquo;s browser, or connect by HDMI and set Windows display mode to <b>Extend</b>, not Duplicate. Press &ldquo;Open TV board&rdquo;, drag that window to the TV, then press &ldquo;Start board&rdquo; on it. What you type stays on this screen.</p></div>
-        <div><h2 className="font-bold">Face-off</h2><p>Read the question aloud. Press <kbd>A</kbd> or <kbd>L</kbd> for whoever calls first. The higher answer wins and chooses to play or pass.</p></div>
+        <div><h2 className="font-bold">Face-off</h2><p>Read the question aloud. Two phones can be the buzzers: press &ldquo;Phone buzzers&rdquo; at the top and scan the code. Without phones, press <kbd>A</kbd> or <kbd>L</kbd> for whoever calls first. The higher answer wins and chooses to play or pass.</p></div>
         <div><h2 className="font-bold">Rounds</h2><p>Type each answer and press Enter to check it, then Enter again to confirm. Three strikes gives the other family one chance to steal the bank.</p></div>
         <div><h2 className="font-bold">Quick Five</h2><p>20 seconds for the first player, 25 for the second. Send the second player out of the room first. Repeated answers must be changed.</p></div>
         <p className="md:col-span-2">The questions and points were written for this game. The points are invented for fun, not results from a real poll.</p>

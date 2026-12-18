@@ -6,7 +6,7 @@ import { AnswerBox } from './AnswerBox.jsx'
 import { TvPreview } from './TvPreview.jsx'
 import { Btn, HostClock } from './ui.jsx'
 
-function Prompt({ c, dispatch, onQuick, code, ai }) {
+function Prompt({ c, buzzers, dispatch, onQuick, code, ai }) {
   const name = (i) => c.families[i].name
   const at = (i) => c.families[i].players[c.pair % c.families[i].players.length]
   useEffect(() => {
@@ -35,6 +35,9 @@ function Prompt({ c, dispatch, onQuick, code, ai }) {
       return (
         <>
           <h2 className={title}>Who called first?</h2>
+          {buzzers.some(Boolean) && (
+            <p className="mt-1 text-lg" role="status">{buzzers.every(Boolean) ? 'Both phone buzzers are live. You can also tap here.' : `Only the ${name(buzzers[0] ? 0 : 1)} buzzer is connected. Tap here for the other family.`}</p>
+          )}
           <div className="mt-5 grid grid-cols-2 gap-4">
             {[0, 1].map((i) => {
               const { hex, ink } = paint(c.families[i].color)
@@ -138,7 +141,7 @@ function AnswerSheet({ c, survey, dispatch }) {
   )
 }
 
-export function HostClassic({ state, dispatch, code, ai, onQuick }) {
+export function HostClassic({ state, buzzers, dispatch, code, ai, onQuick }) {
   const c = state.classic
   const survey = currentSurvey(c)
   const playing = c.phase === 'play'
@@ -156,7 +159,7 @@ export function HostClassic({ state, dispatch, code, ai, onQuick }) {
           </div>
           <div className="pt-5">
             {c.clock && <div className="mb-4"><HostClock clock={c.clock} dispatch={dispatch} onExpire={expire} /></div>}
-            <Prompt c={c} dispatch={dispatch} onQuick={onQuick} code={code} ai={ai} />
+            <Prompt c={c} buzzers={buzzers} dispatch={dispatch} onQuick={onQuick} code={code} ai={ai} />
           </div>
         </section>
         <aside className="lg:row-span-2">

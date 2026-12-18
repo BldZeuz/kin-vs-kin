@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { createServer } from '../server/app.js'
 import { createJudge, validItems } from '../server/judge.js'
-import { resolveHostCode } from '../server/hostCode.js'
+import { buzzCodeFor, resolveHostCode } from '../server/hostCode.js'
 
 const items = [{ question: 'Name a vehicle.', guess: 'hatchback', answers: ['Car', 'Boat'] }]
 const reply = (content, status = 200) => ({ ok: status < 400, status, json: async () => ({ choices: [{ message: { content } }] }) })
@@ -96,6 +96,45 @@ describe('screens', () => {
     say(host, { type: 'state', state: { v: 2 } })
     await hasState(board, 2)
     expect(board.log.some((m) => m.state?.v > 60)).toBe(false)
+  })
+  it('passes buzzes on in order, only during a face-off', async () => {
+    const code = buzzCodeFor('GOOD22')
+    const [host, one, two] = [await open('host'), await open('buzzer'), await open('buzzer')]
+    say(host, { type: 'hello', code: 'GOOD22' })
+    const phase = (p) => say(host, { type: 'state', state: { v: p, classic: { phase: p } } })
+    phase('intro')
+    say(one, { type: 'join', code, family: 0 })
+    say(two, { type: 'join', code, family: 1 })
+    await vi.waitFor(() => expect(host.log.at(-1)).toEqual({ type: 'buzzers', counts: [1, 1] }))
+    await hasState(two, 'intro')
+    say(one, { type: 'buzz' }) // too early
+    say(one, { type: 'state', state: { v: 99 } }) // not allowed
+    phase('buzz')
+    await hasState(two, 'buzz')
+    say(two, { type: 'buzz' })
+    const buzzes = () => host.log.filter((m) => m.type === 'buzz').map((m) => m.family)
+    await vi.waitFor(() => expect(buzzes()).toEqual([1]))
+    say(one, { type: 'buzz' })
+    await vi.waitFor(() => expect(buzzes()).toEqual([1, 0]))
+    expect(two.log.some((m) => m.state?.v === 99)).toBe(false)
+    one.close()
+    await vi.waitFor(() => expect(host.log.at(-1)).toEqual({ type: 'buzzers', counts: [0, 1] }))
+  })
+  it('turns away a phone with a wrong code, or one that never joined', async () => {
+    const [host, phone] = [await open('host'), await open('buzzer')]
+    say(host, { type: 'hello', code: 'GOOD22' })
+    say(host, { type: 'state', state: { v: 1, classic: { phase: 'buzz' } } })
+    const closed = new Promise((r) => phone.once('close', r))
+    say(phone, { type: 'buzz' })
+    say(phone, { type: 'join', code: 'GOOD22', family: 0 })
+    expect(await closed).toBe(4003)
+    expect(phone.log).toEqual([])
+    expect(host.log.some((m) => m.type === 'buzz')).toBe(false)
+  })
+  it('keeps the same buzzer code after a restart', () => {
+    expect(buzzCodeFor('GOOD22')).toMatch(/^[A-Z2-9]{5}$/)
+    expect(buzzCodeFor('GOOD22')).toBe(buzzCodeFor('GOOD22'))
+    expect(buzzCodeFor('GOOD22')).not.toBe(buzzCodeFor('GOOD23'))
   })
   it('replaces an older host window', async () => {
     const one = await open('host')
