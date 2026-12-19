@@ -40,11 +40,11 @@ const BLOCKS = [
 ]
 
 // A city block after sunset. Shapes run past the stage so odd screen sizes have no bars.
-export function Scenery({ board = true }) {
+export function Scenery({ board = true, moon = true }) {
   return (
     <svg viewBox="0 0 1600 900" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
       <rect x="-3000" y="-3000" width="7600" height="3800" fill="#16323f" />
-      <circle cx="1130" cy="150" r="62" fill="#f3e3b5" /><circle cx="1108" cy="136" r="10" fill="#dcc88f" /><circle cx="1146" cy="170" r="15" fill="#dcc88f" />
+      {moon && <><circle cx="1130" cy="150" r="62" fill="#f3e3b5" /><circle cx="1108" cy="136" r="10" fill="#dcc88f" /><circle cx="1146" cy="170" r="15" fill="#dcc88f" /></>}
       <g fill="#c9dcd6">{[[300, 130], [470, 190], [590, 110], [760, 130], [930, 100], [1010, 210], [1300, 130], [680, 210]].map(([x, y], i) => <path key={x} d={`M${x} ${y - (i % 2 ? 7 : 5)}l2 5 5 2-5 2-2 5-2-5-5-2 5-2z`} />)}</g>
       {BLOCKS.map(([x, y, w], b) => (
         <g key={x}>

@@ -1,7 +1,8 @@
 // Builds the only data the TV ever receives. It copies allowed fields one by
 // one, so anything new in the game state stays private unless added here.
 import { bankOf, clockLeft, currentSurvey, multiplier, quickPoints, quickTotal, rowShown } from '../game/engine.js'
-import { currentPayout, currentQuestion, safePayout } from '../game/millionaire.js'
+import { gameById } from '../games.js'
+import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, safePayout, turnOf } from '../game/millionaire.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
 
@@ -55,16 +56,29 @@ function quickView(q, now) {
   }
 }
 
+const publicPlayer = ({ name, color, seed }) => ({ name, color, seed })
+
 function millionaireView(m, now) {
   const q = currentQuestion(m)
-  const showCorrect = m.phase === 'result' || m.phase === 'over' || (m.phase === 'walked' && m.revealWalkAnswer)
+  // A player who walked away may not want the answer shown, even at the end.
+  const showCorrect = m.phase === 'result' || (m.phase === 'over' && m.lastOutcome !== null) || (['walked', 'over'].includes(m.phase) && m.revealWalkAnswer)
   const options = [0, 1, 2, 3].map((i) => {
-    if (m.phase === 'intro' || i >= m.shownOptions) return null
+    if (['intro', 'standings'].includes(m.phase) || i >= m.shownOptions) return null
     return { text: q.options[i], eliminated: m.eliminated.includes(i) }
   })
+  const final = isLastTurn(m)
+  const standings = m.phase === 'standings' ? {
+    final,
+    champions: final ? champions(m) : [],
+    results: m.results.map((x) => x && { payout: { amount: x.payout.amount, label: x.payout.label }, floor: x.floor, won: x.won }),
+  } : null
   return {
     phase: m.phase,
-    player: { name: m.player.name, color: m.player.color, seed: m.player.seed },
+    player: publicPlayer(m.player),
+    contestants: contestantsOf(m).map(publicPlayer),
+    turn: turnOf(m),
+    standings,
+    celebrate: m.phase === 'over' ? m.payout.amount > 0 || Boolean(m.payout.label) : Boolean(standings?.final && standings.champions.length),
     currency: m.currency,
     rung: m.rung,
     cleared: m.cleared,
@@ -73,7 +87,7 @@ function millionaireView(m, now) {
     currentPayout: currentPayout(m),
     safePayout: safePayout(m),
     ladder: m.ladder.map(({ amount, label, safe }) => ({ amount, label, safe })),
-    question: m.phase === 'intro' ? null : q.question,
+    question: ['intro', 'standings'].includes(m.phase) ? null : q.question,
     options,
     selected: m.selected,
     correct: showCorrect ? q.correct : null,
@@ -94,6 +108,7 @@ function millionaireView(m, now) {
 export function publicState(s, now) {
   return {
     screen: s.screen,
+    lobby: s.screen === 'menu' ? gameById(s.lobby)?.id ?? null : null,
     muted: s.muted,
     fx: { id: s.fx.id, type: s.fx.type },
     classic: s.screen === 'classic' && s.classic ? classicView(s.classic, now) : null,

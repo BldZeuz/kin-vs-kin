@@ -1,4 +1,5 @@
 // All game rules, as one pure reducer. Every action may carry `now` (ms).
+import { gameById } from '../games.js'
 import { newClock, clockLeft, stop, go } from './clock.js'
 import { normalize } from './match.js'
 import { MILLIONAIRE_UNDOABLE, millionaireStep, startMillionaire } from './millionaire.js'
@@ -11,7 +12,7 @@ export const QUICK_TARGET = 200
 const MAX_UNDO = 40
 
 export const initialState = () => ({
-  screen: 'menu', classic: null, quick: null, millionaire: null, muted: false, fx: { id: 0, type: null }, past: [],
+  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, muted: false, fx: { id: 0, type: null }, past: [],
 })
 
 // ---- main game --------------------------------------------------------------
@@ -215,6 +216,9 @@ export function reduce(s, a) {
       return withFx({ ...s, screen: 'quick', quick: startQuick(a), past: [] }, 'flop')
     case 'START_MILLIONAIRE':
       return withFx({ ...s, screen: 'millionaire', millionaire: startMillionaire(a), past: [] }, 'flop')
+    // The TV shows the title screen of the game being set up.
+    case 'PICK_GAME':
+      return s.screen === 'menu' ? { ...s, lobby: gameById(a.game)?.id ?? null } : s
     case 'QUIT':
       return { ...initialState(), muted: s.muted, fx: { id: s.fx.id + 1, type: null } }
     case 'MUTE':

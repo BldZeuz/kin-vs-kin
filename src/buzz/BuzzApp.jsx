@@ -1,3 +1,4 @@
+import { gameById, SITE } from '../games.js'
 import { useEffect, useState } from 'react'
 import { paint } from '../components/palette.js'
 import { useBuzzer, useStayAwake } from './useBuzzer.js'
@@ -43,8 +44,8 @@ function tell({ joined, hostOnline, view }, family) {
   if (!joined) return { text: 'Connecting...' }
   if (!hostOnline) return { text: 'Waiting for the host' }
   const c = view?.classic
-  if (view?.quick) return { text: 'No buzzers in Quick Five' }
-  if (view?.millionaire) return { text: 'No buzzers in Millionaire' }
+  const game = gameById(view?.lobby ?? view?.screen)
+  if (game && game.id !== 'classic') return { text: `No buzzers in ${game.name}` }
   if (!c) return { text: 'Ready. Waiting for the game to start' }
   const player = (f) => c.families[f].players[c.pair % c.families[f].players.length]
   const other = 1 - family
@@ -93,7 +94,7 @@ function Buzzer({ sync, family, buzz, onSwitch }) {
 export default function BuzzApp() {
   const { code, family, wrong, enter, choose, buzz, ...sync } = useBuzzer()
   useStayAwake(family !== null)
-  useEffect(() => { document.title = 'Kin vs. Kin: buzzer' }, [])
+  useEffect(() => { document.title = `${SITE}: buzzer` }, [])
   if (!code) return <CodeForm onCode={enter} wrong={wrong} />
   if (family === null) return <ChooseFamily families={sync.view?.classic?.families} onChoose={choose} />
   return <Buzzer sync={sync} family={family} buzz={buzz} onSwitch={() => choose(null)} />
