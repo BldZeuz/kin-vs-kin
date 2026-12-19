@@ -3,6 +3,7 @@ import { gameById, SITE } from '../games.js'
 import { useGame, useHostCode, useHostSync } from '../sync/useHost.js'
 import { BuzzerSetup } from './BuzzerSetup.jsx'
 import { HostClassic } from './HostClassic.jsx'
+import { HostDeal } from './HostDeal.jsx'
 import { HostMillionaire } from './HostMillionaire.jsx'
 import { HostQuick } from './HostQuick.jsx'
 import { Menu } from './Menu.jsx'
@@ -33,7 +34,7 @@ function TopBar({ state, dispatch, status, info, game }) {
         <Btn look={status.boards ? 'plain' : 'main'} onClick={() => window.open('/board', 'kvk-board', 'popup,width=1280,height=720')}>Open TV board</Btn>
         <span className="mr-auto px-1" role="status">
           {!status.online ? 'Connecting...' : status.boards ? `${status.boards} TV board${status.boards > 1 ? 's' : ''} connected` : 'No TV board connected'}
-          {info && game?.id !== 'millionaire' && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
+          {info && !['millionaire', 'deal'].includes(game?.id) && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
         </span>
         {info && (!game || game.id === 'classic') && <BuzzerSetup info={info} counts={status.buzzers} families={state.classic?.families} />}
         {playing && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
@@ -57,8 +58,9 @@ export default function HostApp() {
   const [info, setInfo] = useState(null)
   const [quickNames, setQuickNames] = useState(null)
   const [millionaireConfig, setMillionaireConfig] = useState(null)
+  const [dealConfig, setDealConfig] = useState(null)
 
-  const setup = quickNames ? 'quick' : millionaireConfig ? 'millionaire' : null
+  const setup = quickNames ? 'quick' : millionaireConfig ? 'millionaire' : dealConfig ? 'deal' : null
   const game = gameById(setup ?? (state.screen === 'menu' ? state.lobby : state.screen))
   useEffect(() => { document.title = `${game?.name ?? SITE}: host` }, [game])
   useEffect(() => {
@@ -79,6 +81,7 @@ export default function HostApp() {
     if (action.type.startsWith('START') || action.type === 'QUIT') {
       setQuickNames(null)
       setMillionaireConfig(null)
+      setDealConfig(null)
     }
     dispatch(action)
   }
@@ -92,11 +95,12 @@ export default function HostApp() {
       <TopBar state={state} dispatch={act} status={status} info={info} game={game} />
       <main>
         {state.screen === 'menu' || setup ? (
-          <Menu key={game?.id} game={game?.id} dispatch={act} quickNames={quickNames} replayConfig={millionaireConfig}
-            cancel={setup && (() => { setQuickNames(null); setMillionaireConfig(null) })} />
+          <Menu key={game?.id} game={game?.id} dispatch={act} quickNames={quickNames} replayConfig={dealConfig ?? millionaireConfig}
+            cancel={setup && (() => { setQuickNames(null); setMillionaireConfig(null); setDealConfig(null) })} />
         ) : state.screen === 'quick' ? <HostQuick state={state} dispatch={dispatch} code={code} ai={ai} />
           : state.screen === 'millionaire' ? <HostMillionaire state={state} dispatch={dispatch} onReplay={(cfg) => setMillionaireConfig(cfg ?? {})} />
-            : <HostClassic buzzers={status.buzzers} state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
+            : state.screen === 'deal' ? <HostDeal state={state} dispatch={dispatch} onReplay={(cfg) => setDealConfig(cfg ?? {})} />
+              : <HostClassic buzzers={status.buzzers} state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
       </main>
     </div>
   )

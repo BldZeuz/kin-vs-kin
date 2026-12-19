@@ -66,6 +66,25 @@ const SOUNDS = {
     noise(0, 0.25, 600, 0.5)
   },
   walk: () => { pluck([330, 392, 494, 523], 0.12) },
+  ring: () => {
+    for (const start of [0, 0.55]) {
+      for (let i = 0; i < 6; i++) {
+        const at = start + i * 0.06
+        note(440, at, 0.05, { type: 'square', vol: 0.07 })
+        note(480, at, 0.05, { type: 'triangle', vol: 0.09 })
+      }
+    }
+  },
+  caseLow: () => pluck([587, 784, 1047], 0.06),
+  caseHigh: () => {
+    note(180, 0, 0.5, { type: 'sawtooth', vol: 0.14, to: 65 })
+    noise(0, 0.28, 500, 0.45)
+  },
+  deal: () => { pluck([392, 523, 659, 784, 1047], 0.08); knock(0.42) },
+  nodeal: () => {
+    note(294, 0, 0.14, { type: 'square', vol: 0.12 })
+    note(440, 0.13, 0.25, { type: 'triangle', vol: 0.26 })
+  },
 }
 
 export function play(type) {

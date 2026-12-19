@@ -60,7 +60,27 @@ const Climb = () => (
   </svg>
 )
 
-const ART = { classic: Kin, quick: Five, millionaire: Climb }
+const Deal = () => (
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#22162b" />
+    <path d="M64 300V116Q64 24 200 24T336 116V300z" fill="#321f3f" stroke={INK} strokeWidth="6" />
+    {[70, 115, 160, 200, 240, 285, 330].map((x, i) => <circle key={x} cx={x} cy="22" r="6" fill={i % 2 ? LAMP : '#e2583f'} />)}
+    <path d="M0 258h400v42H0z" fill="#3b2417" stroke={INK} strokeWidth="5" />
+    {/* glowing open briefcase */}
+    <path d="M120 132l80-90 80 90z" fill={LAMP} opacity=".22" />
+    <path d="M140 120V98q0-10 10-10h100q10 0 10 10v22z" fill="#c8331f" stroke={INK} strokeWidth="5" />
+    <rect x="116" y="128" width="168" height="106" rx="8" fill="#e6a91f" stroke={INK} strokeWidth="6" />
+    <rect x="134" y="144" width="132" height="74" rx="4" fill="none" stroke={INK} strokeWidth="3" opacity=".35" />
+    <text x="200" y="198" textAnchor="middle" fontFamily="Shrikhand" fontSize="54" fill={INK}>7</text>
+    {/* vintage phone on right */}
+    <path d="M300 186Q334 166 368 186l6 12-16 2-4-8q-20-8-38 0l-4 8-16-2z" fill="#c8331f" stroke={INK} strokeWidth="4" />
+    <path d="M306 202h56l8 36h-72z" fill="#c8331f" stroke={INK} strokeWidth="4" />
+    <circle cx="334" cy="218" r="12" fill="#fbf5e6" stroke={INK} strokeWidth="3" />
+    <People seeds={[6]} x={20} y={168} size={82} />
+  </svg>
+)
+
+const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal }
 export function PosterArt({ game }) {
   const Art = ART[game]
   return Art ? <Art /> : null

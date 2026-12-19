@@ -90,3 +90,42 @@ describe('millionaire visibility', () => {
     expect(publicState(run(walked, { type: 'M_REVEAL_WALK_ANSWER' }), 0).millionaire.correct).toBe(2)
   })
 })
+
+describe('briefcase negotiation visibility', () => {
+  const board = [1, 10, 50, 100, 200, 400, 600, 1000].map((amount, id) => ({
+    id, amount, label: id === 7 ? 'secret-grand-prize' : '',
+  }))
+  const cases = board.map((p, i) => ({ num: i + 1, prizeId: p.id, opened: false }))
+  const start = run(initialState(), {
+    type: 'START_DEAL',
+    contestants: [{ name: 'Mia', color: 'plum', seed: 1 }],
+    currency: '₱',
+    board,
+    cases,
+    schedule: [2, 2, 1, 1],
+  })
+
+  it('never leaks unopened case prizes or ownCase before opening', () => {
+    const v0 = publicState(start, 0).deal
+    expect(v0.ownCase).toBe(null)
+    expect(v0.cases.every((c) => !('amount' in c) && !('prizeId' in c))).toBe(true)
+
+    const picked = run(start, { type: 'D_PICK_OWN', num: 8 }, { type: 'D_OPEN_CASE', num: 1 })
+    const v1 = publicState(picked, 0).deal
+    expect(v1.ownCase).toBe(null)
+    expect(v1.cases.find((c) => c.num === 1).amount).toBe(1)
+    expect(v1.cases.filter((c) => c.num !== 1).every((c) => !('amount' in c) && !('prizeId' in c))).toBe(true)
+
+    // Secret swap changes nothing visible to the TV
+    const swapped = run(picked, { type: 'D_SECRET_SWAP', a: 2, b: 8 })
+    expect(publicState(swapped, 0).deal).toEqual(v1)
+  })
+
+  it('reveals ownCase only when D_REVEAL_OWN opens it, and hides on undo', () => {
+    const base = run(start, { type: 'D_PICK_OWN', num: 8 }, { type: 'D_RING_BANKER' }, { type: 'D_SEND_OFFER', amount: 250 }, { type: 'D_TAKE_DEAL' })
+    expect(publicState(base, 0).deal.ownCase).toBe(null)
+    const revealed = run(base, { type: 'D_REVEAL_OWN' })
+    expect(publicState(revealed, 0).deal.ownCase).toEqual({ num: 8, amount: 1000, label: 'secret-grand-prize' })
+    expect(publicState(run(revealed, { type: 'UNDO' }), 0).deal.ownCase).toBe(null)
+  })
+})

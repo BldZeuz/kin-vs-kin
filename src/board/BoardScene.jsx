@@ -1,11 +1,13 @@
 import { Banner, Scenery } from '../art/Scenery.jsx'
 import { Rooftop } from '../art/Rooftop.jsx'
+import { VaultBackdrop } from '../art/Vault.jsx'
 import { Person } from '../art/Person.jsx'
 import { paint } from '../components/palette.js'
 import { Lobby } from './Lobby.jsx'
 import { ClassicBoard } from './ClassicBoard.jsx'
 import { QuickBoard } from './QuickBoard.jsx'
 import { MillionaireBoard } from './MillionaireBoard.jsx'
+import { DealBoard } from './DealBoard.jsx'
 
 const PAPER = ['#c8331f', '#e6a91f', '#fbf5e6', '#2f7a5b', '#4b86bd']
 const Confetti = () => (
@@ -50,20 +52,22 @@ function Champions({ view }) {
 
 // The whole TV picture, drawn at 1600x900. The host's preview uses it too.
 export function BoardScene({ view, at, muted, sceneRef }) {
-  const { classic, quick, millionaire, lobby } = view ?? {}
+  const { classic, quick, millionaire, deal, lobby } = view ?? {}
   const rooftop = millionaire || lobby === 'millionaire'
+  const vault = deal || lobby === 'deal'
   const street = classic ? classic.phase !== 'over' : Boolean(quick || lobby)
   return (
     <>
-      {rooftop ? <Rooftop /> : <Scenery board={street} moon={Boolean(classic || quick || lobby)} />}
+      {rooftop ? <Rooftop /> : vault ? <VaultBackdrop /> : <Scenery board={street} moon={Boolean(classic || quick || lobby)} />}
       <div ref={sceneRef} className="absolute inset-0">
         {classic?.phase === 'over' ? <Champions view={classic} />
           : classic ? <ClassicBoard view={classic} fx={view.fx} at={at} muted={muted} />
             : quick ? <QuickBoard view={quick} at={at} muted={muted} />
               : millionaire ? <MillionaireBoard view={millionaire} at={at} muted={muted} />
-                : <Lobby game={lobby} />}
+                : deal ? <DealBoard view={deal} />
+                  : <Lobby game={lobby} />}
       </div>
-      {(quick?.won || millionaire?.celebrate) && <Confetti />}
+      {(quick?.won || millionaire?.celebrate || deal?.celebrate) && <Confetti />}
     </>
   )
 }

@@ -2,6 +2,7 @@ import { Plywood, Table } from '../art/Scenery.jsx'
 import { Person } from '../art/Person.jsx'
 import { PosterArt } from '../art/Posters.jsx'
 import { Billboard, Lift, Tower } from '../art/Rooftop.jsx'
+import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
 import { FamilyHouse } from '../components/FamilyHouse.jsx'
 import { GAMES, SITE, gameById } from '../games.js'
 
@@ -48,22 +49,47 @@ const ClimbTitle = () => (
   </>
 )
 
-const Wall = () => (
+const DealTitle = () => (
   <>
-    <h1 className="absolute top-[92px] left-0 w-full text-center font-sign text-[168px] leading-none text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">{SITE}</h1>
-    <ul className="absolute top-[300px] left-0 flex w-full justify-center gap-[34px]">
-      {GAMES.map((g) => (
-        <li key={g.id} className="w-[460px] border-[8px] border-[#17100b] shadow-[12px_14px_0_#0d1f28]" style={{ background: g.bg, color: g.ink }}>
-          <div className="h-[330px] border-b-[8px] border-[#17100b]"><PosterArt game={g.id} /></div>
-          <div className="flex h-[112px] items-center justify-center font-sign text-[50px] whitespace-nowrap">{g.name}</div>
-        </li>
-      ))}
-    </ul>
-    <p className="absolute bottom-[36px] left-0 w-full text-center"><span className="border-[5px] border-[#17100b] bg-chalk px-8 py-1 text-[40px] font-extrabold">The host is picking a game</span></p>
+    <div className="absolute top-[118px] left-[190px] right-[190px] bottom-[150px] flex flex-col items-center justify-center border-[8px] border-[#17100b] bg-plum px-12 text-center shadow-[12px_14px_0_#130c18]">
+      <h1 className="font-sign text-[122px] leading-[1.02] text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">
+        Briefcase<br />Negotiation
+      </h1>
+      <p className="mt-7 bg-[#17100b] px-8 py-2 text-[42px] font-extrabold text-chalk">
+        Pick a case. Beat the Banker.
+      </p>
+      <div className="mt-8 flex items-center gap-10" aria-hidden="true">
+        <BriefcaseIcon num={1} look="gold" size={120} />
+        <RotaryPhone size={120} ringing />
+        <BriefcaseIcon num={16} look="selected" size={120} />
+      </div>
+    </div>
+    <div className="absolute bottom-[18px] left-[70px]"><Person seed={6} size={170} hop /></div>
+    <div className="absolute right-[70px] bottom-[18px]"><Person seed={3} size={170} hop style={{ animationDelay: '0.25s' }} /></div>
   </>
 )
 
-const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle }
+const Wall = () => {
+  const many = GAMES.length >= 4
+  return (
+    <>
+      <h1 className="absolute top-[92px] left-0 w-full text-center font-sign text-[168px] leading-none text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">{SITE}</h1>
+      <ul className={`absolute top-[300px] left-0 flex w-full justify-center ${many ? 'gap-[22px]' : 'gap-[34px]'}`}>
+        {GAMES.map((g) => (
+          <li key={g.id} className={`${many ? 'w-[356px]' : 'w-[460px]'} border-[8px] border-[#17100b] shadow-[12px_14px_0_#0d1f28]`} style={{ background: g.bg, color: g.ink }}>
+            <div className={`${many ? 'h-[260px]' : 'h-[330px]'} border-b-[8px] border-[#17100b]`}><PosterArt game={g.id} /></div>
+            <div className={`flex ${many ? 'h-[116px] px-3 text-center leading-[1.06]' : 'h-[112px] whitespace-nowrap'} items-center justify-center font-sign`} style={{ fontSize: many ? (g.name.length > 16 ? 34 : 44) : 50 }}>
+              {g.name}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="absolute bottom-[36px] left-0 w-full text-center"><span className="border-[5px] border-[#17100b] bg-chalk px-8 py-1 text-[40px] font-extrabold">The host is picking a game</span></p>
+    </>
+  )
+}
+
+const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle }
 
 // What the TV shows before a game starts.
 export function Lobby({ game }) {

@@ -3,6 +3,7 @@
 import { bankOf, clockLeft, currentSurvey, multiplier, quickPoints, quickTotal, rowShown } from '../game/engine.js'
 import { gameById } from '../games.js'
 import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, safePayout, turnOf } from '../game/millionaire.js'
+import { dealChampions, dealContestants, dealIsLastTurn, dealTurn, othersUnopened, prizeById } from '../game/deal.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
 
@@ -105,6 +106,58 @@ function millionaireView(m, now) {
   }
 }
 
+function dealView(d) {
+  const openedPrizeIds = new Set(d.cases.filter((c) => c.opened).map((c) => c.prizeId))
+  const board = d.board.map(({ id, amount, label }) => ({ id, amount, label, opened: openedPrizeIds.has(id) }))
+  const cases = d.cases.map((c) => {
+    if (!c.opened) {
+      return {
+        num: c.num,
+        state: c.num === d.playerCase ? 'player' : c.num === d.selectedCase ? 'selected' : 'closed',
+      }
+    }
+    const p = prizeById(d, c.prizeId)
+    return { num: c.num, state: 'opened', amount: p.amount, label: p.label, isPlayer: c.num === d.playerCase }
+  })
+  const ownObj = d.playerCase !== null ? d.cases.find((c) => c.num === d.playerCase) : null
+  const ownPrize = ownObj?.opened ? prizeById(d, ownObj.prizeId) : null
+  const final = dealIsLastTurn(d)
+  const standings = d.phase === 'standings' ? {
+    final,
+    champions: final ? dealChampions(d) : [],
+    results: d.results.map((x) => x && {
+      payout: { amount: x.payout.amount, label: x.payout.label },
+      casePrize: { amount: x.casePrize.amount, label: x.casePrize.label },
+      dealt: x.dealt,
+      swapped: x.swapped,
+    }),
+  } : null
+  return {
+    phase: d.phase,
+    player: publicPlayer(d.player),
+    contestants: dealContestants(d).map(publicPlayer),
+    turn: dealTurn(d),
+    standings,
+    celebrate: d.phase === 'over' ? d.payout.amount > 0 || Boolean(d.payout.label) : Boolean(standings?.final && standings.champions.length),
+    currency: d.currency,
+    round: d.round,
+    toOpen: d.toOpen,
+    playerCase: d.playerCase,
+    selectedCase: d.selectedCase,
+    otherCaseNum: d.phase === 'final_choice' ? (othersUnopened(d)[0]?.num ?? null) : null,
+    lastReveal: d.lastReveal ? { ...d.lastReveal } : null,
+    offer: d.offer ? { ...d.offer } : null,
+    offerHistory: d.offerHistory.map((h) => ({ ...h })),
+    dealt: d.dealt,
+    swapped: d.swapped,
+    allowSwap: d.allowSwap,
+    payout: { amount: d.payout.amount, label: d.payout.label },
+    ownCase: ownPrize ? { num: d.playerCase, amount: ownPrize.amount, label: ownPrize.label } : null,
+    board,
+    cases,
+  }
+}
+
 export function publicState(s, now) {
   return {
     screen: s.screen,
@@ -114,5 +167,6 @@ export function publicState(s, now) {
     classic: s.screen === 'classic' && s.classic ? classicView(s.classic, now) : null,
     quick: s.screen === 'quick' && s.quick ? quickView(s.quick, now) : null,
     millionaire: s.screen === 'millionaire' && s.millionaire ? millionaireView(s.millionaire, now) : null,
+    deal: s.screen === 'deal' && s.deal ? dealView(s.deal) : null,
   }
 }

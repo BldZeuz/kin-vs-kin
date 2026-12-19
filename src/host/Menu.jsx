@@ -2,6 +2,7 @@ import { PosterArt } from '../art/Posters.jsx'
 import { Scenery } from '../art/Scenery.jsx'
 import { GAMES, SITE } from '../games.js'
 import { MillionaireSetup } from './MillionaireSetup.jsx'
+import { DealSetup } from './DealSetup.jsx'
 import { ClassicSetup, QuickSetup } from './Setup.jsx'
 
 function Posters({ choose }) {
@@ -52,7 +53,8 @@ export function Menu({ game, dispatch, quickNames, replayConfig, cancel }) {
       <div className="mx-auto max-w-6xl px-4 py-10">
         {game === 'classic' ? <ClassicSetup dispatch={dispatch} back={back} />
           : game === 'quick' ? <QuickSetup dispatch={dispatch} names={quickNames} back={back} />
-            : <MillionaireSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />}
+            : game === 'deal' ? <DealSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />
+              : <MillionaireSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />}
       </div>
     )
   }

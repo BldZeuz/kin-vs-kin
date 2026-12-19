@@ -29,6 +29,15 @@ export const GAMES = [
       ['Lifelines', '50:50 removes two wrong answers. Call a Neighbor gives 30 seconds of help. Ask the Block is a show of hands. Switch brings a new question.'],
     ],
   },
+  {
+    id: 'deal', name: 'Briefcase Negotiation', players: '1 to 6 players', tagline: 'Pick a case, open the rest, and decide when to take the Banker’s offer.',
+    bg: '#70355a', ink: '#fbf5e6', accent: '#ffd36b',
+    rules: [
+      ['Opening cases', 'Pick one lucky briefcase to keep. Each round, open cases to knock prizes off the board.'],
+      ['The Banker', 'After each round the Banker calls with an offer. Take the Deal to lock in your prize, or say No Deal and keep opening.'],
+      ['Final choice', 'With two cases left, keep yours or swap for the last case on stage. Highest payout wins with several players.'],
+    ],
+  },
 ]
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null

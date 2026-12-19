@@ -3,6 +3,7 @@ import { gameById } from '../games.js'
 import { newClock, clockLeft, stop, go } from './clock.js'
 import { normalize } from './match.js'
 import { MILLIONAIRE_UNDOABLE, millionaireStep, startMillionaire } from './millionaire.js'
+import { DEAL_UNDOABLE, dealStep, startDeal } from './deal.js'
 
 export { clockLeft }
 export const MULTIPLIERS = [1, 2, 3]
@@ -12,7 +13,7 @@ export const QUICK_TARGET = 200
 const MAX_UNDO = 40
 
 export const initialState = () => ({
-  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, muted: false, fx: { id: 0, type: null }, past: [],
+  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, deal: null, muted: false, fx: { id: 0, type: null }, past: [],
 })
 
 // ---- main game --------------------------------------------------------------
@@ -204,8 +205,8 @@ function onClock(s, fn) {
   return game.clock ? { ...s, [key]: { ...game, clock: fn(game.clock) } } : s
 }
 
-const STEPPERS = { classic: classicStep, quick: quickStep, millionaire: millionaireStep }
-const isUndoable = (type) => UNDOABLE.has(type) || MILLIONAIRE_UNDOABLE.has(type)
+const STEPPERS = { classic: classicStep, quick: quickStep, millionaire: millionaireStep, deal: dealStep }
+const isUndoable = (type) => UNDOABLE.has(type) || MILLIONAIRE_UNDOABLE.has(type) || DEAL_UNDOABLE.has(type)
 
 export function reduce(s, a) {
   const now = a.now ?? 0
@@ -216,6 +217,8 @@ export function reduce(s, a) {
       return withFx({ ...s, screen: 'quick', quick: startQuick(a), past: [] }, 'flop')
     case 'START_MILLIONAIRE':
       return withFx({ ...s, screen: 'millionaire', millionaire: startMillionaire(a), past: [] }, 'flop')
+    case 'START_DEAL':
+      return withFx({ ...s, screen: 'deal', deal: startDeal(a), past: [] }, 'flop')
     // The TV shows the title screen of the game being set up.
     case 'PICK_GAME':
       return s.screen === 'menu' ? { ...s, lobby: gameById(a.game)?.id ?? null } : s
@@ -250,7 +253,7 @@ export function reduce(s, a) {
   if (!result) return s
   const [next, fx] = result
   const past = isUndoable(a.type)
-    ? [...s.past, { classic: s.classic, quick: s.quick, millionaire: s.millionaire }].slice(-MAX_UNDO)
+    ? [...s.past, { classic: s.classic, quick: s.quick, millionaire: s.millionaire, deal: s.deal }].slice(-MAX_UNDO)
     : ['Q_START', 'Q_HANDOFF'].includes(a.type) ? [] : s.past
   return withFx({ ...s, [key]: next, past }, fx)
 }

@@ -51,6 +51,13 @@ One to six players take turns climbing a building. Each floor is a harder questi
 
 Host keys: `A` to `D` pick the final answer; `Enter` presses the red button. **Fix something** holds live corrections.
 
+### Briefcase Negotiation
+One to six players take turns picking a lucky briefcase, opening the rest, and negotiating with the Banker.
+
+- Customize 8 to 26 cases, lowest/highest prizes, custom dare/prize labels, and optional secret case placement.
+- Host **Peek** toggle reveals unopened case contents privately so you can play the Banker with lowball, fair, generous, custom, or swap offers.
+- **Fix something & Banker tricks** supports secret swaps between unopened cases, live prize edits, round adjustments, and sound cues.
+
 ## AI judging (optional)
 1. Create a key at https://console.groq.com/keys
 2. Copy `.env.example` to `.env` and paste the key after `GROQ_API_KEY=`
