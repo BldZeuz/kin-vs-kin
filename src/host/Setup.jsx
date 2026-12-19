@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { surveys } from '../data/surveys.js'
 import { quickQuestions } from '../data/quickQuestions.js'
 import { pick } from '../data/pick.js'
+import { LANGS, localize, savedLang, saveLang } from '../data/lang.js'
 import { FAMILY_COLORS } from '../components/palette.js'
 import { Person } from '../art/Person.jsx'
 import { Btn } from './ui.jsx'
@@ -17,16 +18,31 @@ function draw(key, pool, count) {
 const field = 'w-full border-2 border-bark bg-white px-3 py-2 text-lg font-bold placeholder:font-medium placeholder:text-bark/60'
 const blank = (color) => ({ name: '', color, players: ['', '', '', '', ''] })
 
+function LanguagePicker({ value, onChange }) {
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Questions in">
+      <span className="mr-1 text-lg font-bold">Questions in</span>
+      {LANGS.map((l) => (
+        <Btn key={l.id} look={value === l.id ? 'yes' : 'plain'} aria-pressed={value === l.id} onClick={() => onChange(l.id)}>
+          {l.label}
+        </Btn>
+      ))}
+    </div>
+  )
+}
+
 export function ClassicSetup({ dispatch, back }) {
   const [families, setFamilies] = useState([blank('tomato'), blank('blue')])
+  const [lang, setLang] = useState(savedLang)
   const edit = (i, patch) => setFamilies((fs) => fs.map((f, n) => (n === i ? { ...f, ...patch } : f)))
   const start = (e) => {
     e.preventDefault()
+    saveLang(lang)
     const ready = families.map((f, i) => {
       const players = f.players.map((p) => p.trim()).filter(Boolean)
       return { name: f.name.trim() || `Family ${i + 1}`, color: f.color, players: players.length ? players : ['Player 1', 'Player 2', 'Player 3'] }
     })
-    dispatch({ type: 'START_CLASSIC', families: ready, surveys: draw('kvk-used-main', surveys, 4) })
+    dispatch({ type: 'START_CLASSIC', families: ready, surveys: draw('kvk-used-main', surveys, 4).map((s) => localize(s, lang)) })
   }
   return (
     <form onSubmit={start}>
@@ -59,18 +75,21 @@ export function ClassicSetup({ dispatch, back }) {
           </fieldset>
         ))}
       </div>
-      <div className="mt-8 flex gap-3"><Btn look="main" big type="submit">Start round 1</Btn><Btn big onClick={back}>Back</Btn></div>
+      <LanguagePicker value={lang} onChange={setLang} />
+      <div className="mt-4 flex gap-3"><Btn look="main" big type="submit">Start round 1</Btn><Btn big onClick={back}>Back</Btn></div>
     </form>
   )
 }
 
 export function QuickSetup({ dispatch, back, names }) {
   const [players, setPlayers] = useState(names ?? ['', ''])
+  const [lang, setLang] = useState(savedLang)
   const start = (e) => {
     e.preventDefault()
+    saveLang(lang)
     dispatch({
       type: 'START_QUICK', players: players.map((p, i) => p.trim() || `Player ${i + 1}`),
-      questions: draw('kvk-used-quick', quickQuestions, 5),
+      questions: draw('kvk-used-quick', quickQuestions, 5).map((s) => localize(s, lang)),
     })
   }
   return (
@@ -81,7 +100,8 @@ export function QuickSetup({ dispatch, back, names }) {
           <input autoFocus={i === 0} className={field} maxLength={12} value={p} placeholder={`Player ${i + 1}`} onChange={(e) => setPlayers(players.map((x, n) => (n === i ? e.target.value : x)))} />
         </label>
       ))}
-      <div className="mt-8 flex gap-3"><Btn look="main" big type="submit">Set up the board</Btn><Btn big onClick={back}>Back</Btn></div>
+      <LanguagePicker value={lang} onChange={setLang} />
+      <div className="mt-4 flex gap-3"><Btn look="main" big type="submit">Set up the board</Btn><Btn big onClick={back}>Back</Btn></div>
     </form>
   )
 }

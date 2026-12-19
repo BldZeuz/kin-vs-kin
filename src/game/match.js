@@ -1,6 +1,9 @@
 // Instant, offline answer matching. Returns { index, how } where how is
 // 'exact' (sure), 'close' (spelling guess) or null.
-const FILLER = new Set(['a', 'an', 'the', 'my', 'your', 'their', 'his', 'her', 'our', 'some', 'to', 'of', 'i', 'it', 'is'])
+const FILLER = new Set([
+  'a', 'an', 'the', 'my', 'your', 'their', 'his', 'her', 'our', 'some', 'to', 'of', 'i', 'it', 'is',
+  'ang', 'ng', 'mga', 'sa', 'si', 'ni', 'yung', 'ung', 'ug', 'og', 'nga',
+])
 
 const singular = (w) => {
   if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y'
