@@ -1,0 +1,34 @@
+// Every game on the site. The menu, host header, tab titles and TV all read this.
+export const SITE = 'Block Party'
+
+export const GAMES = [
+  {
+    id: 'classic', name: 'Kin vs. Kin', players: '2 families', tagline: 'Guess what the block said. Three rounds, three strikes, and steals.',
+    bg: '#c8331f', ink: '#fbf5e6', accent: '#ffd36b',
+    rules: [
+      ['Face-off', 'Read the question aloud. One player from each family races to answer: use two phones as buzzers, or press A or L for whoever calls first. The higher answer wins and chooses to play or pass.'],
+      ['Rounds', 'Type each answer and press Enter to check it, then Enter again to confirm. Three strikes gives the other family one chance to steal the bank.'],
+      ['Winning', 'Points double in round two and triple in round three. The higher score wins.'],
+    ],
+  },
+  {
+    id: 'quick', name: 'Quick Five', players: '2 players', tagline: 'Five questions each, against the clock. Reach 200 together.',
+    bg: '#e6a91f', ink: '#17100b', accent: '#c8331f',
+    rules: [
+      ['First player', 'Five questions in 20 seconds. Send the second player out of the room first.'],
+      ['Second player', 'The same five questions in 25 seconds. A repeated answer must be changed.'],
+      ['Winning', 'Reveal the points one by one. Together they need 200.'],
+    ],
+  },
+  {
+    id: 'millionaire', name: 'Top of the Block', players: '1 to 6 players', tagline: 'One right answer lifts you one floor. The top prize is on the roof.',
+    bg: '#1f4d3a', ink: '#fbf5e6', accent: '#ffd36b',
+    rules: [
+      ['Climbing', 'Each question has four answers and is worth more than the last. Lock in the final answer, then reveal it.'],
+      ['Safe floors', 'A wrong answer ends the climb and drops the player to the last safe floor they cleared. Walking away keeps the full prize.'],
+      ['Lifelines', '50:50 removes two wrong answers. Call a Neighbor gives 30 seconds of help. Ask the Block is a show of hands. Switch brings a new question.'],
+    ],
+  },
+]
+
+export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null

@@ -1,6 +1,6 @@
-// Pure reducer and helpers for Who Wants to Be a Millionaire (solo hot seat).
+// Pure reducer and helpers for Top of the Block. One player climbs at a time.
 import { newClock, stop } from './clock.js'
-import { tierForRung } from './ladder.js'
+import { LEVELS, levelForRung } from './ladder.js'
 
 export const MILLIONAIRE_UNDOABLE = new Set([
   'M_SHOW_QUESTION',
@@ -20,6 +20,8 @@ export const MILLIONAIRE_UNDOABLE = new Set([
   'M_JUMP_RUNG',
   'M_EDIT_QUESTION',
   'M_EDIT_RUNG',
+  'M_STANDINGS',
+  'M_NEXT_PLAYER',
 ])
 
 const ZERO_PAYOUT = { amount: 0, label: '' }
@@ -31,6 +33,29 @@ export const safePayout = (m) => {
     if (m.ladder[i]?.safe) return m.ladder[i]
   }
   return ZERO_PAYOUT
+}
+
+export const usable = (m, key) => m.lifelines[key].enabled && !m.lifelines[key].used
+
+// Games saved before turns existed only have `player`.
+export const contestantsOf = (m) => m.contestants ?? [m.player]
+export const turnOf = (m) => m.turn ?? 0
+export const isLastTurn = (m) => turnOf(m) >= contestantsOf(m).length - 1
+
+// The floor a payout belongs to, which settles equal amounts on an edited ladder.
+const paidFloor = (m) => {
+  if (m.lastOutcome !== 'wrong') return m.cleared
+  for (let i = m.cleared - 1; i >= 0; i--) if (m.ladder[i].safe) return i + 1
+  return 0
+}
+
+// Indexes of the players with the highest prize. Ties are shared.
+export function champions(m) {
+  const done = (m.results ?? []).filter(Boolean)
+  const beats = (a, b) => a.payout.amount - b.payout.amount || a.paid - b.paid
+  const best = done.reduce((top, x) => (!top || beats(x, top) > 0 ? x : top), null)
+  if (!best || (best.payout.amount === 0 && best.paid === 0)) return []
+  return m.results.flatMap((x, i) => (x && beats(x, best) === 0 ? [i] : []))
 }
 
 export function pickFiftyEliminations(correct, random = Math.random) {
@@ -60,7 +85,7 @@ export function countsToPercents(counts, eliminated = []) {
   return out
 }
 
-export function simulateAudience(correct, eliminated = [], tier = 1, mode = 'helpful', random = Math.random) {
+export function simulateAudience(correct, eliminated = [], level = 1, mode = 'helpful', random = Math.random) {
   const elim = new Set(eliminated)
   const active = [0, 1, 2, 3].filter((i) => !elim.has(i))
   if (active.length === 0) return [0, 0, 0, 0]
@@ -81,8 +106,8 @@ export function simulateAudience(correct, eliminated = [], tier = 1, mode = 'hel
       else weights[i] = 18 + random() * 18
     }
   } else {
-    const [lowPct, span] = tier === 1 ? [62, 16] : tier === 2 ? [42, 16] : [30, 16]
-    const target = Math.min(86, lowPct + random() * span)
+    // The neighbors are sure of easy questions and split on hard ones.
+    const target = 70 - (level * 40) / LEVELS + random() * 16
     const rest = 100 - target
     const wrong = active.filter((i) => i !== correct)
     const wRaw = wrong.map(() => 0.3 + random())
@@ -105,26 +130,16 @@ export function simulateAudience(correct, eliminated = [], tier = 1, mode = 'hel
   return out
 }
 
-export const startMillionaire = ({
-  player,
-  currency = '₱',
-  ladder,
+const tidyPlayer = (p, i) => ({
+  name: p?.name?.trim() || `Player ${i + 1}`,
+  color: p?.color || 'tomato',
+  seed: Number.isInteger(p?.seed) ? p.seed : i + 1,
+})
+
+// Everything that starts over for each player.
+const freshClimb = ({ questions, backups }) => ({
   questions,
-  backups = { 1: [], 2: [], 3: [] },
-  lifelines,
-  turnSec = 0,
-  phoneSec = 30,
-  config = null,
-}) => ({
-  player: {
-    name: player?.name?.trim() || 'Player 1',
-    color: player?.color || 'tomato',
-    seed: Number.isInteger(player?.seed) ? player.seed : 1,
-  },
-  currency,
-  ladder: ladder.map((r) => ({ amount: Number(r.amount) || 0, label: r.label?.trim() || '', safe: Boolean(r.safe) })),
-  questions,
-  backups: { 1: [...(backups[1] ?? [])], 2: [...(backups[2] ?? [])], 3: [...(backups[3] ?? [])] },
+  backups: backups ?? {},
   rung: 0,
   cleared: 0,
   phase: 'intro',
@@ -135,35 +150,50 @@ export const startMillionaire = ({
   revealWalkAnswer: false,
   won: false,
   payout: ZERO_PAYOUT,
-  turnSec: Math.max(0, Math.round(Number(turnSec) || 0)),
-  phoneSec: Math.max(5, Math.round(Number(phoneSec) || 30)),
   clock: null,
   phoneClock: null,
-  lifelines: {
-    fifty: { enabled: lifelines?.fifty ?? true, used: false },
-    phone: { enabled: lifelines?.phone ?? true, used: false },
-    audience: { enabled: lifelines?.audience ?? true, used: false },
-    switchQ: { enabled: lifelines?.switchQ ?? true, used: false },
-  },
   audience: null,
-  config,
 })
 
-function pullBackup(backups, tier) {
-  const copy = { 1: [...(backups[1] ?? [])], 2: [...(backups[2] ?? [])], 3: [...(backups[3] ?? [])] }
-  const order = [tier, ...[1, 2, 3].filter((t) => t !== tier)]
-  for (const t of order) {
-    if (copy[t].length > 0) {
-      const next = copy[t].shift()
-      return { question: next, backups: copy }
-    }
+export function startMillionaire({
+  player,
+  contestants = [player],
+  currency = '₱',
+  ladder,
+  questions,
+  backups,
+  lifelines,
+  turnSec = 0,
+  phoneSec = 30,
+  config = null,
+}) {
+  const people = contestants.map(tidyPlayer)
+  const life = (key) => ({ enabled: lifelines?.[key] ?? true, used: false })
+  return {
+    ...freshClimb({ questions, backups }),
+    contestants: people,
+    turn: 0,
+    results: people.map(() => null),
+    player: people[0],
+    currency,
+    ladder: ladder.map((r) => ({ amount: Number(r.amount) || 0, label: r.label?.trim() || '', safe: Boolean(r.safe) })),
+    turnSec: Math.max(0, Math.round(Number(turnSec) || 0)),
+    phoneSec: Math.max(5, Math.round(Number(phoneSec) || 30)),
+    lifelines: { fifty: life('fifty'), phone: life('phone'), audience: life('audience'), switchQ: life('switchQ') },
+    config,
   }
-  return null
 }
 
-export function totalBackups(m) {
-  return (m.backups?.[1]?.length ?? 0) + (m.backups?.[2]?.length ?? 0) + (m.backups?.[3]?.length ?? 0)
+// Takes a spare question from the nearest difficulty, the easier one on a tie.
+function pullBackup(backups, level) {
+  const near = Object.keys(backups).map(Number).filter((l) => backups[l].length)
+    .sort((a, b) => Math.abs(a - level) - Math.abs(b - level) || a - b)[0]
+  if (near === undefined) return null
+  const [question, ...rest] = backups[near]
+  return { question, backups: { ...backups, [near]: rest } }
 }
+
+export const totalBackups = (m) => Object.values(m.backups ?? {}).reduce((sum, list) => sum + list.length, 0)
 
 export function millionaireStep(m, a, now) {
   switch (a.type) {
@@ -185,6 +215,7 @@ export function millionaireStep(m, a, now) {
       const { index } = a
       if (!Number.isInteger(index) || index < 0 || index > 3) return null
       if (index >= m.shownOptions || m.eliminated.includes(index)) return null
+      if (m.phase === 'locked' && m.selected === index) return null
       return [{ ...m, phase: 'locked', selected: index, clock: stop(m.clock, now), phoneClock: null }, 'lock']
     }
     case 'M_UNSELECT':
@@ -213,8 +244,10 @@ export function millionaireStep(m, a, now) {
     }
     case 'M_FORCE_WRONG': {
       if (m.phase !== 'question' && m.phase !== 'locked') return null
+      // A correct pick that was ruled wrong must not show as the right answer.
+      const selected = m.selected === currentQuestion(m).correct ? null : m.selected
       return [{
-        ...m, phase: 'result', lastOutcome: 'wrong', payout: safePayout(m),
+        ...m, selected, phase: 'result', lastOutcome: 'wrong', payout: safePayout(m),
         clock: null, phoneClock: null,
       }, 'wrong']
     }
@@ -274,6 +307,7 @@ export function millionaireStep(m, a, now) {
     }
     case 'M_FIFTY': {
       if (m.phase !== 'question' && m.phase !== 'locked') return null
+      if (!usable(m, 'fifty') || m.shownOptions < 4) return null
       const q = currentQuestion(m)
       const raw = Array.isArray(a.indices) ? [...new Set(a.indices)] : null
       if (!raw || raw.length !== 2) return null
@@ -283,47 +317,49 @@ export function millionaireStep(m, a, now) {
       return [{
         ...m,
         eliminated,
+        audience: null,
         selected: lostPick ? null : m.selected,
         phase: lostPick ? 'question' : m.phase,
-        lifelines: a.free ? m.lifelines : { ...m.lifelines, fifty: { ...m.lifelines.fifty, used: true } },
+        lifelines: { ...m.lifelines, fifty: { ...m.lifelines.fifty, used: true } },
       }, 'lifeline']
     }
     case 'M_PHONE_START': {
       if (m.phase !== 'question' && m.phase !== 'locked') return null
+      if (!usable(m, 'phone')) return null
       const secs = Math.max(5, Math.round(Number(a.seconds ?? m.phoneSec) || m.phoneSec))
       return [{
         ...m,
         clock: stop(m.clock, now),
         phoneClock: newClock(secs * 1000, now),
-        lifelines: a.free ? m.lifelines : { ...m.lifelines, phone: { ...m.lifelines.phone, used: true } },
+        lifelines: { ...m.lifelines, phone: { ...m.lifelines.phone, used: true } },
       }, 'lifeline']
     }
     case 'M_PHONE_END':
       return m.phoneClock ? [{ ...m, phoneClock: null }, 'flop'] : null
     case 'M_AUDIENCE_SET': {
       if (m.phase !== 'question' && m.phase !== 'locked') return null
+      if (!usable(m, 'audience') || m.shownOptions < 4) return null
       if (!Array.isArray(a.percents) || a.percents.length !== 4) return null
       const percents = a.percents.map((n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0))))
-      const shown = a.shown ?? true
-      const mode = a.mode ?? 'helpful'
       return [{
         ...m,
-        audience: { percents, shown, mode },
-        lifelines: shown && !a.free ? { ...m.lifelines, audience: { ...m.lifelines.audience, used: true } } : m.lifelines,
-      }, shown ? 'lifeline' : null]
+        audience: { percents, shown: true },
+        lifelines: { ...m.lifelines, audience: { ...m.lifelines.audience, used: true } },
+      }, 'lifeline']
     }
     case 'M_AUDIENCE_HIDE':
       return m.audience ? [{ ...m, audience: { ...m.audience, shown: false } }, null] : null
     case 'M_SWITCH_QUESTION': {
       if (!['intro', 'question', 'locked'].includes(m.phase)) return null
-      const tier = currentQuestion(m)?.tier ?? tierForRung(m.rung, m.ladder.length)
-      const drawn = pullBackup(m.backups, tier)
+      if (a.consumeLifeline && !usable(m, 'switchQ')) return null
+      const drawn = pullBackup(m.backups, currentQuestion(m)?.level ?? levelForRung(m.rung, m.ladder.length))
       if (!drawn) return null
       const questions = m.questions.map((item, i) => (i === m.rung ? drawn.question : item))
       const stayIntro = m.phase === 'intro'
       return [{
         ...m,
         questions,
+        seen: [...(m.seen ?? []), currentQuestion(m).id],
         backups: drawn.backups,
         phase: stayIntro ? 'intro' : 'question',
         shownOptions: stayIntro ? 0 : 4,
@@ -360,7 +396,8 @@ export function millionaireStep(m, a, now) {
       const questions = m.questions.map((item, i) => (i === m.rung ? updated : item))
       const eliminated = m.eliminated.includes(correct) ? [] : m.eliminated
       const selected = m.selected !== null && eliminated.includes(m.selected) ? null : m.selected
-      return [{ ...m, questions, eliminated, selected }, null]
+      const phase = m.phase === 'locked' && selected === null ? 'question' : m.phase
+      return [{ ...m, questions, eliminated, selected, phase }, null]
     }
     case 'M_EDIT_RUNG': {
       const { index, patch = {} } = a
@@ -377,7 +414,7 @@ export function millionaireStep(m, a, now) {
     }
     case 'M_JUMP_RUNG': {
       const { rung } = a
-      if (!Number.isInteger(rung) || rung < 0 || rung >= m.ladder.length) return null
+      if (!Number.isInteger(rung) || rung < 0 || rung >= m.ladder.length || m.phase === 'standings') return null
       return [{
         ...m,
         rung,
@@ -394,6 +431,18 @@ export function millionaireStep(m, a, now) {
         clock: null,
         phoneClock: null,
       }, 'flop']
+    }
+    case 'M_STANDINGS': {
+      if (m.phase !== 'over' || contestantsOf(m).length < 2) return null
+      const mine = { payout: m.payout, floor: m.cleared, paid: paidFloor(m), won: m.won }
+      const next = { ...m, phase: 'standings', results: m.results.map((x, i) => (i === m.turn ? mine : x)) }
+      return [next, isLastTurn(m) && champions(next).length ? 'win' : 'flop']
+    }
+    case 'M_NEXT_PLAYER': {
+      if (m.phase !== 'standings' || isLastTurn(m)) return null
+      const turn = m.turn + 1
+      const lifelines = Object.fromEntries(Object.entries(m.lifelines).map(([key, l]) => [key, { ...l, used: false }]))
+      return [{ ...m, ...freshClimb(a), seen: a.seen ?? [], turn, player: m.contestants[turn], lifelines }, 'flop']
     }
     case 'M_CUE':
       return a.sound ? [m, a.sound] : null

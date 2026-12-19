@@ -18,9 +18,9 @@ import {
   simulateAudience,
 } from '../src/game/millionaire.js'
 
-const makeQ = (id, correct = 1, tier = 1) => ({
+const makeQ = (id, correct = 1, level = 1) => ({
   id,
-  tier,
+  level,
   question: `Question ${id}?`,
   options: [`${id}-A`, `${id}-B`, `${id}-C`, `${id}-D`],
   correct,
@@ -79,32 +79,56 @@ describe('prize ladder math', () => {
   })
 })
 
-describe('millionaire trivia bank', () => {
-  it('has 60 well-formed unique questions across 3 balanced tiers', () => {
-    expect(millionaireQuestions).toHaveLength(60)
-    expect(new Set(millionaireQuestions.map((q) => q.id)).size).toBe(60)
-    expect(new Set(millionaireQuestions.map((q) => q.question)).size).toBe(60)
-    for (const tier of [1, 2, 3]) {
-      expect(millionaireQuestions.filter((q) => q.tier === tier)).toHaveLength(20)
-    }
-    const counts = [0, 0, 0, 0]
-    for (const item of millionaireQuestions) {
-      expect(item.options).toHaveLength(4)
-      expect(item.options.every((o) => typeof o === 'string' && o.trim().length > 0)).toBe(true)
-      expect(new Set(item.options.map((o) => o.toLowerCase())).size).toBe(4)
-      expect(item.correct).toBeGreaterThanOrEqual(0)
-      expect(item.correct).toBeLessThanOrEqual(3)
-      counts[item.correct]++
-    }
-    expect(counts.every((n) => n >= 10)).toBe(true)
+describe('question bank', () => {
+  it('has 150 unique questions, 10 on each of 15 levels', () => {
+    expect(new Set(millionaireQuestions.map((q) => q.id)).size).toBe(150)
+    expect(new Set(millionaireQuestions.map((q) => q.question.toLowerCase())).size).toBe(150)
+    for (let level = 1; level <= 15; level++) expect(millionaireQuestions.filter((q) => q.level === level)).toHaveLength(10)
   })
 
-  it('draws without repeats, applies custom overrides, and stocks backups', () => {
+  it('gives each question four different answers that fit the board', () => {
+    const places = [0, 0, 0, 0]
+    for (const q of millionaireQuestions) {
+      expect(q.options, q.question).toHaveLength(4)
+      expect(new Set(q.options.map((o) => o.trim().toLowerCase())).size, q.question).toBe(4)
+      expect(q.options.every((o) => o.trim() && o.length <= 30), q.question).toBe(true)
+      expect(q.question.length, q.question).toBeLessThanOrEqual(90)
+      places[q.correct]++
+    }
+    expect(places.every((n) => n >= 35)).toBe(true)
+  })
+
+  it('draws from easy to hard and skips what was used or seen', () => {
+    for (let count = 5; count <= 15; count++) {
+      const levels = drawMillionaireDeck(millionaireQuestions, count).questions.map((q) => q.level)
+      expect(levels).toEqual([...levels].sort((a, b) => a - b))
+      expect(levels.at(-1)).toBe(15)
+    }
+    const fours = (d) => d.questions.every((q) => q.id.endsWith('-4'))
+    const ids = millionaireQuestions.map((q) => q.id)
+    const rest = ids.filter((id) => !id.endsWith('-4'))
+    expect(fours(drawMillionaireDeck(millionaireQuestions, 15, { used: rest }))).toBe(true)
+    // With everything used, the one asked longest ago returns first.
+    expect(fours(drawMillionaireDeck(millionaireQuestions, 15, { used: [...ids.filter((id) => id.endsWith('-4')), ...rest] }))).toBe(true)
+    const deck = drawMillionaireDeck(millionaireQuestions, 15, { seen: rest })
+    expect(fours(deck)).toBe(true)
+    expect(Object.values(deck.backups).flat()).toEqual([])
+  })
+
+  it('gives six players different questions', () => {
+    let seen = []
+    for (let p = 0; p < 6; p++) {
+      const ids = drawMillionaireDeck(millionaireQuestions, 15, { seen }).questions.map((q) => q.id)
+      expect(ids.some((id) => seen.includes(id))).toBe(false)
+      seen = [...seen, ...ids]
+    }
+  })
+
+  it('uses a custom question on its floor', () => {
     const custom = { 0: { question: 'Who ate the adobo?', options: ['Dad', 'Mom', 'Ate', 'Dog'], correct: 3, note: '' } }
-    const d1 = drawMillionaireDeck(millionaireQuestions, 10, [], custom)
-    expect(d1.questions).toHaveLength(10)
-    expect(d1.questions[0].question).toBe('Who ate the adobo?')
-    expect(d1.backups[1].length + d1.backups[2].length + d1.backups[3].length).toBe(51)
+    const d = drawMillionaireDeck(millionaireQuestions, 10, { custom })
+    expect(d.questions[0]).toMatchObject({ question: 'Who ate the adobo?', correct: 3, level: 1 })
+    expect(Object.values(d.backups).flat()).toHaveLength(30)
   })
 })
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { gameById, SITE } from '../games.js'
 import { useGame, useHostCode, useHostSync } from '../sync/useHost.js'
 import { BuzzerSetup } from './BuzzerSetup.jsx'
 import { HostClassic } from './HostClassic.jsx'
@@ -11,7 +12,7 @@ function CodeForm({ onCode, wrong }) {
   const [value, setValue] = useState('')
   return (
     <form className="mx-auto my-12 max-w-md border-4 border-bark bg-white p-8 shadow-[10px_10px_0_#2e1d14]" onSubmit={(e) => { e.preventDefault(); if (value.trim()) onCode(value.trim().toUpperCase()) }}>
-      <h1 className="font-sign text-5xl text-tomato">Kin vs. Kin</h1>
+      <h1 className="font-sign text-5xl text-tomato">{SITE}</h1>
       <label className="mt-6 block text-lg font-bold">Host code
         <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} maxLength={40} autoComplete="off" autoCapitalize="characters" className="mt-1 w-full border-4 border-bark bg-white px-4 py-3 text-3xl font-bold uppercase" />
       </label>
@@ -22,19 +23,19 @@ function CodeForm({ onCode, wrong }) {
   )
 }
 
-function TopBar({ state, dispatch, status, info }) {
+function TopBar({ state, dispatch, status, info, game }) {
   const [leaving, setLeaving] = useState(false)
   const playing = state.screen !== 'menu'
   return (
-    <header className="bg-night text-chalk">
+    <header className="border-b-4 border-[#17100b] bg-night text-chalk" style={game && { background: game.bg, color: game.ink }}>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-2.5">
-        <span className="mr-3 font-sign text-2xl text-[#ffd36b]">Kin vs. Kin</span>
+        <span className="mr-3 font-sign text-2xl" style={{ color: game?.ink ?? '#ffd36b' }}>{game?.name ?? SITE}</span>
         <Btn look={status.boards ? 'plain' : 'main'} onClick={() => window.open('/board', 'kvk-board', 'popup,width=1280,height=720')}>Open TV board</Btn>
         <span className="mr-auto px-1" role="status">
           {!status.online ? 'Connecting...' : status.boards ? `${status.boards} TV board${status.boards > 1 ? 's' : ''} connected` : 'No TV board connected'}
-          {info && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
+          {info && game?.id !== 'millionaire' && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
         </span>
-        {info && state.screen !== 'millionaire' && <BuzzerSetup info={info} counts={status.buzzers} families={state.classic?.families} />}
+        {info && (!game || game.id === 'classic') && <BuzzerSetup info={info} counts={status.buzzers} families={state.classic?.families} />}
         {playing && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
         <Btn aria-pressed={state.muted} onClick={() => dispatch({ type: 'MUTE' })}>{state.muted ? 'Sound is off' : 'Sound is on'}</Btn>
         {playing && !leaving && <Btn onClick={() => setLeaving(true)}>Quit game</Btn>}
@@ -57,7 +58,9 @@ export default function HostApp() {
   const [quickNames, setQuickNames] = useState(null)
   const [millionaireConfig, setMillionaireConfig] = useState(null)
 
-  useEffect(() => { document.title = 'Kin vs. Kin: host' }, [])
+  const setup = quickNames ? 'quick' : millionaireConfig ? 'millionaire' : null
+  const game = gameById(setup ?? (state.screen === 'menu' ? state.lobby : state.screen))
+  useEffect(() => { document.title = `${game?.name ?? SITE}: host` }, [game])
   useEffect(() => {
     if (!code) return
     fetch('/api/info', { headers: { 'x-host-code': code } }).then((r) => (r.ok ? r.json() : null)).then(setInfo).catch(() => {})
@@ -83,24 +86,16 @@ export default function HostApp() {
     const team = state.classic.families[state.classic.champion].players
     setQuickNames([team[0], team[1] ?? ''])
   }
-  const replayMillionaire = (cfg) => {
-    setMillionaireConfig(cfg ?? {})
-  }
   const ai = Boolean(info?.ai)
   return (
     <div className="min-h-screen">
-      <TopBar state={state} dispatch={act} status={status} info={info} />
+      <TopBar state={state} dispatch={act} status={status} info={info} game={game} />
       <main>
-        {state.screen === 'menu' || quickNames || millionaireConfig ? (
-          <Menu
-            dispatch={act}
-            quickNames={quickNames}
-            cancelQuick={() => setQuickNames(null)}
-            millionaireConfig={millionaireConfig}
-            cancelMillionaire={() => setMillionaireConfig(null)}
-          />
+        {state.screen === 'menu' || setup ? (
+          <Menu key={game?.id} game={game?.id} dispatch={act} quickNames={quickNames} replayConfig={millionaireConfig}
+            cancel={setup && (() => { setQuickNames(null); setMillionaireConfig(null) })} />
         ) : state.screen === 'quick' ? <HostQuick state={state} dispatch={dispatch} code={code} ai={ai} />
-          : state.screen === 'millionaire' ? <HostMillionaire state={state} dispatch={dispatch} onReplay={replayMillionaire} />
+          : state.screen === 'millionaire' ? <HostMillionaire state={state} dispatch={dispatch} onReplay={(cfg) => setMillionaireConfig(cfg ?? {})} />
             : <HostClassic buzzers={status.buzzers} state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
       </main>
     </div>

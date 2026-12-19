@@ -1,7 +1,8 @@
-import { Banner, Plywood, Scenery, Table } from '../art/Scenery.jsx'
+import { Banner, Scenery } from '../art/Scenery.jsx'
+import { Rooftop } from '../art/Rooftop.jsx'
 import { Person } from '../art/Person.jsx'
-import { FamilyHouse } from '../components/FamilyHouse.jsx'
 import { paint } from '../components/palette.js'
+import { Lobby } from './Lobby.jsx'
 import { ClassicBoard } from './ClassicBoard.jsx'
 import { QuickBoard } from './QuickBoard.jsx'
 import { MillionaireBoard } from './MillionaireBoard.jsx'
@@ -16,20 +17,6 @@ const Confetti = () => (
       }} />
     ))}
   </div>
-)
-
-const NEIGHBORS = [{ name: 'Your kin', color: 'tomato' }, { name: 'Their kin', color: 'blue' }]
-const Lobby = () => (
-  <>
-    {NEIGHBORS.map((f, i) => <FamilyHouse key={i} side={i} score={false} family={{ ...f, players: ['', '', ''] }} active={null} />)}
-    <Plywood className="absolute! top-[190px] left-[278px] h-[460px] w-[1044px]">
-      <div className="flex h-full animate-drop flex-col items-center justify-center">
-        <h1 className="font-sign text-[178px] leading-[1.1] text-tomato [text-shadow:7px_7px_0_#17100b]">Kin vs. Kin</h1>
-        <p className="mt-4 bg-[#17100b] px-8 py-2 text-[44px] font-extrabold text-[#ffd36b]">The block&rsquo;s own survey showdown</p>
-      </div>
-    </Plywood>
-    <Table status="Find your stoop. We start soon!" />
-  </>
 )
 
 function Champions({ view }) {
@@ -63,19 +50,20 @@ function Champions({ view }) {
 
 // The whole TV picture, drawn at 1600x900. The host's preview uses it too.
 export function BoardScene({ view, at, muted, sceneRef }) {
-  const { classic, quick, millionaire } = view ?? {}
-  const millionaireConfetti = millionaire?.phase === 'over' && (millionaire.won || millionaire.payout?.amount > 0 || Boolean(millionaire.payout?.label))
+  const { classic, quick, millionaire, lobby } = view ?? {}
+  const rooftop = millionaire || lobby === 'millionaire'
+  const street = classic ? classic.phase !== 'over' : Boolean(quick || lobby)
   return (
     <>
-      <Scenery board={classic?.phase !== 'over' && millionaire?.phase !== 'over'} />
+      {rooftop ? <Rooftop /> : <Scenery board={street} moon={Boolean(classic || quick || lobby)} />}
       <div ref={sceneRef} className="absolute inset-0">
         {classic?.phase === 'over' ? <Champions view={classic} />
           : classic ? <ClassicBoard view={classic} fx={view.fx} at={at} muted={muted} />
             : quick ? <QuickBoard view={quick} at={at} muted={muted} />
               : millionaire ? <MillionaireBoard view={millionaire} at={at} muted={muted} />
-                : <Lobby />}
+                : <Lobby game={lobby} />}
       </div>
-      {(quick?.won || millionaireConfetti) && <Confetti />}
+      {(quick?.won || millionaire?.celebrate) && <Confetti />}
     </>
   )
 }

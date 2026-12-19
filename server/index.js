@@ -47,7 +47,7 @@ server.on('error', (err) => {
   process.exit(1)
 })
 server.listen(port, () => {
-  console.log(`\n  Kin vs. Kin is running`)
+  console.log(`\n  Block Party is running`)
   if (hosted) {
     console.log(`  Host: ${publicUrl}/host\n  TV:   ${publicUrl}/board`)
     // A code the owner chose stays out of the logs.

@@ -1,4 +1,4 @@
-// Prize-ladder presets, auto-scaling math, and formatting for Millionaire.
+// Prize-ladder presets, auto-scaling math, and formatting for Top of the Block.
 export const MIN_RUNGS = 5
 export const MAX_RUNGS = 15
 export const DEFAULT_RUNGS = 15
@@ -14,7 +14,7 @@ export const CURRENCIES = [
 export const PRESETS = {
   family: {
     id: 'family',
-    name: 'Family Night (10)',
+    name: 'Family night, 10',
     currency: '₱',
     low: 50,
     high: 1000,
@@ -24,7 +24,7 @@ export const PRESETS = {
   },
   classic: {
     id: 'classic',
-    name: 'Classic (15)',
+    name: 'Classic, 15',
     currency: '$',
     low: 100,
     high: 1000000,
@@ -34,7 +34,7 @@ export const PRESETS = {
   },
   quick: {
     id: 'quick',
-    name: 'Quick (8)',
+    name: 'Quick, 8',
     currency: '₱',
     low: 20,
     high: 500,
@@ -44,7 +44,7 @@ export const PRESETS = {
   },
   stakes: {
     id: 'stakes',
-    name: 'Big Stakes (12)',
+    name: 'Big stakes, 12',
     currency: '$',
     low: 10,
     high: 10000,
@@ -121,9 +121,6 @@ export function formatRung(rung, currency = '$') {
   return label || formatMoney(rung?.amount ?? 0, currency)
 }
 
-export function tierForRung(index, total) {
-  const ratio = total <= 1 ? 0 : index / total
-  if (ratio < 1 / 3) return 1
-  if (ratio < 2 / 3) return 2
-  return 3
-}
+// Question difficulty runs from 1 to 15. Any ladder starts at 1 and ends at 15.
+export const LEVELS = 15
+export const levelForRung = (index, total) => 1 + Math.round((index * (LEVELS - 1)) / Math.max(1, total - 1))

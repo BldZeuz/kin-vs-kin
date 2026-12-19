@@ -1,0 +1,67 @@
+import { Person } from './Person.jsx'
+
+const INK = '#17100b'
+const LAMP = '#ffd36b'
+const art = 'block h-full w-full'
+const People = ({ seeds, x, y, gap = 44, size = 62 }) => seeds.map((s, i) => (
+  <g key={s} transform={`translate(${x + i * gap} ${y})`}><Person seed={s} size={size} /></g>
+))
+
+const House = ({ fill, trim, flip }) => (
+  <g transform={flip ? 'translate(400 0) scale(-1 1)' : undefined}>
+    <path d="M-6 54h128v260H-6z" fill={fill} stroke={INK} strokeWidth="5" />
+    <path d="M-10 40h142v16H-10z" fill={trim} stroke={INK} strokeWidth="5" />
+    {[14, 70].map((x) => <path key={x} d={`M${x} 78h34v44h-34z`} fill={LAMP} stroke={INK} strokeWidth="5" />)}
+    {[0, 1, 2, 3, 4].map((i) => <path key={i} d={`M${4 + i * 24} 144h24v20q-12 12-24 0z`} fill={i % 2 ? '#fbf5e6' : trim} stroke={INK} strokeWidth="3" />)}
+  </g>
+)
+
+const Kin = () => (
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#16323f" /><circle cx="200" cy="52" r="26" fill="#f3e3b5" />
+    <House fill="#c8331f" trim="#f0b429" /><House fill="#2b5c8a" trim="#e2583f" flip />
+    <path d="M0 270h400v30H0z" fill="#a59c86" />
+    <path d="M142 112h116v118H142z" fill="#d8ac72" stroke={INK} strokeWidth="6" />
+    {[0, 1, 2, 3].map((i) => <path key={i} d={`M154 ${124 + i * 25}h92v18h-92z`} fill={i < 2 ? '#fbf5e6' : '#8a5c30'} stroke={INK} strokeWidth="3" />)}
+    <path d="M166 133h44M166 158h56" stroke={INK} strokeWidth="5" />
+    <People seeds={[1, 2, 3]} x={6} y={188} /><People seeds={[6, 7, 8]} x={244} y={188} />
+  </svg>
+)
+
+const Five = () => (
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#c8331f" />
+    {Array.from({ length: 12 }, (_, i) => <path key={i} d="M200 150L168 -260h64z" fill="#d9492f" transform={`rotate(${i * 30} 200 150)`} />)}
+    <path d="M184 18h32v30h-32z" fill={INK} /><path d="M284 62l20 20" stroke={INK} strokeWidth="16" />
+    <circle cx="200" cy="154" r="112" fill={INK} /><circle cx="200" cy="154" r="98" fill="#fbf5e6" />
+    <path d="M200 154V72A82 82 0 1 1 122 179z" fill="#e6a91f" />
+    <text x="200" y="196" textAnchor="middle" fontSize="120" fontFamily="Shrikhand" fill={INK}>5</text>
+    <People seeds={[9]} x={10} y={176} size={82} /><People seeds={[4]} x={308} y={176} size={82} />
+  </svg>
+)
+
+const Climb = () => (
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#0f2a2c" /><circle cx="72" cy="58" r="24" fill="#f3e3b5" />
+    {[[0, 214, 60], [64, 176, 48], [116, 230, 54], [330, 200, 70]].map(([x, y, w]) => <path key={x} d={`M${x} ${y}h${w}v120h-${w}z`} fill="#1b4345" />)}
+    {[[14, 230], [36, 252], [78, 194], [92, 224], [130, 246], [350, 220], [372, 246]].map(([x, y]) => <path key={x} d={`M${x} ${y}h9v13h-9z`} fill="#e3b04b" />)}
+    <path d="M172 82h146v230H172z" fill="#8f3a26" stroke={INK} strokeWidth="6" />
+    <path d="M162 70h166v16H162z" fill="#e6a91f" stroke={INK} strokeWidth="5" />
+    {[0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3].map((c) => (
+      <path key={`${r}${c}`} d={`M${188 + c * 30} ${100 + r * 40}h20v24h-20z`} fill={r > 1 ? LAMP : '#3b2417'} stroke={INK} strokeWidth="4" />
+    )))}
+    <path d="M166 34Q206 60 246 36T328 34" fill="none" stroke="#fbf5e6" strokeWidth="2" />
+    {[178, 204, 232, 260, 288, 314].map((x, i) => <circle key={x} cx={x} cy={i % 2 ? 50 : 45} r="5" fill={LAMP} />)}
+    <path d="M166 70V30M328 70V30" stroke={INK} strokeWidth="5" />
+    <People seeds={[2, 7, 10]} x={184} y={16} gap={42} size={34} />
+    <path d="M140 70V170M100 70V170M100 70h72" stroke={INK} strokeWidth="4" />
+    <People seeds={[4]} x={96} y={110} size={46} />
+    <path d="M86 162h66v26H86z" fill="#e6a91f" stroke={INK} strokeWidth="5" />
+  </svg>
+)
+
+const ART = { classic: Kin, quick: Five, millionaire: Climb }
+export function PosterArt({ game }) {
+  const Art = ART[game]
+  return Art ? <Art /> : null
+}

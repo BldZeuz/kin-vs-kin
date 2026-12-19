@@ -1,6 +1,6 @@
-# Kin vs. Kin
+# Block Party
 
-An original survey-showdown party game. You host from a private screen; the families watch the TV board.
+Original party games for game night. You host from a private screen; everyone else watches the TV board. Pick a game on the host screen and the TV switches to it.
 
 ## Start
 1. Install [Node.js](https://nodejs.org) 22 or newer.
@@ -11,7 +11,7 @@ An original survey-showdown party game. You host from a private screen; the fami
 - **HDMI:** press `Windows + P` and choose **Extend** (not Duplicate). Drag the board window to the TV, then click **Start board** on it for sound and full screen.
 - **Same Wi-Fi:** open the board address shown on the host screen in the TV's browser. Windows may ask to allow Node.js on private networks.
 
-Typed answers, hidden answers and AI rulings are never sent to the board.
+Typed answers, hidden answers, your notes and AI rulings are never sent to the board.
 
 ## Host it on Render
 1. Put this folder in a GitHub repository (private is fine).
@@ -24,6 +24,8 @@ Typed answers, hidden answers and AI rulings are never sent to the board.
 - The game itself is saved in the host's browser, so a server restart does not lose it.
 
 ## Phone buzzers
+For Kin vs. Kin only.
+
 1. On the host screen press **Phone buzzers**.
 2. Scan the code with two phones and tap a family on each. At home, both phones must be on the same Wi-Fi as this computer.
 3. The buttons go live when the question appears. The first press to arrive wins and locks the other out.
@@ -31,10 +33,23 @@ Typed answers, hidden answers and AI rulings are never sent to the board.
 `A` and `L` still work, and **Undo** takes back a wrong buzz. Set the phones to keep their screens on; on Render the page does this itself where the browser allows it.
 
 ## Games
-- **Typical Game:** three rounds (points x1, x2, x3) with face-offs, strikes, steals and a tie-breaker.
-- **Quick Five:** the fast-money round. Five questions in 20 seconds, then the same five for a second player in 25. Reach 200 together.
+### Kin vs. Kin
+Two families play three rounds (points x1, x2, x3) with face-offs, strikes, steals and a tie-breaker.
 
-Host keys: `A` / `L` for who called first; `Enter` to check an answer, `Enter` again to confirm it.
+### Quick Five
+Five questions in 20 seconds, then the same five for a second player in 25. Reach 200 together.
+
+Host keys for both: `A` / `L` for who called first; `Enter` to check an answer, `Enter` again to confirm it.
+
+### Top of the Block
+One to six players take turns climbing a building. Each floor is a harder question with four answers and a bigger prize.
+
+- **Right:** up one floor. **Wrong:** down to the last safe floor passed, and the climb ends. Players can also walk away with what they have.
+- **Help, once each per player:** 50:50, Call a Neighbor (a timed call), Ask the Block (a show of hands you count) and Switch (a new question).
+- The highest prize wins. Equal prizes share the win.
+- In the setup you can change the number of floors (5 to 15), the prizes, the safe floors and the clocks, and add your own questions.
+
+Host keys: `A` to `D` pick the final answer; `Enter` presses the red button. **Fix something** holds live corrections.
 
 ## AI judging (optional)
 1. Create a key at https://console.groq.com/keys
@@ -44,7 +59,10 @@ Host keys: `A` / `L` for who called first; `Enter` to check an answer, `Enter` a
 The key stays on the server. Offline matching runs first; Groq is asked only when it finds nothing. At a limit or without internet, the game carries on with offline matching.
 
 ## Questions
-Edit `src/data/surveys.js` and `src/data/quickQuestions.js`, then run `npm test` to check them. Points are invented for fun, not real poll results.
+Run `npm test` after editing any of these:
+
+- `src/data/surveys.js` and `src/data/quickQuestions.js`. Points are invented for fun, not real poll results.
+- `src/data/climbQuestions.js`: 150 questions for Top of the Block, 10 for each of 15 levels, easiest first. The right answer comes first in each row; the game shuffles the order. Questions already shown on the TV are avoided until the rest run out.
 
 ## Development
 `npm run dev`, `npm test`, `npm run lint`, `npm run build`

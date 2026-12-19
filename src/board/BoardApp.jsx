@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { play, unlockAudio } from '../audio/sfx.js'
 import { useStageScale } from '../components/hooks.js'
 import { useBoardSync } from '../sync/useBoardSync.js'
+import { gameById, SITE } from '../games.js'
 import { BoardScene } from './BoardScene.jsx'
 
 export default function BoardApp() {
@@ -11,7 +12,8 @@ export default function BoardApp() {
   const lastFx = useRef(null)
   const scene = useRef(null)
 
-  useEffect(() => { document.title = 'Kin vs. Kin: TV board' }, [])
+  const game = gameById(view?.lobby ?? view?.screen)
+  useEffect(() => { document.title = `${game?.name ?? SITE}: TV board` }, [game])
   useEffect(() => {
     if (!view) return
     const fresh = lastFx.current !== null && view.fx.id !== lastFx.current
