@@ -1,22 +1,27 @@
 // Builds the only data the TV ever receives. It copies allowed fields one by
 // one, so anything new in the game state stays private unless added here.
-import { bankOf, clockLeft, currentSurvey, multiplier, quickPoints, quickTotal, rowShown } from '../game/engine.js'
+import { bankOf, clockLeft, currentSurvey, multiplier, quickPoints, quickSurvey, quickTotal, rowShown } from '../game/engine.js'
 import { gameById } from '../games.js'
-import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, safePayout, turnOf } from '../game/millionaire.js'
+import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, questionInLang, safePayout, turnOf } from '../game/millionaire.js'
 import { dealChampions, dealContestants, dealIsLastTurn, dealTurn, othersUnopened, prizeById } from '../game/deal.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
 
 function classicView(c, now) {
   const survey = currentSurvey(c)
+  const rawSurvey = c.surveys[c.tiebreak ? 3 : c.round]
+  const lang = c.lang ?? 'en'
+  const showSub = c.phase !== 'intro' && Boolean(c.showEn) && lang !== 'en' && Boolean(rawSurvey?.byLang?.en?.question)
   const answers = survey.answers.map((a, i) => (c.revealed[i] ? { text: a.text, points: a.points } : null))
   return {
     phase: c.phase,
     round: c.round,
     tiebreak: c.tiebreak,
     multiplier: multiplier(c),
+    lang,
     families: c.families.map(({ name, color, players, score }) => ({ name, color, players, score })),
     question: c.phase === 'intro' ? null : survey.question,
+    questionEn: showSub ? rawSurvey.byLang.en.question : null,
     answers: c.tiebreak ? answers.slice(0, 1) : answers,
     bank: bankOf(c),
     strikes: c.strikes,
@@ -27,7 +32,7 @@ function classicView(c, now) {
     control: c.control,
     turn: c.turn,
     stealing: c.stealing,
-    award: c.award,
+    award: c.award ? { ...c.award } : null,
     champion: c.champion,
     clock: publicClock(c.clock, now),
   }
@@ -49,7 +54,7 @@ function quickView(q, now) {
     players: q.players,
     at: q.phase === 'run' ? q.at : null,
     covered: betweenPlayers,
-    questions: q.questions.map((s, i) => (asked && (q.phase === 'done' || q.shown > i * 2) ? s.question : null)),
+    questions: q.questions.map((_, i) => (asked && (q.phase === 'done' || q.shown > i * 2) ? quickSurvey(q, i).question : null)),
     rows: [0, 1].map((p) => q.questions.map((_, i) => row(p, i))),
     total: betweenPlayers ? null : quickTotal(q),
     won: q.phase === 'done' ? q.won : null,
@@ -60,7 +65,8 @@ function quickView(q, now) {
 const publicPlayer = ({ name, color, seed }) => ({ name, color, seed })
 
 function millionaireView(m, now) {
-  const q = currentQuestion(m)
+  const lang = m.lang ?? 'en'
+  const q = questionInLang(currentQuestion(m), lang)
   // A player who walked away may not want the answer shown, even at the end.
   const showCorrect = m.phase === 'result' || (m.phase === 'over' && m.lastOutcome !== null) || (['walked', 'over'].includes(m.phase) && m.revealWalkAnswer)
   const options = [0, 1, 2, 3].map((i) => {
@@ -81,6 +87,7 @@ function millionaireView(m, now) {
     standings,
     celebrate: m.phase === 'over' ? m.payout.amount > 0 || Boolean(m.payout.label) : Boolean(standings?.final && standings.champions.length),
     currency: m.currency,
+    lang,
     rung: m.rung,
     cleared: m.cleared,
     won: m.won,

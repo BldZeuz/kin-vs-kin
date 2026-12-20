@@ -42,7 +42,7 @@ export function ClassicSetup({ dispatch, back }) {
       const players = f.players.map((p) => p.trim()).filter(Boolean)
       return { name: f.name.trim() || `Family ${i + 1}`, color: f.color, players: players.length ? players : ['Player 1', 'Player 2', 'Player 3'] }
     })
-    dispatch({ type: 'START_CLASSIC', families: ready, surveys: draw('kvk-used-main', surveys, 4).map((s) => localize(s, lang)) })
+    dispatch({ type: 'START_CLASSIC', families: ready, lang, surveys: draw('kvk-used-main', surveys, 4).map((s) => localize(s, lang)) })
   }
   return (
     <form onSubmit={start}>
@@ -89,6 +89,7 @@ export function QuickSetup({ dispatch, back, names }) {
     saveLang(lang)
     dispatch({
       type: 'START_QUICK', players: players.map((p, i) => p.trim() || `Player ${i + 1}`),
+      lang,
       questions: draw('kvk-used-quick', quickQuestions, 5).map((s) => localize(s, lang)),
     })
   }

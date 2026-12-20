@@ -72,7 +72,7 @@ function Option({ i, opt, selected, correct, percent }) {
 function Question({ v }) {
   return (
     <div className="flex h-full flex-col gap-4 p-4">
-      <h1 key={v.question} className="flex h-[186px] animate-drop items-center justify-center px-4 text-center leading-[1.08] font-extrabold text-balance text-chalk"
+      <h1 key={v.question} className="flex h-[186px] animate-pop items-center justify-center px-4 text-center leading-[1.08] font-extrabold text-balance text-chalk"
         style={{ fontSize: fit(v.question, [[45, 62], [75, 54], [110, 44], [999, 36]]) }}>{v.question}</h1>
       <div className="grid flex-1 grid-cols-2 grid-rows-2 gap-4">
         {v.options.map((opt, i) => <Option key={i} i={i} opt={opt} selected={v.selected} correct={v.correct} percent={v.audience ? v.audience[i] : null} />)}

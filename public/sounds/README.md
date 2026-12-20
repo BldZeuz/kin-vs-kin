@@ -22,6 +22,8 @@ File names are matched case-insensitively by slot name (for example: `strike.mp3
 | `timeup` | Countdown timer reaches 0 |
 | `tick` | Final 5-second countdown tick |
 | `award` | Round points awarded |
+| `stealWin` | Successful steal wins the round bank |
+| `stealFail` | Failed steal — defending family keeps the bank |
 | `win` | Game victory / top prize |
 
 ### Top of the Block

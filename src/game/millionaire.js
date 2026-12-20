@@ -26,6 +26,24 @@ export const MILLIONAIRE_UNDOABLE = new Set([
 
 const ZERO_PAYOUT = { amount: 0, label: '' }
 
+export const MILLIONAIRE_LANGS = [
+  { id: 'en', label: 'English' },
+  { id: 'tl', label: 'Tagalog' },
+]
+
+const VALID_M_LANGS = new Set(['en', 'tl'])
+
+// Returns a question object displaying in `lang` (English or Tagalog only).
+export function questionInLang(q, lang = 'en') {
+  if (!q || lang !== 'tl' || !q.tl) return q
+  return {
+    ...q,
+    question: q.tl.question || q.question,
+    options: Array.isArray(q.tl.options) && q.tl.options.length === 4 ? q.tl.options : q.options,
+    note: q.tl.note ?? q.note,
+  }
+}
+
 export const currentQuestion = (m) => m.questions[m.rung]
 export const currentPayout = (m) => (m.cleared > 0 ? m.ladder[m.cleared - 1] : ZERO_PAYOUT)
 export const safePayout = (m) => {
@@ -165,6 +183,7 @@ export function startMillionaire({
   lifelines,
   turnSec = 0,
   phoneSec = 30,
+  lang = 'en',
   config = null,
 }) {
   const people = contestants.map(tidyPlayer)
@@ -176,6 +195,7 @@ export function startMillionaire({
     results: people.map(() => null),
     player: people[0],
     currency,
+    lang: VALID_M_LANGS.has(lang) ? lang : 'en',
     ladder: ladder.map((r) => ({ amount: Number(r.amount) || 0, label: r.label?.trim() || '', safe: Boolean(r.safe) })),
     turnSec: Math.max(0, Math.round(Number(turnSec) || 0)),
     phoneSec: Math.max(5, Math.round(Number(phoneSec) || 30)),
@@ -382,23 +402,26 @@ export function millionaireStep(m, a, now) {
     case 'M_EDIT_QUESTION': {
       const cur = currentQuestion(m)
       const patch = a.patch ?? {}
+      const inTl = (m.lang ?? 'en') === 'tl' && Boolean(cur.tl)
+      const base = inTl ? cur.tl : cur
       const options = Array.isArray(patch.options) && patch.options.length === 4
-        ? patch.options.map((o, i) => (typeof o === 'string' && o.trim() ? o.trim() : cur.options[i]))
-        : cur.options
+        ? patch.options.map((o, i) => (typeof o === 'string' && o.trim() ? o.trim() : base.options[i]))
+        : base.options
       const correct = Number.isInteger(patch.correct) && patch.correct >= 0 && patch.correct <= 3 ? patch.correct : cur.correct
-      const updated = {
-        ...cur,
-        question: typeof patch.question === 'string' && patch.question.trim() ? patch.question.trim() : cur.question,
-        options,
-        correct,
-        note: typeof patch.note === 'string' ? patch.note.trim() : cur.note,
-      }
+      const editedText = typeof patch.question === 'string' && patch.question.trim() ? patch.question.trim() : base.question
+      const editedNote = typeof patch.note === 'string' ? patch.note.trim() : base.note
+      const updated = inTl
+        ? { ...cur, correct, tl: { question: editedText, options, note: editedNote } }
+        : { ...cur, question: editedText, options, correct, note: editedNote }
       const questions = m.questions.map((item, i) => (i === m.rung ? updated : item))
       const eliminated = m.eliminated.includes(correct) ? [] : m.eliminated
       const selected = m.selected !== null && eliminated.includes(m.selected) ? null : m.selected
       const phase = m.phase === 'locked' && selected === null ? 'question' : m.phase
       return [{ ...m, questions, eliminated, selected, phase }, null]
     }
+    case 'M_SET_LANG':
+      if (!VALID_M_LANGS.has(a.lang) || (m.lang ?? 'en') === a.lang) return null
+      return [{ ...m, lang: a.lang }, null]
     case 'M_EDIT_RUNG': {
       const { index, patch = {} } = a
       if (!Number.isInteger(index) || index < 0 || index >= m.ladder.length) return null

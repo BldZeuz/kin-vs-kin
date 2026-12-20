@@ -42,6 +42,32 @@ describe('what the TV can see', () => {
     expect(publicState(s, 0).quick.total).toBe(null)
     expect(seen(run(s, { type: 'Q_START' }, answer('later')[0]))).not.toMatch(/typed|later/)
   })
+
+  it('never leaks byLang and only shows questionEn when enabled outside intro', () => {
+    const multi = (id) => ({
+      ...survey(id),
+      question: `TL-${id}`,
+      byLang: {
+        en: { question: `EN-${id}`, answers: [0, 1, 2, 3, 4].map((i) => `en-${id}-${i}`) },
+        tl: { question: `TL-${id}`, answers: [0, 1, 2, 3, 4].map((i) => `tl-${id}-${i}`) },
+        ceb: { question: `CEB-${id}`, answers: [0, 1, 2, 3, 4].map((i) => `ceb-${id}-${i}`) },
+      },
+    })
+    const base = run(initialState(), {
+      type: 'START_CLASSIC',
+      lang: 'tl',
+      surveys: ['a', 'b', 'c', 't'].map(multi),
+      families: [0, 1].map((i) => ({ name: `F${i}`, color: 'blue', players: ['x', 'y'] })),
+    })
+    expect(seen(base)).not.toMatch(/byLang|EN-a|TL-a|CEB-a/)
+    const shown = run(base, { type: 'SHOW_QUESTION' })
+    expect(publicState(shown, 0).classic.question).toBe('TL-a')
+    expect(publicState(shown, 0).classic.questionEn).toBe(null)
+    expect(seen(shown)).not.toMatch(/byLang|EN-a|CEB-a/)
+    const withSub = run(shown, { type: 'TOGGLE_EN_SUB' })
+    expect(publicState(withSub, 0).classic.questionEn).toBe('EN-a')
+    expect(seen(withSub)).not.toMatch(/byLang|CEB-a/)
+  })
 })
 
 describe('millionaire visibility', () => {
@@ -49,6 +75,11 @@ describe('millionaire visibility', () => {
     id, tier: 1, question: `Prompt-${id}`,
     options: [`opt-${id}-0`, `opt-${id}-1`, `opt-${id}-2`, `opt-${id}-3`],
     correct, note: `secret-note-${id}`,
+    tl: {
+      question: `TL-Prompt-${id}`,
+      options: [`tl-opt-${id}-0`, `tl-opt-${id}-1`, `tl-opt-${id}-2`, `tl-opt-${id}-3`],
+      note: `tl-secret-note-${id}`,
+    },
   })
   const start = run(initialState(), {
     type: 'START_MILLIONAIRE',
@@ -88,6 +119,18 @@ describe('millionaire visibility', () => {
     const walked = run(base, { type: 'M_WALK' })
     expect(publicState(walked, 0).millionaire.correct).toBe(null)
     expect(publicState(run(walked, { type: 'M_REVEAL_WALK_ANSWER' }), 0).millionaire.correct).toBe(2)
+  })
+
+  it('projects Tagalog text when lang is tl without leaking the tl object or notes', () => {
+    const introTl = run(start, { type: 'M_SET_LANG', lang: 'tl' })
+    expect(seen(introTl)).not.toMatch(/TL-Prompt|tl-opt|tl-secret-note|"tl":/)
+    const shownTl = run(introTl, { type: 'M_SHOW_QUESTION' })
+    const v = publicState(shownTl, 0).millionaire
+    expect(v.lang).toBe('tl')
+    expect(v.question).toBe('TL-Prompt-m1')
+    expect(v.options.map((o) => o.text)).toEqual(['tl-opt-m1-0', 'tl-opt-m1-1', 'tl-opt-m1-2', 'tl-opt-m1-3'])
+    expect(v.correct).toBe(null)
+    expect(seen(shownTl)).not.toMatch(/tl-secret-note|secret-note|"tl":|"Prompt-m1"/)
   })
 })
 

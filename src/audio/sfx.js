@@ -26,7 +26,7 @@ export const SOUNDBOARD_CUES = [
 ]
 
 export const SOUND_SLOTS = [
-  'flop', 'start', 'buzz', 'reveal', 'points', 'miss', 'dup', 'strike', 'timeup', 'tick', 'award', 'win',
+  'flop', 'start', 'buzz', 'reveal', 'points', 'miss', 'dup', 'strike', 'timeup', 'tick', 'award', 'stealWin', 'stealFail', 'win',
   'lock', 'lifeline', 'safe', 'wrong', 'walk',
   'ring', 'caseLow', 'caseHigh', 'deal', 'nodeal',
   'applause', 'drumroll', 'airhorn', 'sad', 'rimshot', 'tension',
@@ -295,8 +295,30 @@ const SOUNDS = {
     brass(523, 0.12, 0.14, 0.15)
     brass(659, 0.24, 0.16, 0.16)
     brass(784, 0.36, 0.45, 0.18)
-    chimeRun([523, 659, 784, 1047], 0.09, 0.5, 0.15)
-    clapBurst(0.28, 0.85, 0.16)
+    chimeRun([784, 988, 1175, 1319, 1568], 0.055, 0.36, 0.16)
+    bell(2093, 0.44, 0.55, 0.15)
+    clapBurst(0.26, 1.05, 0.2)
+  },
+  stealWin: () => {
+    subHit(150, 52, 0, 0.32, 0.34)
+    brass(392, 0, 0.12, 0.15)
+    brass(523, 0.09, 0.12, 0.16)
+    brass(659, 0.18, 0.12, 0.17)
+    brass(784, 0.27, 0.16, 0.18)
+    brass(1047, 0.38, 0.55, 0.2)
+    chimeRun([659, 784, 988, 1175, 1319, 1568, 2093], 0.045, 0.34, 0.16)
+    cymbal(0.38, 0.9, 0.15)
+    clapBurst(0.24, 1.35, 0.26)
+  },
+  stealFail: () => {
+    brass(220, 0, 0.22, 0.14, { to: 120 })
+    subHit(140, 62, 0, 0.22, 0.2)
+    brass(523, 0.26, 0.14, 0.15)
+    brass(659, 0.38, 0.16, 0.16)
+    brass(784, 0.5, 0.42, 0.18)
+    chimeRun([784, 1047, 1319], 0.06, 0.38, 0.15)
+    bell(2093, 0.68, 0.5, 0.14)
+    clapBurst(0.45, 0.95, 0.2)
   },
   win: () => {
     const line = [[392, 0], [523, 0.12], [494, 0.24], [659, 0.36], [587, 0.48], [784, 0.6], [1047, 0.76]]

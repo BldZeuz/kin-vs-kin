@@ -37,22 +37,36 @@ function Facade({ hex, trim, lit }) {
 }
 
 // A row house with the family out on its stoop.
-export function FamilyHouse({ family, side, active, hopping, score = true, badge, seeds }) {
+export function FamilyHouse({ family, side, active, hopping, score = true, badge, seeds, winner = false, dimmed = false, awardPoints = null }) {
   const { hex, ink, trim } = paint(family.color)
   const shown = useCountUp(family.score ?? 0)
   const left = side === 0
   const edge = left ? 'left' : 'right'
   const gap = family.players.length > 3 ? 60 : 84
   return (
-    <section className="absolute top-[172px] h-[728px] w-[290px]" style={{ [edge]: 0 }} aria-label={family.name}>
+    <section className={`absolute top-[172px] h-[728px] w-[290px] transition-all duration-300 ${dimmed ? 'opacity-65 saturate-75' : ''}`} style={{ [edge]: 0 }} aria-label={family.name}>
       <svg viewBox="0 0 290 728" className="absolute inset-0 overflow-visible" style={{ transform: left ? undefined : 'scaleX(-1)' }} aria-hidden="true">
-        <Facade hex={hex} trim={trim} lit={Boolean(badge)} />
+        <Facade hex={hex} trim={trim} lit={Boolean(badge) || winner} />
       </svg>
       <div className="absolute top-[58px] flex h-[84px] w-[232px] items-center justify-center text-center font-sign leading-none" style={{ [edge]: 0, color: ink, fontSize: fit(family.name, 52, 206) }}>{family.name}</div>
       {score && (
-        <div className={`absolute top-[148px] w-[196px] border-[6px] border-[#17100b] bg-chalk text-center ${badge ? 'animate-pulse-glow' : ''}`} style={{ [edge]: 16 }}>
-          <div key={badge || 'score'} className={`text-[26px] leading-[36px] font-extrabold ${badge ? 'animate-stamp bg-mustard' : 'bg-[#17100b] text-chalk'}`}>{badge || 'Score'}</div>
-          <div className="font-sign text-[82px] leading-[106px]" aria-live="polite">{shown}</div>
+        <div className="absolute top-[148px] w-[196px]" style={{ [edge]: 16 }}>
+          {winner && (
+            <>
+              <div className="motion-only pointer-events-none absolute top-1/2 left-1/2 h-[190px] w-[190px] -translate-x-1/2 -translate-y-1/2 animate-burst rounded-full border-[10px] border-[#ffd36b]" aria-hidden="true" />
+              {awardPoints !== null && (
+                <div key={`rise-${awardPoints}-${family.score}`} className="pointer-events-none absolute inset-x-0 -top-[46px] z-20 flex justify-center">
+                  <div className="animate-score-rise whitespace-nowrap border-[4px] border-[#17100b] bg-mustard px-3 py-0.5 font-sign text-[34px] leading-none text-[#17100b] shadow-[4px_4px_0_#17100b]">
+                    +{awardPoints}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          <div className={`relative w-full border-[6px] border-[#17100b] bg-chalk text-center ${badge || winner ? 'animate-pulse-glow' : ''} ${winner ? 'shimmer-sweep' : ''}`}>
+            <div key={badge || 'score'} className={`text-[26px] leading-[36px] font-extrabold ${badge || winner ? 'animate-stamp bg-mustard' : 'bg-[#17100b] text-chalk'}`}>{badge || 'Score'}</div>
+            <div className="font-sign text-[82px] leading-[106px]" aria-live="polite">{shown}</div>
+          </div>
         </div>
       )}
       <div className="absolute bottom-[26px] flex" style={{ [edge]: 20 }}>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { drawMillionaireDeck, millionaireQuestions } from '../src/data/millionaireQuestions.js'
+import { CLIMB_QUESTIONS_TL } from '../src/data/climbQuestions.tl.js'
 import { clockLeft, initialState, reduce } from '../src/game/engine.js'
 import {
   buildLadder,
@@ -13,7 +14,9 @@ import {
   countsToPercents,
   currentPayout,
   currentQuestion,
+  MILLIONAIRE_LANGS,
   pickFiftyEliminations,
+  questionInLang,
   safePayout,
   simulateAudience,
 } from '../src/game/millionaire.js'
@@ -25,6 +28,11 @@ const makeQ = (id, correct = 1, level = 1) => ({
   options: [`${id}-A`, `${id}-B`, `${id}-C`, `${id}-D`],
   correct,
   note: `Note for ${id}`,
+  tl: {
+    question: `Tanong ${id}?`,
+    options: [`TL-${id}-A`, `TL-${id}-B`, `TL-${id}-C`, `TL-${id}-D`],
+    note: `Tala para sa ${id}`,
+  },
 })
 
 const startGame = (overrides = {}) => reduce(initialState(), {
@@ -266,5 +274,62 @@ describe('millionaire game engine', () => {
     s = run(s, { type: 'MUTE' }, { type: 'UNDO' })
     expect(s.millionaire.lifelines.fifty.used).toBe(false)
     expect(s.muted).toBe(true)
+  })
+
+  it('supports English and Tagalog mid-game toggling only (no Bisaya) and keeps 50:50 / selection aligned', () => {
+    expect(MILLIONAIRE_LANGS.map((l) => l.id)).toEqual(['en', 'tl'])
+
+    let s = run(startGame(), { type: 'M_SHOW_QUESTION' }, { type: 'M_FIFTY', indices: [0, 3] }, { type: 'M_SELECT', index: 2 })
+    expect(s.millionaire.lang).toBe('en')
+
+    // Rejects Bisaya ('ceb') or unknown values
+    expect(run(s, { type: 'M_SET_LANG', lang: 'ceb' })).toBe(s)
+    expect(run(s, { type: 'M_SET_LANG', lang: 'es' })).toBe(s)
+
+    // Switch to Tagalog mid-question
+    s = run(s, { type: 'M_SET_LANG', lang: 'tl' })
+    expect(s.millionaire.lang).toBe('tl')
+    expect(s.millionaire.eliminated).toEqual([0, 3])
+    expect(s.millionaire.selected).toBe(2)
+    expect(s.millionaire.shownOptions).toBe(4)
+    expect(questionInLang(currentQuestion(s.millionaire), 'tl').question).toBe('Tanong q1?')
+    expect(currentQuestion(s.millionaire).correct).toBe(1)
+
+    // Live edit while in Tagalog updates q.tl without overwriting English
+    s = run(s, { type: 'M_EDIT_QUESTION', patch: { question: 'Bagong tanong?' } })
+    expect(currentQuestion(s.millionaire).tl.question).toBe('Bagong tanong?')
+    expect(currentQuestion(s.millionaire).question).toBe('Question q1?')
+
+    // Undo preserves chosen language
+    s = run(s, { type: 'UNDO' })
+    expect(s.millionaire.lang).toBe('tl')
+
+    // Back to English
+    s = run(s, { type: 'M_SET_LANG', lang: 'en' })
+    expect(s.millionaire.lang).toBe('en')
+    expect(questionInLang(currentQuestion(s.millionaire), 'en').question).toBe('Question q1?')
+  })
+})
+
+describe('Tagalog question bank', () => {
+  it('mirrors all 150 English questions 1-to-1 with valid bounds and aligned correct indices', () => {
+    expect(CLIMB_QUESTIONS_TL).toHaveLength(15)
+    const seenQ = new Set()
+    CLIMB_QUESTIONS_TL.forEach((rows, l) => {
+      expect(rows).toHaveLength(10)
+      rows.forEach((row, i) => {
+        const [qText, right, w1, w2, w3] = row
+        expect(qText.trim().length, `l${l + 1}-${i + 1}`).toBeGreaterThan(0)
+        expect(qText.length, `l${l + 1}-${i + 1}: ${qText}`).toBeLessThanOrEqual(95)
+        const key = qText.trim().toLowerCase()
+        expect(seenQ.has(key), `duplicate TL question: ${qText}`).toBe(false)
+        seenQ.add(key)
+        const opts = [right, w1, w2, w3]
+        expect(new Set(opts.map((o) => o.trim().toLowerCase())).size, `l${l + 1}-${i + 1}`).toBe(4)
+        expect(opts.every((o) => o.trim() && o.length <= 30), `l${l + 1}-${i + 1}: ${opts.join('|')}`).toBe(true)
+        const mapped = millionaireQuestions.find((x) => x.id === `l${l + 1}-${i + 1}`)
+        expect(mapped.tl.options[mapped.correct], mapped.id).toBe(right)
+      })
+    })
   })
 })

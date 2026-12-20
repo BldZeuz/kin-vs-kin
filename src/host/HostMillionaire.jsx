@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { paint } from '../components/palette.js'
 import { formatRung } from '../game/ladder.js'
-import { champions, contestantsOf, countsToPercents, currentPayout, currentQuestion, isLastTurn, pickFiftyEliminations, safePayout, simulateAudience, totalBackups, turnOf, usable } from '../game/millionaire.js'
+import { champions, contestantsOf, countsToPercents, currentPayout, currentQuestion, isLastTurn, MILLIONAIRE_LANGS, pickFiftyEliminations, questionInLang, safePayout, simulateAudience, totalBackups, turnOf, usable } from '../game/millionaire.js'
 import { drawFor, markUsed } from './climbDeck.js'
 import { TvPreview } from './TvPreview.jsx'
 import { Btn, HostClock, NumberField, QuestionFields } from './ui.jsx'
@@ -77,7 +77,7 @@ function EditQuestion({ q, dispatch }) {
   )
 }
 
-function Corrections({ m, q, dispatch }) {
+function Corrections({ m, q, editKey, dispatch }) {
   return (
     <details className="mt-5 border-4 border-bark bg-white px-4 py-3">
       <summary className="text-xl font-bold">Fix something</summary>
@@ -86,7 +86,7 @@ function Corrections({ m, q, dispatch }) {
           {['intro', 'question', 'locked'].includes(m.phase) && <Btn disabled={!totalBackups(m)} onClick={() => dispatch({ type: 'M_SWITCH_QUESTION' })}>Swap a bad question for free</Btn>}
           {['question', 'locked'].includes(m.phase) && <Btn onClick={() => dispatch({ type: 'M_FORCE_WRONG' })}>Rule it wrong</Btn>}
         </div>
-        {m.phase !== 'over' && <EditQuestion key={q.id + q.question + q.correct} q={q} dispatch={dispatch} />}
+        {m.phase !== 'over' && <EditQuestion key={editKey} q={q} dispatch={dispatch} />}
         <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-bold">Time to answer</h3>
           {[0, 30, 45, 60].map((s) => <Btn key={s} look={m.turnSec === s ? 'yes' : 'plain'} aria-pressed={m.turnSec === s} onClick={() => dispatch({ type: 'M_SET_TIMER', seconds: s })}>{s ? `${s}s` : 'No limit'}</Btn>)}
         </div>
@@ -147,7 +147,9 @@ function Scores({ m }) {
 
 export function HostMillionaire({ state, dispatch, onReplay }) {
   const m = state.millionaire
-  const q = currentQuestion(m)
+  const rawQ = currentQuestion(m)
+  const lang = m.lang ?? 'en'
+  const q = questionInLang(rawQ, lang)
   const people = contestantsOf(m)
   const money = (r) => formatRung(r, m.currency)
   const prize = money(m.ladder[m.rung])
@@ -226,8 +228,21 @@ export function HostMillionaire({ state, dispatch, onReplay }) {
               <>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0 flex-1 basis-80">
-                    <p className="text-lg font-bold">For {prize}{m.ladder[m.rung].safe && ', a safe floor'}{m.phase === 'intro' && '. The TV does not show the question yet.'}</p>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-lg font-bold">For {prize}{m.ladder[m.rung].safe && ', a safe floor'}{m.phase === 'intro' && '. The TV does not show the question yet.'}</p>
+                      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show in">
+                        <span className="text-sm font-bold">Show in</span>
+                        {MILLIONAIRE_LANGS.map((l) => (
+                          <Btn key={l.id} look={lang === l.id ? 'yes' : 'plain'} aria-pressed={lang === l.id}
+                            onClick={() => dispatch({ type: 'M_SET_LANG', lang: l.id })}>
+                            {l.label}
+                          </Btn>
+                        ))}
+                      </div>
+                    </div>
                     <h1 className="mt-1 text-3xl leading-tight font-extrabold text-balance">{q.question}</h1>
+                    {lang === 'tl' && !rawQ.tl && <p className="mt-1 text-sm font-bold text-bark/75">Custom question — shown as written.</p>}
+                    {lang === 'tl' && rawQ.tl && <p className="mt-1 text-base font-bold text-bark/75">EN: {rawQ.question}</p>}
                     {q.note && <p className="mt-2">Only for you: {q.note}</p>}
                   </div>
                   {clock && (
@@ -253,7 +268,7 @@ export function HostMillionaire({ state, dispatch, onReplay }) {
               </>
             )}
           </section>
-          {m.phase !== 'standings' && <Corrections m={m} q={q} dispatch={dispatch} />}
+          {m.phase !== 'standings' && <Corrections m={m} q={q} editKey={`${rawQ.id}-${lang}-${q.question}-${q.correct}`} dispatch={dispatch} />}
         </div>
         <aside className="space-y-5">
           <TvPreview state={state} />

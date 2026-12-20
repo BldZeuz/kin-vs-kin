@@ -1,11 +1,18 @@
 import { levelForRung } from '../game/ladder.js'
 import { CLIMB_QUESTIONS } from './climbQuestions.js'
+import { CLIMB_QUESTIONS_TL } from './climbQuestions.tl.js'
 
-// Places the right answer evenly across A to D.
+// Places the right answer evenly across A to D, keeping Tagalog aligned 1-to-1.
 export const millionaireQuestions = CLIMB_QUESTIONS.flatMap((rows, l) => rows.map(([question, right, ...rest], i) => {
   const note = rest.pop()
   const correct = (i * 3 + l) % 4
-  return { id: `l${l + 1}-${i + 1}`, level: l + 1, question, options: rest.toSpliced(correct, 0, right), correct, note }
+  const tlRow = CLIMB_QUESTIONS_TL[l]?.[i]
+  const tl = tlRow ? (() => {
+    const [tlQ, tlRight, ...tlRest] = tlRow
+    const tlNote = tlRest.pop()
+    return { question: tlQ, options: tlRest.toSpliced(correct, 0, tlRight), note: tlNote }
+  })() : null
+  return { id: `l${l + 1}-${i + 1}`, level: l + 1, question, options: rest.toSpliced(correct, 0, right), correct, note, tl }
 }))
 
 const SPARES = 2

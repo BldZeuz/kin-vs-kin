@@ -4,8 +4,8 @@
 const PAPER = ['#c8331f', '#e6a91f', '#fbf5e6', '#2f7a5b', '#4b86bd', '#ffd36b', '#70355a']
 
 const RED_FLASH = new Set(['strike', 'wrong', 'caseHigh', 'dup', 'timeup'])
-const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'safe', 'deal', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
-const SPARK_FX = new Set(['award', 'safe', 'deal', 'win', 'lifeline', 'applause', 'airhorn', 'caseLow'])
+const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'stealWin', 'stealFail', 'safe', 'deal', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
+const SPARK_FX = new Set(['award', 'stealWin', 'stealFail', 'safe', 'deal', 'win', 'lifeline', 'applause', 'airhorn', 'caseLow'])
 
 const STINGERS = {
   deal: { text: 'DEAL!', cls: 'bg-bottle text-[#ffd36b] border-[#17100b]' },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import { bankOf, currentSurvey, multiplier } from '../game/engine.js'
+import { LANGS } from '../data/lang.js'
 import { paint } from '../components/palette.js'
 import { Person } from '../art/Person.jsx'
 import { AnswerBox } from './AnswerBox.jsx'
@@ -64,8 +65,12 @@ function Prompt({ c, buzzers, dispatch, onQuick, code, ai }) {
       )
     case 'award': {
       const hidden = c.revealed.filter((r) => !r).length
+      const reason = c.award.how === 'steal' ? 'Steal succeeded!'
+        : c.award.how === 'defend' ? 'Steal missed — bank defended!'
+          : 'Board cleared!'
       return (
         <>
+          <p className="font-bold text-tomato">{reason}</p>
           <h2 className={title}>{name(c.award.family)} gets {c.award.points} points.</h2>
           <div className="mt-5 flex flex-wrap gap-3">
             {hidden > 0 && <Btn key="rest" autoFocus look="main" big onClick={() => dispatch({ type: 'REVEAL_NEXT' })}>Reveal next leftover ({hidden})</Btn>}
@@ -103,7 +108,7 @@ function ScoreStrip({ c }) {
       <div className={`flex min-w-0 items-center justify-between gap-2 px-4 py-2 ${i ? 'flex-row-reverse' : ''}`} style={{ background: hex, color: ink }}>
         <div className={`min-w-0 ${i ? 'text-right' : ''}`}>
           <div className="truncate text-xl font-extrabold">{c.families[i].name}</div>
-          <div className="text-sm font-bold">{onTurn === i ? (c.phase === 'steal' ? 'Stealing' : 'Has the board') : 'Score'}</div>
+          <div className="text-sm font-bold">{c.phase === 'award' && c.award?.family === i ? `Won round (+${c.award.points})` : onTurn === i ? (c.phase === 'steal' ? 'Stealing' : 'Has the board') : 'Score'}</div>
         </div>
         <div className="text-5xl font-extrabold tabular-nums">{c.families[i].score}</div>
       </div>
@@ -144,6 +149,9 @@ function AnswerSheet({ c, survey, dispatch }) {
 export function HostClassic({ state, buzzers, dispatch, code, ai, onQuick }) {
   const c = state.classic
   const survey = currentSurvey(c)
+  const raw = c.surveys[c.tiebreak ? 3 : c.round]
+  const lang = c.lang ?? 'en'
+  const canTranslate = Boolean(raw?.byLang)
   const playing = c.phase === 'play'
   const expire = useCallback(() => { if (playing) dispatch({ type: 'RULE', index: null }) }, [playing, dispatch])
   return (
@@ -151,10 +159,31 @@ export function HostClassic({ state, buzzers, dispatch, code, ai, onQuick }) {
       <ScoreStrip c={c} />
       <div className="mt-5 grid items-start gap-6 lg:grid-cols-[1fr_400px] lg:grid-rows-[auto_1fr]">
         <section className="min-w-0">
-          <div className="flex items-start justify-between gap-5 border-b-4 border-bark pb-5">
-            <div>
+          <div className="flex flex-col gap-3 border-b-4 border-bark pb-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold text-tomato">{c.tiebreak ? 'Tie-breaker' : `Round ${c.round + 1} of 3`}, read aloud</p>
-              <p className="mt-1 text-3xl leading-tight font-extrabold text-balance">{survey.question}</p>
+              {canTranslate && (
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Display language">
+                  {LANGS.map((l) => (
+                    <Btn key={l.id} look={lang === l.id ? 'yes' : 'plain'} aria-pressed={lang === l.id}
+                      onClick={() => dispatch({ type: 'SET_LANG', lang: l.id })}>
+                      {l.label}
+                    </Btn>
+                  ))}
+                  {lang !== 'en' && (
+                    <Btn look={c.showEn ? 'yes' : 'plain'} aria-pressed={Boolean(c.showEn)}
+                      onClick={() => dispatch({ type: 'TOGGLE_EN_SUB' })}>
+                      {c.showEn ? 'English shown on TV' : 'Show English on TV'}
+                    </Btn>
+                  )}
+                </div>
+              )}
+            </div>
+            <div>
+              <p className="text-3xl leading-tight font-extrabold text-balance">{survey.question}</p>
+              {lang !== 'en' && raw?.byLang?.en?.question && (
+                <p className="mt-1 text-lg font-bold text-bark/75">English: {raw.byLang.en.question}</p>
+              )}
             </div>
           </div>
           <div className="pt-5">

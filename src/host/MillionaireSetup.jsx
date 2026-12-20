@@ -2,8 +2,17 @@ import { useState } from 'react'
 import { Person } from '../art/Person.jsx'
 import { FAMILY_COLORS } from '../components/palette.js'
 import { buildLadder, CURRENCIES, defaultSafeHavens, formatRung, ladderFromPreset, MAX_RUNGS, MIN_RUNGS, PRESETS } from '../game/ladder.js'
+import { MILLIONAIRE_LANGS } from '../game/millionaire.js'
 import { drawFor } from './climbDeck.js'
 import { Btn, NumberField, QuestionFields } from './ui.jsx'
+
+const M_LANG_KEY = 'kvk-m-lang'
+const savedMLang = () => {
+  try { return localStorage.getItem(M_LANG_KEY) === 'tl' ? 'tl' : 'en' } catch { return 'en' }
+}
+const saveMLang = (id) => {
+  try { localStorage.setItem(M_LANG_KEY, id === 'tl' ? 'tl' : 'en') } catch { /* ignore */ }
+}
 
 const MAX_PLAYERS = 6
 const COLORS = Object.keys(FAMILY_COLORS)
@@ -19,7 +28,7 @@ const LIFELINES = [
   ['switchQ', 'Switch', 'A new question for the same floor.'],
 ]
 const defaults = () => ({
-  contestants: [newPlayer(0)], ...fromPreset(PRESETS.family), custom: [], turnSec: 0, phoneSec: 30,
+  contestants: [newPlayer(0)], ...fromPreset(PRESETS.family), custom: [], turnSec: 0, phoneSec: 30, lang: savedMLang(),
   lifelines: { fifty: true, phone: true, audience: true, switchQ: true },
 })
 
@@ -148,6 +157,7 @@ export function MillionaireSetup({ dispatch, back, initialConfig }) {
   const patch = (p) => setCfg((c) => ({ ...c, ...p }))
   const start = (e) => {
     e.preventDefault()
+    saveMLang(cfg.lang)
     dispatch({ type: 'START_MILLIONAIRE', ...cfg, ...drawFor(0, cfg.ladder.length, cfg.custom), config: cfg })
   }
   return (
@@ -177,7 +187,15 @@ export function MillionaireSetup({ dispatch, back, initialConfig }) {
           <OwnQuestions cfg={cfg} patch={patch} />
         </div>
       </div>
-      <div className="mt-8 flex gap-3"><Btn look="main" big type="submit">Start the climb</Btn><Btn big onClick={back}>Back</Btn></div>
+      <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Questions in">
+        <span className="mr-1 text-lg font-bold">Questions in</span>
+        {MILLIONAIRE_LANGS.map((l) => (
+          <Btn key={l.id} look={(cfg.lang ?? 'en') === l.id ? 'yes' : 'plain'} aria-pressed={(cfg.lang ?? 'en') === l.id} onClick={() => patch({ lang: l.id })}>
+            {l.label}
+          </Btn>
+        ))}
+      </div>
+      <div className="mt-4 flex gap-3"><Btn look="main" big type="submit">Start the climb</Btn><Btn big onClick={back}>Back</Btn></div>
     </form>
   )
 }

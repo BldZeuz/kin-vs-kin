@@ -43,7 +43,7 @@ export default function BoardApp() {
         ],
         { duration: 500, easing: 'ease-out' },
       )
-    } else if (['win', 'deal', 'safe', 'airhorn'].includes(t)) {
+    } else if (['win', 'deal', 'safe', 'airhorn', 'award', 'stealWin'].includes(t)) {
       scene.current.animate(
         [
           { transform: 'scale(1)' },

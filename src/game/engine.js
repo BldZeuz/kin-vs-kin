@@ -16,8 +16,34 @@ export const initialState = () => ({
   screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, deal: null, muted: false, music: true, fx: { id: 0, type: null }, past: [],
 })
 
+const VALID_LANGS = new Set(['en', 'tl', 'ceb'])
+
+// Returns a survey view displayed in `lang`, while keeping every prior display
+// wording inside `also` so cross-language answer matching stays intact.
+export function surveyInLang(survey, lang = 'en') {
+  const tr = survey?.byLang?.[lang]
+  if (!tr) return survey
+  return {
+    ...survey,
+    question: tr.question,
+    answers: survey.answers.map((a, i) => {
+      const nextText = tr.answers[i] ?? a.text
+      const nextKey = normalize(nextText)
+      const seen = new Set([nextKey])
+      const also = []
+      for (const w of [a.text, ...(a.also ?? [])]) {
+        const key = normalize(w)
+        if (!key || seen.has(key)) continue
+        seen.add(key)
+        also.push(w)
+      }
+      return { ...a, text: nextText, also }
+    }),
+  }
+}
+
 // ---- main game --------------------------------------------------------------
-export const currentSurvey = (c) => c.surveys[c.tiebreak ? 3 : c.round]
+export const currentSurvey = (c) => surveyInLang(c.surveys[c.tiebreak ? 3 : c.round], c.lang ?? 'en')
 export const multiplier = (c) => (c.tiebreak ? 1 : MULTIPLIERS[c.round])
 export const bankOf = (c) =>
   c.bankLocked ?? currentSurvey(c).answers.reduce((sum, a, i) => sum + (c.revealed[i] ? a.points : 0), 0)
@@ -32,16 +58,23 @@ const freshRound = (c, extra) => {
   }
 }
 
-const startClassic = ({ families, surveys }) =>
-  freshRound({ families: families.map((f) => ({ ...f, score: 0 })), surveys, tiebreak: false, champion: null }, { round: 0 })
+const startClassic = ({ families, surveys, lang = 'en' }) =>
+  freshRound({
+    families: families.map((f) => ({ ...f, score: 0 })),
+    surveys,
+    tiebreak: false,
+    champion: null,
+    lang: VALID_LANGS.has(lang) ? lang : 'en',
+    showEn: false,
+  }, { round: 0 })
 
 const flip = (c, index) => ({ ...c, revealed: c.revealed.map((r, i) => r || i === index) })
 const onePast = (c, family, n) => (n + 1) % c.families[family].players.length
 
-function award(c, family) {
+function award(c, family, how = 'sweep') {
   const points = bankOf(c) * multiplier(c)
   return {
-    ...c, phase: 'award', bankLocked: bankOf(c), clock: null, award: { family, points },
+    ...c, phase: 'award', bankLocked: bankOf(c), clock: null, award: { family, points, how },
     families: c.families.map((f, i) => (i === family ? { ...f, score: f.score + points } : f)),
   }
 }
@@ -68,7 +101,7 @@ function rulePlay(c, index, now) {
   const next = { ...c, turn: onePast(c, c.control, c.turn), clock: newClock(TURN_MS, now) }
   if (index !== null) {
     const shown = flip(next, index)
-    return shown.revealed.every(Boolean) ? [award(shown, c.control), 'award'] : [shown, 'reveal']
+    return shown.revealed.every(Boolean) ? [award(shown, c.control, 'sweep'), 'award'] : [shown, 'reveal']
   }
   const strikes = c.strikes + 1
   if (strikes < 3) return [{ ...next, strikes }, 'strike']
@@ -87,7 +120,7 @@ function classicStep(c, a, now) {
       if (c.phase === 'play') return rulePlay(c, a.index, now)
       if (c.phase === 'steal') {
         const good = a.index !== null
-        return [award(good ? flip(c, a.index) : c, good ? c.stealing : c.control), good ? 'award' : 'miss']
+        return [award(good ? flip(c, a.index) : c, good ? c.stealing : c.control, good ? 'steal' : 'defend'), good ? 'stealWin' : 'stealFail']
       }
       return null
     }
@@ -109,14 +142,23 @@ function classicStep(c, a, now) {
       if (x === y) return [freshRound(c, { tiebreak: true }), 'flop']
       return [{ ...c, phase: 'over', champion: x > y ? 0 : 1 }, 'win']
     }
+    case 'SET_LANG':
+      if (!VALID_LANGS.has(a.lang)) return null
+      return [{ ...c, lang: a.lang, showEn: a.lang === 'en' ? false : c.showEn }, null]
+    case 'TOGGLE_EN_SUB':
+      if ((c.lang ?? 'en') === 'en') return null
+      return [{ ...c, showEn: !c.showEn }, null]
     default:
       return null
   }
 }
 
 // ---- Quick Five ---------------------------------------------------------------
-const startQuick = ({ players, questions }) => ({
+export const quickSurvey = (q, i) => surveyInLang(q.questions[i], q.lang ?? 'en')
+
+const startQuick = ({ players, questions, lang = 'en' }) => ({
   players, questions, player: 0, at: 0, phase: 'intro', clock: null, shown: 0, won: false,
+  lang: VALID_LANGS.has(lang) ? lang : 'en',
   answers: [0, 1].map(() => questions.map(() => null)),
 })
 
@@ -186,6 +228,9 @@ function quickStep(q, a, now) {
     case 'Q_HANDOFF':
       return q.phase === 'reveal' && q.player === 0 && q.shown >= 10
         ? [{ ...q, player: 1, phase: 'intro', shown: 0, at: 0, clock: null }, 'flop'] : null
+    case 'SET_LANG':
+      if (!VALID_LANGS.has(a.lang)) return null
+      return [{ ...q, lang: a.lang }, null]
     default:
       return null
   }
@@ -237,12 +282,20 @@ export function reduce(s, a) {
     case 'UNDO': {
       if (!s.past.length) return s
       const back = { ...s, ...s.past.at(-1), past: s.past.slice(0, -1) }
+      if (back.screen === 'classic' && back.classic && s.classic) {
+        back.classic = { ...back.classic, lang: s.classic.lang ?? back.classic.lang, showEn: s.classic.showEn ?? back.classic.showEn }
+      }
+      if (back.screen === 'quick' && back.quick && s.quick) {
+        back.quick = { ...back.quick, lang: s.quick.lang ?? back.quick.lang }
+      }
       if (back.screen === 'millionaire' && back.millionaire) {
         const m = back.millionaire
+        const lang = s.millionaire?.lang ?? m.lang
         return withFx({
           ...back,
           millionaire: {
             ...m,
+            lang,
             clock: m.clock ? { ...m.clock, since: null } : null,
             phoneClock: m.phoneClock ? { ...m.phoneClock, since: null } : null,
           },

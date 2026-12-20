@@ -76,6 +76,14 @@ export function localize(survey, lang = 'en') {
     }
   }
 
+  const viewFor = (id) => {
+    if (id === 'en') return { question: survey.question, answers: survey.answers.map((a) => a.text) }
+    const entry = TABLES[id]?.[survey.id]
+    return entry && entry.answers.length === survey.answers.length
+      ? { question: entry.question, answers: entry.answers.map((a) => a.text) }
+      : { question: survey.question, answers: survey.answers.map((a) => a.text) }
+  }
+
   return {
     id: survey.id,
     question,
@@ -84,5 +92,6 @@ export function localize(survey, lang = 'en') {
       points: a.points,
       also: alsoByIndex[i],
     })),
+    byLang: { en: viewFor('en'), tl: viewFor('tl'), ceb: viewFor('ceb') },
   }
 }
