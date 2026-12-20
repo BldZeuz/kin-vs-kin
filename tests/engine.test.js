@@ -153,3 +153,16 @@ describe('quick five', () => {
     expect(s.quick.won).toBe(true)
   })
 })
+
+describe('soundboard and tension music', () => {
+  it('emits SOUND fx without adding undo steps, and persists music toggle across QUIT', () => {
+    let s = run(initialState(), { type: 'SOUND', sound: 'airhorn' })
+    expect(s.fx.type).toBe('airhorn')
+    expect(s.past).toHaveLength(0)
+
+    s = run(s, { type: 'TOGGLE_MUSIC' })
+    expect(s.music).toBe(false)
+    s = run(s, { type: 'QUIT' })
+    expect(s.music).toBe(false)
+  })
+})

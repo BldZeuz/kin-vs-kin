@@ -1,4 +1,5 @@
 import express from 'express'
+import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import { createJudge, validItems } from './judge.js'
@@ -7,11 +8,27 @@ import { buzzCodeFor, sameCode } from './hostCode.js'
 
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 const LOCAL_NAME = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
+const AUDIO_EXT = /^([a-zA-Z0-9_-]+)\.(mp3|wav|ogg|m4a|webm)$/i
 
 export const lanAddresses = () =>
   Object.values(os.networkInterfaces()).flat().filter((n) => n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.')).map((n) => n.address)
 
-export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, fetchImpl, timeoutMs }) {
+function listCustomSounds(dir) {
+  if (!dir || !existsSync(dir)) return {}
+  const files = {}
+  try {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue
+      const m = AUDIO_EXT.exec(entry.name)
+      if (!m) continue
+      const key = m[1].toLowerCase()
+      if (!files[key]) files[key] = `/sounds/${encodeURIComponent(entry.name)}`
+    }
+  } catch { /* ignore unreadable sounds dir */ }
+  return files
+}
+
+export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, fetchImpl, timeoutMs, soundsDir }) {
   const app = express()
   const server = http.createServer(app)
   const buzzCode = buzzCodeFor(hostCode)
@@ -21,6 +38,8 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
   app.use(express.json({ limit: '20kb' }))
 
   app.get('/healthz', (_req, res) => res.send('ok'))
+  if (soundsDir) app.use('/sounds', express.static(soundsDir))
+  app.get('/api/sounds', (_req, res) => res.json({ files: listCustomSounds(soundsDir) }))
 
   // At home, the computer running the game is trusted. Everyone else types the code.
   app.get('/api/host-code', (req, res) => {

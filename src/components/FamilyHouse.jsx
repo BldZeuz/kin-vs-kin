@@ -50,8 +50,8 @@ export function FamilyHouse({ family, side, active, hopping, score = true, badge
       </svg>
       <div className="absolute top-[58px] flex h-[84px] w-[232px] items-center justify-center text-center font-sign leading-none" style={{ [edge]: 0, color: ink, fontSize: fit(family.name, 52, 206) }}>{family.name}</div>
       {score && (
-        <div className="absolute top-[148px] w-[196px] border-[6px] border-[#17100b] bg-chalk text-center" style={{ [edge]: 16 }}>
-          <div className={`text-[26px] leading-[36px] font-extrabold ${badge ? 'bg-mustard' : 'bg-[#17100b] text-chalk'}`}>{badge || 'Score'}</div>
+        <div className={`absolute top-[148px] w-[196px] border-[6px] border-[#17100b] bg-chalk text-center ${badge ? 'animate-pulse-glow' : ''}`} style={{ [edge]: 16 }}>
+          <div key={badge || 'score'} className={`text-[26px] leading-[36px] font-extrabold ${badge ? 'animate-stamp bg-mustard' : 'bg-[#17100b] text-chalk'}`}>{badge || 'Score'}</div>
           <div className="font-sign text-[82px] leading-[106px]" aria-live="polite">{shown}</div>
         </div>
       )}

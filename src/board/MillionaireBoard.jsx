@@ -40,7 +40,13 @@ function Option({ i, opt, selected, correct, percent }) {
   const wrong = revealed && selected === i && !right
   const picked = !revealed && selected === i
   const out = opt?.eliminated && !right
-  const look = right ? 'bg-[#2f7a5b] text-chalk' : wrong ? 'bg-tomato text-chalk' : picked ? 'bg-mustard text-[#17100b]' : 'bg-chalk text-[#17100b]'
+  const look = right
+    ? 'shimmer-sweep animate-pulse-glow bg-[#2f7a5b] text-chalk'
+    : wrong
+      ? 'bg-tomato text-chalk'
+      : picked
+        ? 'shimmer-sweep animate-pulse-glow bg-mustard text-[#17100b]'
+        : 'bg-chalk text-[#17100b]'
   if (!opt || out) {
     return (
       <div className="flex items-center border-[5px] border-[#17100b] bg-[#173b2c] px-5 text-[#5c8573]" aria-label={out ? `${LETTERS[i]} removed` : undefined}>
@@ -83,7 +89,7 @@ function NextFloor({ v }) {
     <div key={v.rung} className="flex h-full animate-drop flex-col items-center justify-center text-center">
       <div className="font-sign text-[138px] leading-none text-[#ffd36b] [text-shadow:6px_6px_0_#17100b]">{roof ? 'The rooftop' : `Floor ${v.rung + 1}`}</div>
       <div className="mt-9 bg-[#17100b] px-10 py-3 leading-tight font-extrabold text-chalk" style={{ fontSize: fit(prize, [[12, 78], [999, 54]]) }}>{prize}</div>
-      {rung.safe && <div className="mt-7 text-[42px] font-extrabold text-[#ffd36b]">This is a safe floor</div>}
+      {rung.safe && <div className="mt-7 animate-stamp border-[4px] border-[#17100b] bg-mustard px-6 py-1 text-[38px] font-extrabold text-[#17100b] shadow-[5px_5px_0_#17100b]">★ Safe floor</div>}
     </div>
   )
 }

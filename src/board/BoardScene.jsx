@@ -8,18 +8,7 @@ import { ClassicBoard } from './ClassicBoard.jsx'
 import { QuickBoard } from './QuickBoard.jsx'
 import { MillionaireBoard } from './MillionaireBoard.jsx'
 import { DealBoard } from './DealBoard.jsx'
-
-const PAPER = ['#c8331f', '#e6a91f', '#fbf5e6', '#2f7a5b', '#4b86bd']
-const Confetti = () => (
-  <div className="motion-only pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-    {Array.from({ length: 70 }, (_, i) => (
-      <span key={i} className="absolute top-0 animate-fall" style={{
-        left: (i * 137) % 1600, width: 12 + (i % 3) * 7, height: 16 + (i % 4) * 5, background: PAPER[i % 5],
-        animationDuration: `${3 + (i % 7) * 0.45}s`, animationDelay: `${-(i % 11) * 0.5}s`,
-      }} />
-    ))}
-  </div>
-)
+import { Confetti, StageFx, tensionLevel } from './StageFx.jsx'
 
 function Champions({ view }) {
   const f = view.families[view.champion]
@@ -67,6 +56,7 @@ export function BoardScene({ view, at, muted, sceneRef }) {
                 : deal ? <DealBoard view={deal} />
                   : <Lobby game={lobby} />}
       </div>
+      <StageFx view={view} tension={tensionLevel(view)} />
       {(quick?.won || millionaire?.celebrate || deal?.celebrate) && <Confetti />}
     </>
   )

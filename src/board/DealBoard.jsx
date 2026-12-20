@@ -36,7 +36,7 @@ function PrizeColumn({ items, currency, side }) {
         const baseColor = side === 'left'
           ? 'bg-blue text-chalk border-[#17100b]'
           : p.top
-            ? 'bg-tomato text-chalk border-[#17100b]'
+            ? 'shimmer-sweep bg-tomato text-chalk border-[#17100b]'
             : 'bg-mustard text-[#17100b] border-[#17100b]'
         return (
           <div
@@ -107,7 +107,7 @@ function CaseGrid({ v }) {
                 isPlayer
                   ? 'bg-plum text-[#ffd36b]'
                   : isSel
-                    ? 'scale-[1.05] animate-pop bg-[#ffd36b] text-[#17100b]'
+                    ? 'scale-[1.06] animate-pulse-glow bg-[#ffd36b] text-[#17100b]'
                     : 'bg-mustard text-[#17100b]'
               }`}
             >
@@ -129,11 +129,13 @@ function CaseGrid({ v }) {
       {hasReveal && (
         <div
           key={`${v.lastReveal.num}-${v.lastReveal.amount}`}
-          className={`mt-3 flex animate-pop items-center justify-center gap-4 border-[5px] border-[#17100b] px-6 py-2 text-center shadow-[0_5px_0_#17100b] ${
+          className={`mt-3 flex animate-stamp items-center justify-center gap-4 border-[5px] border-[#17100b] px-6 py-2 text-center shadow-[0_5px_0_#17100b] ${
             v.lastReveal.high ? 'bg-tomato text-chalk' : 'bg-bottle text-chalk'
           }`}
         >
-          <span className="text-[28px] font-extrabold">Case #{v.lastReveal.num} held</span>
+          <span className="text-[28px] font-extrabold">
+            {v.lastReveal.high ? 'Ouch!' : 'Nice!'} Case #{v.lastReveal.num} held
+          </span>
           <span className="font-sign text-[44px] leading-none text-[#ffd36b] tabular-nums">
             {formatRung(v.lastReveal, v.currency)}
           </span>
@@ -165,7 +167,7 @@ function OfferCard({ v }) {
     <div className="flex h-full animate-drop flex-col items-center justify-center px-8 text-center">
       <div className="text-[30px] font-extrabold tracking-wide text-[#ffd36b] uppercase">The Banker offers</div>
       <div
-        className="mt-3 border-[6px] border-[#17100b] bg-mustard px-10 py-3 font-sign leading-none text-[#17100b] shadow-[8px_8px_0_#17100b] tabular-nums"
+        className="shimmer-sweep mt-3 animate-stamp border-[6px] border-[#17100b] bg-mustard px-10 py-3 font-sign leading-none text-[#17100b] shadow-[8px_8px_0_#17100b] tabular-nums"
         style={{ fontSize: fit(offerText, [[8, 108], [13, 82], [20, 62], [999, 46]]) }}
       >
         {offerText}

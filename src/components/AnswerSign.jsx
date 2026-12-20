@@ -37,8 +37,9 @@ export function AnswerSign({ answer, n, width, height }) {
               <span className="absolute inset-[7px] border-[3px] border-tomato" />
               {answer && (
                 <>
+                  <span className="motion-only pointer-events-none absolute inset-0 animate-burst rounded-full border-[6px] border-[#ffd36b]" aria-hidden="true" />
                   <span className="relative text-center leading-[0.96] font-extrabold text-balance" style={{ fontSize: fontFor(answer.text, w) }}>{answer.text}</span>
-                  <span className="absolute -right-[9px] -bottom-[11px] flex items-center gap-2 border-[5px] border-[#17100b] bg-mustard pr-4 pl-3 font-sign text-[42px] leading-[48px]">
+                  <span className="shimmer-sweep absolute -right-[9px] -bottom-[11px] flex items-center gap-2 border-[5px] border-[#17100b] bg-mustard pr-4 pl-3 font-sign text-[42px] leading-[48px]">
                     <i className="h-3 w-3 rounded-full bg-[#17100b]" />{answer.points}
                   </span>
                 </>

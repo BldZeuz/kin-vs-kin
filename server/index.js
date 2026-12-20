@@ -26,6 +26,7 @@ const { app, server } = createServer({
   publicUrl,
   apiKey: process.env.GROQ_API_KEY?.trim(),
   model: process.env.GROQ_MODEL?.trim() || undefined,
+  soundsDir: path.join(root, 'public', 'sounds'),
 })
 
 if (dev) {

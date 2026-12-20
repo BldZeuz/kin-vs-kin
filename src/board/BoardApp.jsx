@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { play, unlockAudio } from '../audio/sfx.js'
+import { loadCustomSounds, play, setTensionBed, unlockAudio } from '../audio/sfx.js'
 import { useStageScale } from '../components/hooks.js'
 import { useBoardSync } from '../sync/useBoardSync.js'
 import { gameById, SITE } from '../games.js'
 import { BoardScene } from './BoardScene.jsx'
+import { tensionLevel } from './StageFx.jsx'
 
 export default function BoardApp() {
   const { view, online, hostOnline, at } = useBoardSync()
@@ -14,6 +15,12 @@ export default function BoardApp() {
 
   const game = gameById(view?.lobby ?? view?.screen)
   useEffect(() => { document.title = `${game?.name ?? SITE}: TV board` }, [game])
+  useEffect(() => { loadCustomSounds() }, [])
+  useEffect(() => {
+    const mode = !started || view?.muted || view?.music === false ? 'off' : tensionLevel(view)
+    setTensionBed(mode)
+    return () => setTensionBed('off')
+  }, [started, view])
   useEffect(() => {
     if (!view) return
     const fresh = lastFx.current !== null && view.fx.id !== lastFx.current
@@ -21,13 +28,42 @@ export default function BoardApp() {
     if (!fresh) return
     if (!view.muted) play(view.fx.type)
     // Animated directly: a CSS class would need a remount to replay.
-    if (['dup', 'strike', 'wrong', 'caseHigh'].includes(view.fx.type) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      scene.current.animate([0, -10, 10, -10, 10, 0].map((x) => ({ transform: `translateX(${x}px)` })), 450)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !scene.current) return
+    const t = view.fx.type
+    if (['dup', 'strike', 'wrong', 'caseHigh', 'timeup'].includes(t)) {
+      scene.current.animate(
+        [
+          { transform: 'translateX(0) rotate(0)' },
+          { transform: 'translateX(-14px) rotate(-0.6deg)' },
+          { transform: 'translateX(14px) rotate(0.6deg)' },
+          { transform: 'translateX(-11px) rotate(-0.4deg)' },
+          { transform: 'translateX(11px) rotate(0.4deg)' },
+          { transform: 'translateX(-6px) rotate(0)' },
+          { transform: 'translateX(0) rotate(0)' },
+        ],
+        { duration: 500, easing: 'ease-out' },
+      )
+    } else if (['win', 'deal', 'safe', 'airhorn'].includes(t)) {
+      scene.current.animate(
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.025)' },
+          { transform: 'scale(0.995)' },
+          { transform: 'scale(1)' },
+        ],
+        { duration: 420, easing: 'cubic-bezier(0.2, 1.5, 0.4, 1)' },
+      )
+    } else if (['buzz', 'lock'].includes(t)) {
+      scene.current.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.012)' }, { transform: 'scale(1)' }],
+        { duration: 220, easing: 'ease-out' },
+      )
     }
   }, [view])
 
   const start = () => {
     unlockAudio()
+    loadCustomSounds()
     document.documentElement.requestFullscreen?.().catch(() => {})
     setStarted(true)
   }

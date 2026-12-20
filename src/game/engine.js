@@ -13,7 +13,7 @@ export const QUICK_TARGET = 200
 const MAX_UNDO = 40
 
 export const initialState = () => ({
-  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, deal: null, muted: false, fx: { id: 0, type: null }, past: [],
+  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, deal: null, muted: false, music: true, fx: { id: 0, type: null }, past: [],
 })
 
 // ---- main game --------------------------------------------------------------
@@ -223,9 +223,13 @@ export function reduce(s, a) {
     case 'PICK_GAME':
       return s.screen === 'menu' ? { ...s, lobby: gameById(a.game)?.id ?? null } : s
     case 'QUIT':
-      return { ...initialState(), muted: s.muted, fx: { id: s.fx.id + 1, type: null } }
+      return { ...initialState(), muted: s.muted, music: s.music ?? true, fx: { id: s.fx.id + 1, type: null } }
     case 'MUTE':
       return { ...s, muted: !s.muted }
+    case 'TOGGLE_MUSIC':
+      return { ...s, music: !(s.music ?? true) }
+    case 'SOUND':
+      return a.sound ? withFx(s, a.sound) : s
     case 'PAUSE':
       return onClock(s, (c) => stop(c, now))
     case 'RESUME':

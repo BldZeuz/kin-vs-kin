@@ -47,7 +47,7 @@ export function RotaryPhone({ size = 80, ringing = false }) {
           <path d="M108 24Q118 38 108 52" />
         </g>
       )}
-      <g className={ringing ? 'animate-sway' : ''} style={{ transformOrigin: '60px 30px' }}>
+      <g className={ringing ? 'animate-ring' : ''} style={{ transformOrigin: '60px 30px' }}>
         <path d="M18 32Q60 4 102 32l8 16q-10 8-22 2l-4-12Q60 28 36 38l-4 12q-12 6-22-2z" fill="#c8331f" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
       </g>
       <path d="M26 52h68l10 42H16z" fill="#c8331f" stroke={INK} strokeWidth="5" strokeLinejoin="round" />

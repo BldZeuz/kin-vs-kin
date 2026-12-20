@@ -72,5 +72,10 @@ Run `npm test` after editing any of these:
 - Tagalog and Bisaya translations live in `src/data/surveys.tl.js`, `surveys.ceb.js`, `quickQuestions.tl.js` and `quickQuestions.ceb.js` (same ids and answer order as English, no points). Pick the language on the setup screen; guesses match in all three languages.
 - `src/data/climbQuestions.js`: 150 questions for Top of the Block, 10 for each of 15 levels, easiest first. The right answer comes first in each row; the game shuffles the order. Questions already shown on the TV are avoided until the rest run out.
 
+## Custom sounds & soundboard
+All game-show sound effects (brass fanfares, bells, buzzers, applause, drumroll, tension music) are synthesized automatically with zero audio files required.
+
+To use your own sound effects, drop `.mp3`, `.wav`, `.ogg`, `.m4a`, or `.webm` files into `public/sounds/` and reload `/board` — no rebuild needed. See `public/sounds/README.md` for every supported file name (including `bgm_tension`). The host **SFX** button triggers party cues (*Applause*, *Drumroll*, *Airhorn*, *Sad horn*, *Rimshot*, *Suspense*) and toggles tension music live.
+
 ## Development
 `npm run dev`, `npm test`, `npm run lint`, `npm run build`

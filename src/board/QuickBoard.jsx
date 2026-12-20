@@ -13,8 +13,8 @@ function Cell({ row }) {
       <span className="flex min-w-0 flex-1 items-center px-3 leading-none font-extrabold" style={{ fontSize: (row?.text.length ?? 0) > 16 ? 24 : 34 }}>
         {row && <span className="line-clamp-2 origin-left animate-unroll wrap-anywhere">{row.text}</span>}
       </span>
-      <span className={`flex w-[84px] items-center justify-center border-l-[5px] border-[#17100b] font-sign text-[40px] ${scored && row.points ? 'bg-mustard' : ''}`}>
-        {scored && <span className="animate-stick">{row.points}</span>}
+      <span className={`flex w-[84px] items-center justify-center border-l-[5px] border-[#17100b] font-sign text-[40px] ${scored && row.points ? 'shimmer-sweep bg-mustard' : ''}`}>
+        {scored && <span className="animate-stamp">{row.points}</span>}
       </span>
     </div>
   )
@@ -75,7 +75,25 @@ export function QuickBoard({ view: v, at, muted }) {
           </div>
         )}
       </Plywood>
-      <Table status={status}>{v.total !== null && <div className="mx-auto"><Till label="Total, needs 200" value={total} /></div>}</Table>
+      <Table status={status}>
+        {v.total !== null && (
+          <div className="mx-auto flex items-end gap-4">
+            <div className={v.won ? 'shimmer-sweep' : ''}><Till label="Total, needs 200" value={total} /></div>
+            <div className="mb-1 hidden w-[230px] border-[5px] border-[#17100b] bg-chalk p-2.5 sm:block">
+              <div className="mb-1 flex justify-between text-[18px] leading-none font-extrabold">
+                <span>Goal</span>
+                <span className="tabular-nums">{Math.min(100, Math.round((total / 200) * 100))}%</span>
+              </div>
+              <div className="h-[26px] w-full overflow-hidden border-[4px] border-[#17100b] bg-[#2e1d14]/15">
+                <div
+                  className={`h-full transition-[width] duration-500 ${total >= 200 ? 'shimmer-sweep bg-bottle' : 'bg-mustard'}`}
+                  style={{ width: `${Math.min(100, (total / 200) * 100)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </Table>
     </>
   )
 }

@@ -84,10 +84,17 @@ export function ClassicBoard({ view: v, fx, at, muted }) {
         ) : <Signs key={v.question} answers={v.answers} />}
       </Plywood>
       <Table status={statusLine(v)}>
-        {v.tiebreak ? <span /> : <Till label={v.multiplier > 1 ? `Bank, pays x${v.multiplier}` : 'Bank'} value={bank} />}
+        {v.tiebreak ? <span /> : <div className={v.phase === 'award' ? 'shimmer-sweep' : ''}><Till label={v.multiplier > 1 ? `Bank, pays x${v.multiplier}` : 'Bank'} value={bank} /></div>}
         {!v.tiebreak && <Strikes count={v.strikes} />}
         <div className="w-[160px] text-right">{v.clock && <Clock clock={v.clock} at={at} size={142} muted={muted} />}</div>
       </Table>
+      {v.phase === 'steal' && (
+        <div className="pointer-events-none absolute inset-x-0 top-[186px] z-20 flex justify-center">
+          <div className="animate-stamp border-[6px] border-[#17100b] bg-tomato px-8 py-1 font-sign text-[44px] leading-tight text-[#ffd36b] shadow-[6px_6px_0_#17100b]">
+            Steal Chance!
+          </div>
+        </div>
+      )}
       {fx.type === 'strike' && <Splat key={fx.id} size={560} className="splat-once absolute top-[130px] left-[520px] animate-splat" />}
     </>
   )

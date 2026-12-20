@@ -30,6 +30,15 @@
   --animate-twinkle: twinkle 3.2s steps(2, jump-none) infinite alternate;
   --animate-pop: pop 0.3s cubic-bezier(0.2, 1.6, 0.5, 1) both;
   --animate-unroll: unroll 0.5s ease-out both;
+  --animate-ring: ring 0.4s ease-in-out infinite;
+  --animate-stamp: stamp 0.48s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  --animate-pulse-glow: pulse-glow 1.6s ease-in-out infinite alternate;
+  --animate-heartbeat: heartbeat 0.85s ease-in-out infinite;
+  --animate-burst: burst 0.85s ease-out both;
+  --animate-flash: flash 0.55s ease-out both;
+  --animate-stinger: stinger 1.95s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  --animate-float: float 4.5s ease-in-out infinite alternate;
+  --animate-spark: spark 0.9s ease-out both;
 
   @keyframes sway { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
   @keyframes drop { from { transform: translateY(-120%) rotate(-5deg); } to { transform: none; } }
@@ -49,6 +58,70 @@
   @keyframes twinkle { from { opacity: 1; } to { opacity: 0.55; } }
   @keyframes pop { from { transform: scale(0.8); } to { transform: none; } }
   @keyframes unroll { from { transform: scaleX(0); } to { transform: none; } }
+  @keyframes ring {
+    0%, 100% { transform: rotate(0deg) translateY(0); }
+    15% { transform: rotate(-9deg) translateY(-5px); }
+    35% { transform: rotate(9deg) translateY(-6px); }
+    55% { transform: rotate(-7deg) translateY(-4px); }
+    75% { transform: rotate(7deg) translateY(-5px); }
+  }
+  @keyframes stamp {
+    0% { transform: scale(1.75) rotate(-8deg); opacity: 0; }
+    55% { transform: scale(0.96) rotate(2deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  @keyframes pulse-glow {
+    from { box-shadow: 0 0 0 0 rgba(255, 211, 107, 0.0), 0 6px 0 #17100b; }
+    to { box-shadow: 0 0 26px 8px rgba(255, 211, 107, 0.65), 0 6px 0 #17100b; }
+  }
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(200, 51, 31, 0)); }
+    28% { transform: scale(1.1); filter: drop-shadow(0 0 18px rgba(200, 51, 31, 0.9)); }
+    52% { transform: scale(1.02); }
+    72% { transform: scale(1.07); filter: drop-shadow(0 0 12px rgba(200, 51, 31, 0.7)); }
+  }
+  @keyframes burst {
+    0% { transform: scale(0.25); opacity: 0.95; }
+    100% { transform: scale(2.1); opacity: 0; }
+  }
+  @keyframes flash {
+    0% { opacity: 0.85; }
+    100% { opacity: 0; }
+  }
+  @keyframes stinger {
+    0% { transform: scale(2.1) rotate(-7deg); opacity: 0; }
+    16% { transform: scale(0.95) rotate(2deg); opacity: 1; }
+    26%, 72% { transform: scale(1) rotate(-1deg); opacity: 1; }
+    100% { transform: translateY(-28px) scale(1.08) rotate(2deg); opacity: 0; }
+  }
+  @keyframes float {
+    from { transform: translateY(0); }
+    to { transform: translateY(-10px); }
+  }
+  @keyframes spark {
+    0% { transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) translateY(0) scale(0.5); opacity: 1; }
+    100% { transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) translateY(-150px) scale(1.15); opacity: 0; }
+  }
+  @keyframes shimmer {
+    0% { transform: translateX(-140%) skewX(-22deg); }
+    55%, 100% { transform: translateX(240%) skewX(-22deg); }
+  }
+}
+
+@layer components {
+  .shimmer-sweep {
+    position: relative;
+    overflow: hidden;
+  }
+  .shimmer-sweep::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 48%;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 250, 224, 0.55) 50%, transparent 100%);
+    pointer-events: none;
+    animation: shimmer 2.6s ease-in-out infinite;
+  }
 }
 
 @layer base {
@@ -66,4 +139,5 @@
   }
   .motion-only { display: none !important; }
   .splat-once { animation: none !important; opacity: 0; }
+  .shimmer-sweep::after { display: none !important; }
 }

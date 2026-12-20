@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { createServer } from '../server/app.js'
@@ -152,5 +155,31 @@ describe('screens', () => {
     expect((await judge('NOPE')).status).toBe(403)
     expect(await (await judge('GOOD22')).json()).toEqual({ ok: false, reason: 'no-key' })
     expect(await (await fetch(`http://${base}/api/host-code`)).json()).toEqual({ code: 'GOOD22' })
+  })
+})
+
+describe('custom sounds endpoint', () => {
+  it('lists audio files case-insensitively, ignores non-audio, and serves them at /sounds', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'kvk-sounds-'))
+    try {
+      writeFileSync(path.join(dir, 'Strike.mp3'), 'fake-mp3')
+      writeFileSync(path.join(dir, 'win.wav'), 'fake-wav')
+      writeFileSync(path.join(dir, 'README.md'), 'ignore me')
+      const app = createServer({ hostCode: 'GOOD22', soundsDir: dir })
+      await new Promise((r) => app.server.listen(0, '127.0.0.1', r))
+      const base = `http://127.0.0.1:${app.server.address().port}`
+      const res = await fetch(`${base}/api/sounds`)
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({
+        files: { strike: '/sounds/Strike.mp3', win: '/sounds/win.wav' },
+      })
+      const fileRes = await fetch(`${base}/sounds/Strike.mp3`)
+      expect(fileRes.status).toBe(200)
+      expect(await fileRes.text()).toBe('fake-mp3')
+      app.relay.close()
+      app.server.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

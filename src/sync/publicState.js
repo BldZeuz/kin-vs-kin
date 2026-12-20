@@ -163,6 +163,7 @@ export function publicState(s, now) {
     screen: s.screen,
     lobby: s.screen === 'menu' ? gameById(s.lobby)?.id ?? null : null,
     muted: s.muted,
+    music: s.music ?? true,
     fx: { id: s.fx.id, type: s.fx.type },
     classic: s.screen === 'classic' && s.classic ? classicView(s.classic, now) : null,
     quick: s.screen === 'quick' && s.quick ? quickView(s.quick, now) : null,

@@ -18,7 +18,7 @@ export function Rooftop() {
     <svg viewBox="0 0 1600 900" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
       <rect x="-3000" y="-3000" width="7600" height="7600" fill="#0f2a2c" />
       <circle cx="1112" cy="70" r="44" fill="#f3e3b5" /><circle cx="1098" cy="60" r="8" fill="#dcc88f" /><circle cx="1124" cy="84" r="11" fill="#dcc88f" />
-      <g fill="#c9dcd6">{[[16, 300], [1090, 190], [1160, 320], [1586, 60], [1074, 420], [1588, 400]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="3" />)}</g>
+      <g fill="#c9dcd6">{[[16, 300], [1090, 190], [1160, 320], [1586, 60], [1074, 420], [1588, 400]].map(([x, y], i) => <circle key={x} cx={x} cy={y} r="3" className="animate-twinkle" style={{ animationDelay: `${-i * 0.55}s` }} />)}</g>
       <rect x="-3000" y="760" width="7600" height="3200" fill="#163b3c" />
       {SKYLINE.map(([x, y, w], b) => (
         <g key={x}>
@@ -70,8 +70,8 @@ export function Tower({ ladder, rung = null, cleared = 0, currency, party = fals
       </svg>
       {ladder && (
         <>
-          <div className={`absolute flex items-center justify-center border-[5px] border-[#17100b] px-2 text-center leading-none font-extrabold whitespace-nowrap transition-colors ${onRoof || cleared >= n ? 'bg-mustard text-[#17100b]' : 'bg-[#17100b] text-[#ffd36b]'}`}
-            style={{ left: 1286, top: 62, width: 282, height: 80, ...prizeStyle(top, top.length > 13 ? 42 : 54, 72) }}>{top}</div>
+          <div className={`flex items-center justify-center border-[5px] border-[#17100b] px-2 text-center leading-none font-extrabold whitespace-nowrap transition-colors ${onRoof || cleared >= n ? 'shimmer-sweep bg-mustard text-[#17100b]' : 'bg-[#17100b] text-[#ffd36b]'}`}
+            style={{ position: 'absolute', left: 1286, top: 62, width: 282, height: 80, ...prizeStyle(top, top.length > 13 ? 42 : 54, 72) }}>{top}</div>
           <ol>
             {ladder.slice(0, -1).map((r, i) => {
               const active = i === rung
@@ -103,7 +103,7 @@ export function Tower({ ladder, rung = null, cleared = 0, currency, party = fals
 export function Lift({ player, rung, n, hop }) {
   const y = floorTop(rung, n) + (rung >= n - 1 ? 92 : floorHeight(n)) - 138
   return (
-    <div className="absolute top-0 left-[1078px] w-[104px] transition-transform duration-1000 ease-in-out" style={{ transform: `translateY(${y}px)` }} aria-hidden="true">
+    <div className="absolute top-0 left-[1078px] w-[104px] transition-transform duration-1000 ease-[cubic-bezier(0.22,1.2,0.36,1)]" style={{ transform: `translateY(${y}px)` }} aria-hidden="true">
       <svg viewBox="0 0 104 140" className="absolute inset-0 h-[140px] w-[104px] overflow-visible">
         <path d="M8 110V-900M96 110V-900" stroke={INK} strokeWidth="4" />
       </svg>

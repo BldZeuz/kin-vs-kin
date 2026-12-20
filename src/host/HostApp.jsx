@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { SOUNDBOARD_CUES } from '../audio/sfx.js'
 import { gameById, SITE } from '../games.js'
 import { useGame, useHostCode, useHostSync } from '../sync/useHost.js'
 import { BuzzerSetup } from './BuzzerSetup.jsx'
@@ -24,7 +25,50 @@ function CodeForm({ onCode, wrong }) {
   )
 }
 
-function TopBar({ state, dispatch, status, info, game }) {
+function Soundboard({ state, dispatch, customCount }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    const onDown = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown) }
+  }, [open])
+  const musicOn = state.music ?? true
+  return (
+    <div ref={box} className="relative">
+      <Btn aria-expanded={open} onClick={() => setOpen((x) => !x)}>SFX</Btn>
+      {open && (
+        <div className="fixed top-14 right-4 z-50 w-[min(340px,calc(100vw-2rem))] border-4 border-bark bg-chalk p-4 text-bark shadow-[8px_8px_0_#17100b] sm:absolute sm:top-full sm:right-0 sm:mt-2">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="font-sign text-xl leading-none text-tomato">TV Soundboard</h2>
+            <button type="button" className="text-sm font-bold underline" onClick={() => setOpen(false)}>Done</button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {SOUNDBOARD_CUES.map(([key, label]) => (
+              <Btn key={key} onClick={() => dispatch({ type: 'SOUND', sound: key })}>{label}</Btn>
+            ))}
+          </div>
+          <div className="mt-3 flex items-center justify-between border-t-2 border-bark/20 pt-3">
+            <span className="text-sm font-bold">Tension music</span>
+            <Btn look={musicOn ? 'yes' : 'plain'} aria-pressed={musicOn} onClick={() => dispatch({ type: 'TOGGLE_MUSIC' })}>
+              {musicOn ? 'On' : 'Off'}
+            </Btn>
+          </div>
+          <p className="mt-2.5 text-xs text-bark/80">
+            {customCount > 0
+              ? `${customCount} custom audio file${customCount > 1 ? 's' : ''} loaded from public/sounds.`
+              : 'Drop .mp3/.wav/.ogg files in public/sounds/ to use custom sounds.'}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TopBar({ state, dispatch, status, info, game, customSounds }) {
   const [leaving, setLeaving] = useState(false)
   const playing = state.screen !== 'menu'
   return (
@@ -38,6 +82,7 @@ function TopBar({ state, dispatch, status, info, game }) {
         </span>
         {info && (!game || game.id === 'classic') && <BuzzerSetup info={info} counts={status.buzzers} families={state.classic?.families} />}
         {playing && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
+        <Soundboard state={state} dispatch={dispatch} customCount={customSounds} />
         <Btn aria-pressed={state.muted} onClick={() => dispatch({ type: 'MUTE' })}>{state.muted ? 'Sound is off' : 'Sound is on'}</Btn>
         {playing && !leaving && <Btn onClick={() => setLeaving(true)}>Quit game</Btn>}
         {playing && leaving && <><Btn look="main" onClick={() => { setLeaving(false); dispatch({ type: 'QUIT' }) }}>End this game</Btn><Btn onClick={() => setLeaving(false)}>Keep playing</Btn></>}
@@ -56,6 +101,7 @@ export default function HostApp() {
   const [state, dispatch] = useGame()
   const status = useHostSync(state, code, forget, dispatch)
   const [info, setInfo] = useState(null)
+  const [customSounds, setCustomSounds] = useState(0)
   const [quickNames, setQuickNames] = useState(null)
   const [millionaireConfig, setMillionaireConfig] = useState(null)
   const [dealConfig, setDealConfig] = useState(null)
@@ -63,6 +109,9 @@ export default function HostApp() {
   const setup = quickNames ? 'quick' : millionaireConfig ? 'millionaire' : dealConfig ? 'deal' : null
   const game = gameById(setup ?? (state.screen === 'menu' ? state.lobby : state.screen))
   useEffect(() => { document.title = `${game?.name ?? SITE}: host` }, [game])
+  useEffect(() => {
+    fetch('/api/sounds').then((r) => (r.ok ? r.json() : null)).then((d) => setCustomSounds(Object.keys(d?.files ?? {}).length)).catch(() => {})
+  }, [])
   useEffect(() => {
     if (!code) return
     fetch('/api/info', { headers: { 'x-host-code': code } }).then((r) => (r.ok ? r.json() : null)).then(setInfo).catch(() => {})
@@ -92,7 +141,7 @@ export default function HostApp() {
   const ai = Boolean(info?.ai)
   return (
     <div className="min-h-screen">
-      <TopBar state={state} dispatch={act} status={status} info={info} game={game} />
+      <TopBar state={state} dispatch={act} status={status} info={info} game={game} customSounds={customSounds} />
       <main>
         {state.screen === 'menu' || setup ? (
           <Menu key={game?.id} game={game?.id} dispatch={act} quickNames={quickNames} replayConfig={dealConfig ?? millionaireConfig}

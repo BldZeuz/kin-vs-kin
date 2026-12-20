@@ -17,7 +17,8 @@ export function Clock({ clock, at, size = 130, muted }) {
   useEffect(() => { if (urgent && !muted) play('tick') }, [urgent, seconds, muted])
   const turn = 2 * Math.PI * 25
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} role="timer" aria-label={`${seconds} seconds`}>
+    <svg viewBox="0 0 100 100" width={size} height={size} role="timer" aria-label={`${seconds} seconds`}
+      className={urgent ? 'animate-heartbeat' : ''}>
       <path d="M42 2h16v10H42z" fill="#2e1d14" />
       <circle cx="50" cy="54" r="44" fill="#2e1d14" />
       <circle cx="50" cy="54" r="38" fill="#fbf5e6" />
