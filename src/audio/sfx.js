@@ -29,6 +29,7 @@ export const SOUND_SLOTS = [
   'flop', 'start', 'buzz', 'reveal', 'points', 'miss', 'dup', 'strike', 'timeup', 'tick', 'award', 'stealWin', 'stealFail', 'win',
   'lock', 'lifeline', 'safe', 'wrong', 'walk',
   'ring', 'caseLow', 'caseHigh', 'deal', 'nodeal',
+  'dailyDouble', 'boardFill',
   'applause', 'drumroll', 'airhorn', 'sad', 'rimshot', 'tension',
   'bgm_tension',
 ]
@@ -390,6 +391,17 @@ const SOUNDS = {
     brass(294, 0, 0.16, 0.17)
     brass(440, 0.14, 0.38, 0.19)
     brass(587, 0.14, 0.38, 0.12)
+  },
+  dailyDouble: () => {
+    subHit(140, 52, 0, 0.45, 0.36)
+    chimeRun([523, 784, 1047, 1319, 1568, 2093], 0.04, 0.32, 0.16)
+    brass(523, 0.16, 0.18, 0.15)
+    brass(659, 0.24, 0.18, 0.15)
+    brass(784, 0.32, 0.48, 0.19)
+    cymbal(0.32, 0.85, 0.14)
+  },
+  boardFill: () => {
+    chimeRun([523, 659, 784, 1047, 1319, 1568], 0.055, 0.28, 0.17)
   },
 
   // ---- Party Soundboard Cues ----

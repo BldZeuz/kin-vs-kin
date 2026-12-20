@@ -69,16 +69,40 @@ const DealTitle = () => (
   </>
 )
 
+const TriviaTitle = () => (
+  <>
+    <div className="absolute top-[118px] right-[190px] bottom-[150px] left-[190px] flex flex-col items-center justify-center border-[8px] border-[#17100b] bg-blue px-12 text-center shadow-[12px_14px_0_#09131f]">
+      <h1 className="font-sign text-[134px] leading-[1.02] text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">
+        Block Trivia
+      </h1>
+      <p className="mt-6 bg-[#17100b] px-8 py-2 text-[42px] font-extrabold text-chalk">
+        Pick a category. Hit the buzzer.
+      </p>
+      <div className="mt-8 flex items-center gap-5" aria-hidden="true">
+        {['₱200', '₱400', '₱600', '★ DD'].map((label, i) => (
+          <div key={label} className={`flex h-[106px] w-[166px] items-center justify-center border-[6px] border-[#17100b] font-sign text-[44px] shadow-[6px_6px_0_#17100b] ${i === 3 ? 'bg-mustard text-[#17100b]' : 'bg-[#1a3e63] text-[#ffd36b]'}`}>
+            {label}
+          </div>
+        ))}
+      </div>
+    </div>
+    <div className="absolute bottom-[18px] left-[70px]"><Person seed={2} size={170} hop /></div>
+    <div className="absolute right-[70px] bottom-[18px]"><Person seed={8} size={170} hop style={{ animationDelay: '0.25s' }} /></div>
+  </>
+)
+
 const Wall = () => {
+  const five = GAMES.length >= 5
   const many = GAMES.length >= 4
   return (
     <>
       <h1 className="absolute top-[92px] left-0 w-full text-center font-sign text-[168px] leading-none text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">{SITE}</h1>
-      <ul className={`absolute top-[300px] left-0 flex w-full justify-center ${many ? 'gap-[22px]' : 'gap-[34px]'}`}>
+      <ul className={`absolute top-[300px] left-0 flex w-full justify-center ${five ? 'gap-[18px]' : many ? 'gap-[22px]' : 'gap-[34px]'}`}>
         {GAMES.map((g) => (
-          <li key={g.id} className={`${many ? 'w-[356px]' : 'w-[460px]'} border-[8px] border-[#17100b] shadow-[12px_14px_0_#0d1f28]`} style={{ background: g.bg, color: g.ink }}>
-            <div className={`${many ? 'h-[260px]' : 'h-[330px]'} border-b-[8px] border-[#17100b]`}><PosterArt game={g.id} /></div>
-            <div className={`flex ${many ? 'h-[116px] px-3 text-center leading-[1.06]' : 'h-[112px] whitespace-nowrap'} items-center justify-center font-sign`} style={{ fontSize: many ? (g.name.length > 16 ? 34 : 44) : 50 }}>
+          <li key={g.id} className={`${five ? 'w-[292px]' : many ? 'w-[356px]' : 'w-[460px]'} border-[8px] border-[#17100b] shadow-[12px_14px_0_#0d1f28]`} style={{ background: g.bg, color: g.ink }}>
+            <div className={`${five ? 'h-[224px]' : many ? 'h-[260px]' : 'h-[330px]'} border-b-[8px] border-[#17100b]`}><PosterArt game={g.id} /></div>
+            <div className={`flex ${five ? 'h-[108px] px-2 text-center leading-[1.06]' : many ? 'h-[116px] px-3 text-center leading-[1.06]' : 'h-[112px] whitespace-nowrap'} items-center justify-center font-sign`}
+              style={{ fontSize: five ? (g.name.length > 16 ? 30 : 38) : many ? (g.name.length > 16 ? 34 : 44) : 50 }}>
               {g.name}
             </div>
           </li>
@@ -89,7 +113,7 @@ const Wall = () => {
   )
 }
 
-const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle }
+const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle, jeopardy: TriviaTitle }
 
 // What the TV shows before a game starts.
 export function Lobby({ game }) {

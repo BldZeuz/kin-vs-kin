@@ -123,6 +123,24 @@ describe('screens', () => {
     one.close()
     await vi.waitFor(() => expect(host.log.at(-1)).toEqual({ type: 'buzzers', counts: [0, 1] }))
   })
+  it('supports up to 4 phone buzzers during Block Trivia clue_buzz only', async () => {
+    const code = buzzCodeFor('GOOD22')
+    const [host, p1, p3] = [await open('host'), await open('buzzer'), await open('buzzer')]
+    say(host, { type: 'hello', code: 'GOOD22' })
+    const jState = (phase) => say(host, {
+      type: 'state',
+      state: { v: phase, jeopardy: { phase, players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }] } },
+    })
+    jState('clue_read')
+    say(p1, { type: 'join', code, family: 0 })
+    say(p3, { type: 'join', code, family: 3 })
+    await vi.waitFor(() => expect(host.log.at(-1)).toEqual({ type: 'buzzers', counts: [1, 0, 0, 1] }))
+    say(p1, { type: 'buzz' }) // blocked during clue_read
+    jState('clue_buzz')
+    await hasState(p3, 'clue_buzz')
+    say(p3, { type: 'buzz' })
+    await vi.waitFor(() => expect(host.log.filter((m) => m.type === 'buzz').map((m) => m.family)).toEqual([3]))
+  })
   it('turns away a phone with a wrong code, or one that never joined', async () => {
     const [host, phone] = [await open('host'), await open('buzzer')]
     say(host, { type: 'hello', code: 'GOOD22' })

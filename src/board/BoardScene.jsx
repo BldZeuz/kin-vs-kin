@@ -1,6 +1,7 @@
 import { Banner, Scenery } from '../art/Scenery.jsx'
 import { Rooftop } from '../art/Rooftop.jsx'
 import { VaultBackdrop } from '../art/Vault.jsx'
+import { QuizBackdrop } from '../art/QuizStage.jsx'
 import { Person } from '../art/Person.jsx'
 import { paint } from '../components/palette.js'
 import { Lobby } from './Lobby.jsx'
@@ -8,6 +9,7 @@ import { ClassicBoard } from './ClassicBoard.jsx'
 import { QuickBoard } from './QuickBoard.jsx'
 import { MillionaireBoard } from './MillionaireBoard.jsx'
 import { DealBoard } from './DealBoard.jsx'
+import { JeopardyBoard } from './JeopardyBoard.jsx'
 import { Confetti, StageFx, tensionLevel } from './StageFx.jsx'
 
 function Champions({ view }) {
@@ -41,23 +43,25 @@ function Champions({ view }) {
 
 // The whole TV picture, drawn at 1600x900. The host's preview uses it too.
 export function BoardScene({ view, at, muted, sceneRef }) {
-  const { classic, quick, millionaire, deal, lobby } = view ?? {}
+  const { classic, quick, millionaire, deal, jeopardy, lobby } = view ?? {}
   const rooftop = millionaire || lobby === 'millionaire'
   const vault = deal || lobby === 'deal'
+  const quiz = jeopardy || lobby === 'jeopardy'
   const street = classic ? classic.phase !== 'over' : Boolean(quick || lobby)
   return (
     <>
-      {rooftop ? <Rooftop /> : vault ? <VaultBackdrop /> : <Scenery board={street} moon={Boolean(classic || quick || lobby)} />}
+      {rooftop ? <Rooftop /> : vault ? <VaultBackdrop /> : quiz ? <QuizBackdrop /> : <Scenery board={street} moon={Boolean(classic || quick || lobby)} />}
       <div ref={sceneRef} className="absolute inset-0">
         {classic?.phase === 'over' ? <Champions view={classic} />
           : classic ? <ClassicBoard view={classic} fx={view.fx} at={at} muted={muted} />
             : quick ? <QuickBoard view={quick} at={at} muted={muted} />
               : millionaire ? <MillionaireBoard view={millionaire} at={at} muted={muted} />
                 : deal ? <DealBoard view={deal} />
-                  : <Lobby game={lobby} />}
+                  : jeopardy ? <JeopardyBoard view={jeopardy} at={at} muted={muted} />
+                    : <Lobby game={lobby} />}
       </div>
       <StageFx view={view} tension={tensionLevel(view)} />
-      {(quick?.won || millionaire?.celebrate || deal?.celebrate) && <Confetti />}
+      {(quick?.won || millionaire?.celebrate || deal?.celebrate || jeopardy?.celebrate) && <Confetti />}
     </>
   )
 }

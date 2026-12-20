@@ -38,6 +38,15 @@ export const GAMES = [
       ['Final choice', 'With two cases left, keep yours or swap for the last case on stage. Highest payout wins with several players.'],
     ],
   },
+  {
+    id: 'jeopardy', name: 'Block Trivia', players: '2 to 4 players', tagline: 'Pick a category, buzz in first, and risk it all on Daily Doubles and the Final clue.',
+    bg: '#2b5c8a', ink: '#fbf5e6', accent: '#ffd36b',
+    rules: [
+      ['The board', 'Pick a category and value. Higher values are harder clues. Clear the board to reach Double Block, where every value doubles.'],
+      ['Buzzing & Daily Doubles', 'Use phone buzzers or press keys 1–4 when the buzzers open. Right answers add points and give you the board; Daily Doubles let you wager.'],
+      ['Final Block', 'Everyone secretly wagers on the last category, then reveals their answer. Highest score wins — and the host can adjust scores or clues anytime.'],
+    ],
+  },
 ]
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null

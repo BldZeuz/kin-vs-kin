@@ -4,13 +4,14 @@
 const PAPER = ['#c8331f', '#e6a91f', '#fbf5e6', '#2f7a5b', '#4b86bd', '#ffd36b', '#70355a']
 
 const RED_FLASH = new Set(['strike', 'wrong', 'caseHigh', 'dup', 'timeup'])
-const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'stealWin', 'stealFail', 'safe', 'deal', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
-const SPARK_FX = new Set(['award', 'stealWin', 'stealFail', 'safe', 'deal', 'win', 'lifeline', 'applause', 'airhorn', 'caseLow'])
+const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
+const SPARK_FX = new Set(['award', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'win', 'lifeline', 'applause', 'airhorn', 'caseLow'])
 
 const STINGERS = {
   deal: { text: 'DEAL!', cls: 'bg-bottle text-[#ffd36b] border-[#17100b]' },
   nodeal: { text: 'NO DEAL!', cls: 'bg-tomato text-chalk border-[#17100b]' },
   safe: { text: '★ SAFE FLOOR!', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
+  dailyDouble: { text: '★ DAILY DOUBLE! ★', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
   dup: { text: 'DUPLICATE!', cls: 'bg-tomato text-chalk border-[#17100b]' },
   timeup: { text: 'TIME’S UP!', cls: 'bg-tomato text-chalk border-[#17100b]' },
   applause: { text: 'CHEERS!', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
@@ -96,12 +97,14 @@ function RingWaves({ id }) {
 }
 
 export function tensionLevel(view) {
-  const { classic, quick, millionaire, deal } = view ?? {}
+  const { classic, quick, millionaire, deal, jeopardy } = view ?? {}
   if (classic?.phase === 'steal') return 'high'
   if (millionaire?.phase === 'locked') return 'high'
   if (['offer', 'final_choice', 'reveal_own'].includes(deal?.phase)) return 'high'
+  if (['dd_wager', 'dd_clue', 'final_clue'].includes(jeopardy?.phase)) return 'high'
   if (quick?.phase === 'run') return 'mild'
   if (deal?.phase === 'banker_ring') return 'mild'
+  if (jeopardy?.phase === 'clue_buzz') return 'mild'
   if (millionaire?.phoneClock?.running) return 'mild'
   return 'off'
 }

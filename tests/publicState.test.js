@@ -172,3 +172,60 @@ describe('briefcase negotiation visibility', () => {
     expect(publicState(run(revealed, { type: 'UNDO' }), 0).deal.ownCase).toBe(null)
   })
 })
+
+describe('block trivia visibility', () => {
+  const start = run(initialState(), {
+    type: 'START_JEOPARDY',
+    players: [
+      { name: 'Ana', color: 'tomato', seed: 1 },
+      { name: 'Ben', color: 'blue', seed: 2 },
+    ],
+    boards: [{
+      round: 0,
+      multiplier: 1,
+      categories: [{
+        id: 'c1',
+        title: 'EN Cat',
+        tlTitle: 'TL Cat',
+        clues: [
+          { id: 'j1', value: 200, clue: 'secret-en-clue', answer: 'secret-en-ans', tl: { clue: 'secret-tl-clue', answer: 'secret-tl-ans' }, dailyDouble: true, used: false },
+        ],
+      }],
+    }],
+    finalClue: {
+      id: 'f1',
+      category: 'Final EN',
+      clue: 'final-en-clue',
+      answer: 'final-en-ans',
+      tl: { category: 'Final TL', clue: 'final-tl-clue', answer: 'final-tl-ans' },
+    },
+    lang: 'en',
+  })
+
+  it('hides clues, answers, daily doubles, and tl object on the board', () => {
+    const text = seen(start)
+    expect(text).toMatch(/EN Cat/)
+    expect(text).not.toMatch(/secret-en-clue|secret-en-ans|secret-tl-clue|secret-tl-ans|dailyDouble|"tl":|final-en-clue|final-en-ans/)
+  })
+
+  it('hides official answer until clue_reveal and switches EN/TL cleanly', () => {
+    const ddWager = run(start, { type: 'J_PICK_CLUE', cat: 0, row: 0 })
+    expect(seen(ddWager)).not.toMatch(/secret-en-clue|secret-en-ans|secret-tl-clue/)
+    const ddClue = run(ddWager, { type: 'J_DD_WAGER', amount: 100 })
+    expect(seen(ddClue)).toMatch(/secret-en-clue/)
+    expect(seen(ddClue)).not.toMatch(/secret-en-ans|secret-tl-clue|"tl":/)
+    const tlClue = run(ddClue, { type: 'J_SET_LANG', lang: 'tl' })
+    expect(seen(tlClue)).toMatch(/TL Cat/)
+    expect(seen(tlClue)).toMatch(/secret-tl-clue/)
+    expect(seen(tlClue)).not.toMatch(/secret-en-clue|secret-tl-ans|"tl":/)
+    const revealed = run(tlClue, { type: 'J_JUDGE', correct: true })
+    expect(publicState(revealed, 0).jeopardy.activeClue.answer).toBe('secret-tl-ans')
+  })
+
+  it('hides final clue and secret wagers during final_category', () => {
+    const fin = run(start, { type: 'J_ADVANCE_STAGE', target: 'final' }, { type: 'J_FINAL_SET_WAGER', player: 0, amount: 123, lock: true })
+    const text = seen(fin)
+    expect(text).toMatch(/Final EN/)
+    expect(text).not.toMatch(/final-en-clue|final-en-ans|123|"wagers":/)
+  })
+})

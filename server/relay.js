@@ -15,21 +15,33 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
   const tellHost = () => host && send(host, { type: 'boards', count: boards.size })
   const stateMessage = () => ({ type: 'state', state: last?.state ?? null, age: last ? now() - last.at : 0, hostOnline: Boolean(host) })
   const tellBoards = () => [...boards, ...buzzers.keys()].forEach((b) => send(b, stateMessage()))
-  const tellBuzzers = () => host && send(host, { type: 'buzzers', counts: [0, 1].map((f) => [...buzzers.values()].filter((x) => x === f).length) })
+  const tellBuzzers = () => {
+    if (!host) return
+    const slots = last?.state?.jeopardy?.players?.length || 2
+    send(host, {
+      type: 'buzzers',
+      counts: Array.from({ length: slots }, (_, f) => [...buzzers.values()].filter((x) => x === f).length),
+    })
+  }
 
   function addBuzzer(ws) {
     ws.on('message', (raw) => {
       let msg
       try { msg = JSON.parse(raw) } catch { return }
-      if (msg?.type === 'join' && [0, 1, null].includes(msg.family)) {
+      const validSlot = msg?.family === null || (Number.isInteger(msg?.family) && msg.family >= 0 && msg.family < 4)
+      if (msg?.type === 'join' && validSlot) {
         if (!sameCode(msg.code, buzzCode)) return void setTimeout(() => ws.close(4003, 'wrong code'), 500)
         buzzers.set(ws, msg.family)
         send(ws, { type: 'joined' })
         send(ws, stateMessage())
         tellBuzzers()
-      } else if (msg?.type === 'buzz' && (buzzers.get(ws) ?? null) !== null && last?.state?.classic?.phase === 'buzz') {
-        // Passed on in order of arrival. The host's game takes the first and ignores the rest.
-        if (host) send(host, { type: 'buzz', family: buzzers.get(ws) })
+      } else if (msg?.type === 'buzz' && (buzzers.get(ws) ?? null) !== null) {
+        const canClassic = last?.state?.classic?.phase === 'buzz'
+        const canJeopardy = last?.state?.jeopardy?.phase === 'clue_buzz'
+        if (canClassic || canJeopardy) {
+          // Passed on in order of arrival. The host's game takes the first and ignores the rest.
+          if (host) send(host, { type: 'buzz', family: buzzers.get(ws) })
+        }
       }
     })
     ws.on('close', () => { if (buzzers.delete(ws)) tellBuzzers() })

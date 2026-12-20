@@ -4,6 +4,7 @@ import { bankOf, clockLeft, currentSurvey, multiplier, quickPoints, quickSurvey,
 import { gameById } from '../games.js'
 import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, questionInLang, safePayout, turnOf } from '../game/millionaire.js'
 import { dealChampions, dealContestants, dealIsLastTurn, dealTurn, othersUnopened, prizeById } from '../game/deal.js'
+import { activeClueObj, categoryTitleInLang, clueInLang, currentBoard, ddMaxWager, finalInLang, jeopardyChampions } from '../game/jeopardy.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
 
@@ -165,6 +166,69 @@ function dealView(d) {
   }
 }
 
+function jeopardyView(j, now) {
+  const lang = j.lang ?? 'en'
+  const b = currentBoard(j)
+  const board = b ? {
+    round: b.round,
+    multiplier: b.multiplier,
+    categories: b.categories.map((cat) => ({
+      title: categoryTitleInLang(cat, lang),
+      clues: cat.clues.map(({ value, used }) => ({ value, used })),
+    })),
+  } : null
+
+  const cell = activeClueObj(j)
+  const activeCat = j.active ? b?.categories?.[j.active.cat] : null
+  let activeClue = null
+  if (cell && activeCat) {
+    const loc = clueInLang(cell, lang)
+    const catTitle = categoryTitleInLang(activeCat, lang)
+    if (j.phase === 'dd_wager') {
+      activeClue = { category: catTitle, value: cell.value, dailyDouble: true, clue: null, answer: null, wager: j.wager, maxWager: ddMaxWager(j) }
+    } else if (['clue_read', 'clue_buzz', 'clue_answer', 'dd_clue'].includes(j.phase)) {
+      activeClue = { category: catTitle, value: cell.value, dailyDouble: cell.dailyDouble, clue: loc.clue, answer: null, wager: j.wager }
+    } else if (j.phase === 'clue_reveal') {
+      activeClue = { category: catTitle, value: cell.value, dailyDouble: cell.dailyDouble, clue: loc.clue, answer: loc.answer, wager: j.wager }
+    }
+  }
+
+  let final = null
+  if (['final_category', 'final_clue', 'final_reveal', 'over'].includes(j.phase) && j.finalClue) {
+    const fin = finalInLang(j.finalClue, lang)
+    const showClue = j.phase !== 'final_category'
+    const showAnswer = j.phase === 'over' || (j.phase === 'final_reveal' && j.finalState.answerShown)
+    final = {
+      category: fin.category,
+      clue: showClue ? fin.clue : null,
+      answer: showAnswer ? fin.answer : null,
+      wagersLocked: j.finalState.locked.map(Boolean),
+      judged: j.phase === 'final_reveal' || j.phase === 'over'
+        ? j.finalState.judged.map((x) => (x ? { correct: x.correct, wager: x.wager, delta: x.delta } : null))
+        : null,
+    }
+  }
+
+  return {
+    phase: j.phase,
+    round: j.round,
+    totalRounds: j.boards.length,
+    currency: j.currency,
+    lang,
+    players: j.players.map(({ name, color, seed, score }) => ({ name, color, seed, score })),
+    picker: j.picker,
+    answering: j.answering,
+    tried: [...j.tried],
+    lastResult: j.lastResult ? { ...j.lastResult } : null,
+    board,
+    activeClue,
+    final,
+    champions: j.phase === 'over' ? jeopardyChampions(j) : [],
+    celebrate: j.phase === 'over',
+    clock: publicClock(j.clock, now),
+  }
+}
+
 export function publicState(s, now) {
   return {
     screen: s.screen,
@@ -176,5 +240,6 @@ export function publicState(s, now) {
     quick: s.screen === 'quick' && s.quick ? quickView(s.quick, now) : null,
     millionaire: s.screen === 'millionaire' && s.millionaire ? millionaireView(s.millionaire, now) : null,
     deal: s.screen === 'deal' && s.deal ? dealView(s.deal) : null,
+    jeopardy: s.screen === 'jeopardy' && s.jeopardy ? jeopardyView(s.jeopardy, now) : null,
   }
 }

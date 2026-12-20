@@ -44,6 +44,12 @@ File names are matched case-insensitively by slot name (for example: `strike.mp3
 | `deal` | Player takes the Banker's deal |
 | `nodeal` | Player says No Deal |
 
+### Block Trivia
+| File name | When it plays |
+| --- | --- |
+| `dailyDouble` | Daily Double tile uncovered |
+| `boardFill` | Trivia board opens / advances to Double Block |
+
 ### Host Soundboard (SFX Button)
 | File name | Description |
 | --- | --- |

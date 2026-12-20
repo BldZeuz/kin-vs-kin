@@ -29,10 +29,10 @@ export function BuzzerSetup({ info, counts, families = FALLBACK }) {
   const [open, setOpen] = useState(false)
   const [pick, setPick] = useState(0)
   const site = info.buzzers[pick % info.buzzers.length]
-  const ready = counts.filter(Boolean).length
+  const ready = families.filter((_, i) => Boolean(counts[i])).length
   return (
     <>
-      <Btn onClick={() => { setOpen(true); dialog.current.showModal() }}>Phone buzzers: {ready} of 2</Btn>
+      <Btn onClick={() => { setOpen(true); dialog.current.showModal() }}>Phone buzzers: {ready} of {families.length}</Btn>
       <dialog ref={dialog} onClose={() => setOpen(false)} aria-labelledby="buzz-title" className="m-0 h-dvh max-h-none w-screen max-w-none overflow-auto bg-chalk p-6 text-bark">
         {open && (
           <div className="mx-auto max-w-4xl py-4">
@@ -44,8 +44,8 @@ export function BuzzerSetup({ info, counts, families = FALLBACK }) {
               <div className="mt-8 grid items-start gap-8 sm:grid-cols-[300px_1fr]">
                 <QrCode text={`${site}#${info.buzzCode}`} />
                 <div className="text-xl">
-                  <p><b>1.</b> Scan this with two phones, one per family.</p>
-                  <p className="mt-2"><b>2.</b> Tap your family on the phone.</p>
+                  <p><b>1.</b> Scan this with phones, one per player or family.</p>
+                  <p className="mt-2"><b>2.</b> Tap your name on the phone.</p>
                   <p className="mt-5">No scanner? Open <b className="break-all select-all">{site}</b> and type <b className="tracking-widest select-all">{info.buzzCode}</b>.</p>
                   {!info.hosted && <p className="mt-5 text-lg">Both phones must be on the same Wi-Fi as this computer. If the page does not open, allow Node.js through the Windows firewall on private networks.</p>}
                   {info.buzzers.length > 1 && <Btn className="mt-4" onClick={() => setPick((p) => p + 1)}>Page does not open? Try another address</Btn>}

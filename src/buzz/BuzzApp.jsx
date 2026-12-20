@@ -20,17 +20,18 @@ function CodeForm({ onCode, wrong }) {
   )
 }
 
-function ChooseFamily({ families = FAMILIES, onChoose }) {
+function ChooseFamily({ roster = FAMILIES, isTrivia = false, onChoose }) {
   return (
     <main className={page}>
-      <h1 className="font-sign text-4xl">Who is this buzzer for?</h1>
-      <div className="mt-5 flex flex-1 flex-col gap-5">
-        {['Left side of the TV', 'Right side of the TV'].map((side, i) => {
-          const { hex, ink } = paint(families[i].color)
+      <h1 className="font-sign text-4xl">{isTrivia ? 'Who is this buzzer for?' : 'Who is this buzzer for?'}</h1>
+      <div className={`mt-5 grid flex-1 gap-4 ${roster.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {roster.map((f, i) => {
+          const { hex, ink } = paint(f.color)
+          const sub = isTrivia ? `Player ${i + 1}` : (i === 0 ? 'Left side of the TV' : 'Right side of the TV')
           return (
-            <button key={side} onClick={() => onChoose(i)} style={{ background: hex, color: ink }} className="flex-1 border-4 border-bark text-center shadow-[6px_6px_0_#2e1d14] active:translate-1 active:shadow-none">
-              <span className="block truncate px-3 font-sign text-5xl leading-tight">{families[i].name}</span>
-              <span className="mt-2 block text-xl font-bold">{side}</span>
+            <button key={i} onClick={() => onChoose(i)} style={{ background: hex, color: ink }} className="flex flex-col items-center justify-center border-4 border-bark text-center shadow-[6px_6px_0_#2e1d14] active:translate-1 active:shadow-none">
+              <span className={`block max-w-full truncate px-3 font-sign leading-tight ${roster.length > 2 ? 'text-4xl' : 'text-5xl'}`}>{f.name}</span>
+              <span className="mt-2 block text-xl font-bold">{sub}</span>
             </button>
           )
         })}
@@ -40,26 +41,47 @@ function ChooseFamily({ families = FAMILIES, onChoose }) {
 }
 
 // What the phone says, and whether its button is live.
-function tell({ joined, hostOnline, view }, family) {
+function tell({ joined, hostOnline, view }, slot) {
   if (!joined) return { text: 'Connecting...' }
   if (!hostOnline) return { text: 'Waiting for the host' }
+  const j = view?.jeopardy
+  if (j) {
+    if (j.phase === 'clue_buzz') {
+      if (j.tried.includes(slot)) return { text: 'Already tried this clue' }
+      return { text: 'Buzz in now!', live: true }
+    }
+    if (j.phase === 'clue_answer') {
+      return j.answering === slot
+        ? { text: 'You were first! Say your answer', mine: true }
+        : { text: `${j.players[j.answering]?.name ?? 'Someone'} buzzed in` }
+    }
+    if (j.phase === 'dd_wager' || j.phase === 'dd_clue') {
+      return j.picker === slot
+        ? { text: 'Your Daily Double!', mine: true }
+        : { text: `${j.players[j.picker]?.name ?? 'Player'} has a Daily Double` }
+    }
+    if (j.phase === 'clue_read') return { text: 'Wait for the buzzers to open...' }
+    if (j.phase === 'over') return { text: 'Game over' }
+    if (j.phase.startsWith('final')) return { text: 'Final Block — write your answer' }
+    return { text: j.picker === slot ? 'Your turn to pick a clue!' : 'Watch the board' }
+  }
   const c = view?.classic
   const game = gameById(view?.lobby ?? view?.screen)
-  if (game && game.id !== 'classic') return { text: `No buzzers in ${game.name}` }
+  if (game && game.id !== 'classic' && game.id !== 'jeopardy') return { text: `No buzzers in ${game.name}` }
   if (!c) return { text: 'Ready. Waiting for the game to start' }
   const player = (f) => c.families[f].players[c.pair % c.families[f].players.length]
-  const other = 1 - family
-  if (c.phase === 'intro') return { text: `${player(family)}, hand on the buzzer!` }
-  if (c.phase === 'buzz') return { text: `${player(family)}, hit it!`, live: true }
+  const other = 1 - slot
+  if (c.phase === 'intro') return { text: `${player(slot)}, hand on the buzzer!` }
+  if (c.phase === 'buzz') return { text: `${player(slot)}, hit it!`, live: true }
   if (c.phase === 'answer') {
-    if (c.answering === family) return { text: c.first === family ? 'You were first! Say your answer' : 'Your turn. Say your answer', mine: true }
+    if (c.answering === slot) return { text: c.first === slot ? 'You were first! Say your answer' : 'Your turn. Say your answer', mine: true }
     return { text: c.first === other ? `${player(other)} was first` : `${player(other)} gets a try` }
   }
   return { text: c.phase === 'over' ? 'Game over' : 'Rest until the next face-off' }
 }
 
-function Buzzer({ sync, family, buzz, onSwitch }) {
-  const { name, color } = sync.view?.classic?.families[family] ?? FAMILIES[family]
+function Buzzer({ sync, family, roster, buzz, onSwitch }) {
+  const { name, color } = roster[family] ?? FAMILIES[family % 2]
   const { hex, ink } = paint(color)
   const { text, live, mine } = tell(sync, family)
   const [down, setDown] = useState(false)
@@ -85,7 +107,7 @@ function Buzzer({ sync, family, buzz, onSwitch }) {
           </span>
         </button>
       </div>
-      <button onClick={onSwitch} className="mt-4 touch-manipulation px-4 py-2 text-lg font-bold underline">Wrong family? Switch</button>
+      <button onClick={onSwitch} className="mt-4 touch-manipulation px-4 py-2 text-lg font-bold underline">Wrong player? Switch</button>
       {!navigator.wakeLock && <p className="text-base">Set this phone to keep its screen on.</p>}
     </main>
   )
@@ -95,7 +117,9 @@ export default function BuzzApp() {
   const { code, family, wrong, enter, choose, buzz, ...sync } = useBuzzer()
   useStayAwake(family !== null)
   useEffect(() => { document.title = `${SITE}: buzzer` }, [])
+  const isTrivia = Boolean(sync.view?.jeopardy)
+  const roster = sync.view?.jeopardy?.players ?? sync.view?.classic?.families ?? FAMILIES
   if (!code) return <CodeForm onCode={enter} wrong={wrong} />
-  if (family === null) return <ChooseFamily families={sync.view?.classic?.families} onChoose={choose} />
-  return <Buzzer sync={sync} family={family} buzz={buzz} onSwitch={() => choose(null)} />
+  if (family === null || family >= roster.length) return <ChooseFamily roster={roster} isTrivia={isTrivia} onChoose={choose} />
+  return <Buzzer sync={sync} family={family} roster={roster} buzz={buzz} onSwitch={() => choose(null)} />
 }

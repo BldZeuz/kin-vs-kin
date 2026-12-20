@@ -80,7 +80,40 @@ const Deal = () => (
   </svg>
 )
 
-const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal }
+const Trivia = () => (
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#102338" />
+    <path d="M0 0h400v26H0z" fill="#1c3b5e" stroke={INK} strokeWidth="4" />
+    {[35, 90, 145, 200, 255, 310, 365].map((x) => <circle key={x} cx={x} cy="13" r="5" fill={LAMP} />)}
+    {/* Clue board frame */}
+    <rect x="44" y="42" width="312" height="178" fill="#17100b" stroke={INK} strokeWidth="6" />
+    {[0, 1, 2].map((c) => (
+      <g key={c}>
+        <rect x={54 + c * 98} y="52" width="90" height="30" fill="#1d456b" stroke={INK} strokeWidth="3" />
+        <rect x={68 + c * 98} y="63" width="62" height="8" rx="2" fill="#fbf5e6" opacity="0.85" />
+        {[0, 1, 2].map((r) => {
+          const dd = c === 1 && r === 1
+          return (
+            <g key={r}>
+              <rect x={54 + c * 98} y={88 + r * 42} width="90" height="36" fill={dd ? '#e6a91f' : '#2b5c8a'} stroke={INK} strokeWidth="3" />
+              <text x={99 + c * 98} y={114 + r * 42} textAnchor="middle" fontFamily="Shrikhand" fontSize="22" fill={dd ? INK : LAMP}>
+                {dd ? '★' : (r + 1) * 200}
+              </text>
+            </g>
+          )
+        })}
+      </g>
+    ))}
+    {/* Podiums and players */}
+    <path d="M0 248h400v52H0z" fill="#3b2417" stroke={INK} strokeWidth="5" />
+    <rect x="46" y="232" width="96" height="58" fill="#c8331f" stroke={INK} strokeWidth="5" />
+    <rect x="258" y="232" width="96" height="58" fill="#e6a91f" stroke={INK} strokeWidth="5" />
+    <People seeds={[2]} x={62} y={180} size={66} />
+    <People seeds={[8]} x={274} y={180} size={66} />
+  </svg>
+)
+
+const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal, jeopardy: Trivia }
 export function PosterArt({ game }) {
   const Art = ART[game]
   return Art ? <Art /> : null

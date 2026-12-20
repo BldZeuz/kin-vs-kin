@@ -3,6 +3,7 @@ import { Scenery } from '../art/Scenery.jsx'
 import { GAMES, SITE } from '../games.js'
 import { MillionaireSetup } from './MillionaireSetup.jsx'
 import { DealSetup } from './DealSetup.jsx'
+import { JeopardySetup } from './JeopardySetup.jsx'
 import { ClassicSetup, QuickSetup } from './Setup.jsx'
 
 function Posters({ choose }) {
@@ -54,7 +55,8 @@ export function Menu({ game, dispatch, quickNames, replayConfig, cancel }) {
         {game === 'classic' ? <ClassicSetup dispatch={dispatch} back={back} />
           : game === 'quick' ? <QuickSetup dispatch={dispatch} names={quickNames} back={back} />
             : game === 'deal' ? <DealSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />
-              : <MillionaireSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />}
+              : game === 'jeopardy' ? <JeopardySetup dispatch={dispatch} initialConfig={replayConfig} back={back} />
+                : <MillionaireSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />}
       </div>
     )
   }
