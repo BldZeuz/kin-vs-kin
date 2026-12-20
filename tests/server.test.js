@@ -1,9 +1,11 @@
+import { generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { createServer } from '../server/app.js'
+import { createHistoryStore, parseFirebaseCredentials } from '../server/historyStore.js'
 import { createJudge, validItems } from '../server/judge.js'
 import { buzzCodeFor, resolveHostCode } from '../server/hostCode.js'
 
@@ -199,5 +201,90 @@ describe('custom sounds endpoint', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('firebase history store & endpoints', () => {
+  const { privateKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+  })
+  const creds = { projectId: 'famfued', clientEmail: 'test@famfued.iam.gserviceaccount.com', privateKey }
+
+  it('parses raw JSON, base64 JSON, separate env vars, and returns null when unset', () => {
+    const raw = JSON.stringify({ project_id: 'famfued', client_email: 'a@b.c', private_key: 'LINE1\\nLINE2' })
+    expect(parseFirebaseCredentials({})).toBe(null)
+    expect(parseFirebaseCredentials({ FIREBASE_SERVICE_ACCOUNT: raw })).toEqual({
+      projectId: 'famfued', clientEmail: 'a@b.c', privateKey: 'LINE1\nLINE2',
+    })
+    expect(parseFirebaseCredentials({ FIREBASE_SERVICE_ACCOUNT: Buffer.from(raw).toString('base64') })).toEqual({
+      projectId: 'famfued', clientEmail: 'a@b.c', privateKey: 'LINE1\nLINE2',
+    })
+    expect(parseFirebaseCredentials({
+      FIREBASE_CLIENT_EMAIL: 'x@y.z',
+      FIREBASE_PRIVATE_KEY: 'K1\\nK2',
+    })).toEqual({
+      projectId: 'famfued', clientEmail: 'x@y.z', privateKey: 'K1\nK2',
+    })
+  })
+
+  it('exchanges JWT, reads 404/200 docs, patches updates in recency order, and resets', async () => {
+    let storedDoc = null
+    const fetchImpl = vi.fn(async (url, opts = {}) => {
+      if (url.startsWith('https://oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, json: async () => ({ access_token: 'tok-123', expires_in: 3600 }) }
+      }
+      if (opts.method === 'PATCH') {
+        storedDoc = JSON.parse(opts.body)
+        return { ok: true, status: 200, json: async () => storedDoc }
+      }
+      if (!storedDoc) return { ok: false, status: 404, json: async () => ({}) }
+      return { ok: true, status: 200, json: async () => storedDoc }
+    })
+
+    const store = createHistoryStore({ credentials: creds, fetchImpl })
+    expect(store.enabled).toBe(true)
+    expect(await store.load()).toEqual({
+      cloud: true,
+      projectId: 'famfued',
+      history: { classic: [], quick: [], climb: [], jeopardyCats: [], jeopardyFinal: [] },
+    })
+
+    await store.update('classic', ['m01', 'm02'])
+    await store.update('classic', ['m01', 'm03'])
+    const loaded = await store.load()
+    expect(loaded.history.classic).toEqual(['m02', 'm01', 'm03'])
+
+    await store.update('classic', ['m09'], { replace: true })
+    expect((await store.load()).history.classic).toEqual(['m09'])
+
+    await store.reset('classic')
+    expect((await store.load()).history.classic).toEqual([])
+    expect(fetchImpl.mock.calls.filter(([u]) => u.includes('oauth2.googleapis.com'))).toHaveLength(1)
+  })
+
+  it('guards /api/history routes with x-host-code and validates payloads', async () => {
+    const app = createServer({ hostCode: 'GOOD22' })
+    await new Promise((r) => app.server.listen(0, '127.0.0.1', r))
+    const base = `http://127.0.0.1:${app.server.address().port}`
+    expect((await fetch(`${base}/api/history`)).status).toBe(403)
+    expect((await fetch(`${base}/api/history/reset`, { method: 'POST' })).status).toBe(403)
+
+    const headers = { 'content-type': 'application/json', 'x-host-code': 'GOOD22' }
+    const bad = await fetch(`${base}/api/history`, { method: 'POST', headers, body: JSON.stringify({ game: 'nope', ids: ['a'] }) })
+    expect(bad.status).toBe(400)
+
+    const ok = await fetch(`${base}/api/history`, { method: 'POST', headers, body: JSON.stringify({ game: 'jeopardyCats', ids: ['c01', 'c02'] }) })
+    expect(ok.status).toBe(200)
+    expect((await ok.json()).history.jeopardyCats).toEqual(['c01', 'c02'])
+
+    const info = await (await fetch(`${base}/api/info`, { headers })).json()
+    expect(info.cloudHistory).toBe(false)
+
+    const reset = await fetch(`${base}/api/history/reset`, { method: 'POST', headers, body: JSON.stringify({ game: 'jeopardyCats' }) })
+    expect((await reset.json()).history.jeopardyCats).toEqual([])
+    app.relay.close()
+    app.server.close()
   })
 })

@@ -206,11 +206,14 @@ function shuffle(list, random) {
   return bag
 }
 
-// Draws `rounds` boards of `cols x rows` categories without repeats, places Daily Doubles
-// on rows 1..rows-1 (never the easiest row when rows > 1), and selects one Final clue.
+// Draws `rounds` boards of `cols x rows` categories without repeats, prioritizing
+// unused categories/final clues (falling back to oldest-played first once exhausted),
+// and places Daily Doubles on rows 1..rows-1 (never the easiest row when rows > 1).
 export function drawJeopardyBoard({
   categoriesPool = JEOPARDY_CATEGORIES,
   finalPool = FINAL_CLUES,
+  usedCategories = [],
+  usedFinal = [],
   rounds = 2,
   cols = 5,
   rows = 5,
@@ -220,7 +223,11 @@ export function drawJeopardyBoard({
   customFinal = null,
   random = Math.random,
 } = {}) {
-  const deck = shuffle(categoriesPool, random)
+  const usedCatSet = new Set(usedCategories)
+  const freshCats = shuffle(categoriesPool.filter((c) => !usedCatSet.has(c.id)), random)
+  const oldCats = [...categoriesPool.filter((c) => usedCatSet.has(c.id))]
+    .sort((a, b) => usedCategories.lastIndexOf(a.id) - usedCategories.lastIndexOf(b.id))
+  const deck = [...freshCats, ...oldCats]
   let cursor = 0
   const boards = Array.from({ length: rounds }, (_, rIdx) => {
     const multiplier = rIdx + 1
@@ -269,6 +276,10 @@ export function drawJeopardyBoard({
     return { round: rIdx, multiplier, categories }
   })
 
+  const usedFinSet = new Set(usedFinal)
+  const freshFinals = shuffle(finalPool.filter((f) => !usedFinSet.has(f.id)), random)
+  const oldFinals = [...finalPool.filter((f) => usedFinSet.has(f.id))]
+    .sort((a, b) => usedFinal.lastIndexOf(a.id) - usedFinal.lastIndexOf(b.id))
   const finalClue = customFinal?.category?.trim() && customFinal?.clue?.trim() && customFinal?.answer?.trim()
     ? {
         id: 'custom-final',
@@ -277,7 +288,7 @@ export function drawJeopardyBoard({
         answer: customFinal.answer.trim(),
         tl: null,
       }
-    : shuffle(finalPool, random)[0]
+    : (freshFinals[0] ?? oldFinals[0])
 
   return { boards, finalClue }
 }

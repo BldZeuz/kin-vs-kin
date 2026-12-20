@@ -13,6 +13,7 @@ import {
   JEOPARDY_LANGS,
   jeopardyChampions,
 } from '../game/jeopardy.js'
+import { markUsedIds } from './history.js'
 import { TvPreview } from './TvPreview.jsx'
 import { Btn, HostClock, NumberField } from './ui.jsx'
 
@@ -414,6 +415,8 @@ export function HostJeopardy({ state, buzzers, dispatch, onReplay }) {
   const j = state.jeopardy
   const lang = j.lang ?? 'en'
   const expire = useCallback(() => dispatch({ type: 'J_TIMEUP' }), [dispatch])
+  const finalShown = j.phase === 'final_clue' && j.finalClue?.id && !j.finalClue.id.startsWith('custom-')
+  useEffect(() => { if (finalShown) markUsedIds('jeopardyFinal', [j.finalClue.id]) }, [finalShown, j.finalClue?.id])
   const roundLabel = j.phase.startsWith('final') ? 'Final Block'
     : j.phase === 'over' ? 'Final Results'
       : j.round === 1 ? 'Double Block (2×)' : `Round ${j.round + 1}`

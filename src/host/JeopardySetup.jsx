@@ -3,6 +3,7 @@ import { Person } from '../art/Person.jsx'
 import { FAMILY_COLORS } from '../components/palette.js'
 import { drawJeopardyBoard } from '../data/jeopardyQuestions.js'
 import { JEOPARDY_LANGS, JEOPARDY_PRESETS, categoryTitleInLang } from '../game/jeopardy.js'
+import { getUsed, markUsedIds } from './history.js'
 import { Btn, NumberField } from './ui.jsx'
 
 const COLORS = Object.keys(FAMILY_COLORS)
@@ -51,13 +52,23 @@ export function JeopardySetup({ dispatch, initialConfig, back }) {
     rows: cfg.rows,
     baseValue: cfg.baseValue,
     ddCounts: cfg.ddCounts,
+    usedCategories: getUsed('jeopardyCats'),
+    usedFinal: getUsed('jeopardyFinal'),
   }))
   const patch = (p) => setCfg((c) => ({ ...c, ...p }))
 
   const pickPreset = (p) => {
     const next = { ...cfg, preset: p.id, rounds: p.rounds, cols: p.cols, rows: p.rows, baseValue: p.baseValue, ddCounts: [...p.ddCounts] }
     setCfg(next)
-    setPreview(drawJeopardyBoard({ rounds: next.rounds, cols: next.cols, rows: next.rows, baseValue: next.baseValue, ddCounts: next.ddCounts }))
+    setPreview(drawJeopardyBoard({
+      rounds: next.rounds,
+      cols: next.cols,
+      rows: next.rows,
+      baseValue: next.baseValue,
+      ddCounts: next.ddCounts,
+      usedCategories: getUsed('jeopardyCats'),
+      usedFinal: getUsed('jeopardyFinal'),
+    }))
   }
 
   const editPlayer = (i, p) => patch({ players: cfg.players.map((x, n) => (n === i ? { ...x, ...p } : x)) })
@@ -71,6 +82,8 @@ export function JeopardySetup({ dispatch, initialConfig, back }) {
     baseValue: cfg.baseValue,
     ddCounts: cfg.ddCounts,
     customFinal: cfg.customFinal,
+    usedCategories: getUsed('jeopardyCats'),
+    usedFinal: getUsed('jeopardyFinal'),
   }))
 
   const start = (e) => {
@@ -83,7 +96,8 @@ export function JeopardySetup({ dispatch, initialConfig, back }) {
       baseValue: cfg.baseValue,
       ddCounts: cfg.ddCounts,
       customFinal: cfg.customFinal,
-      categoriesPool: undefined,
+      usedCategories: getUsed('jeopardyCats'),
+      usedFinal: getUsed('jeopardyFinal'),
     })
     // Keep the previewed categories so the host gets the exact board they saw.
     const boards = preview.boards.map((b, ri) => ({
@@ -97,6 +111,8 @@ export function JeopardySetup({ dispatch, initialConfig, back }) {
         })),
       })),
     }))
+    const playedCatIds = boards.flatMap((b) => b.categories.map((c) => c.id)).filter((id) => !id.startsWith('custom-'))
+    if (playedCatIds.length) markUsedIds('jeopardyCats', playedCatIds)
     const hasCustomFinal = cfg.customFinal.category.trim() && cfg.customFinal.clue.trim() && cfg.customFinal.answer.trim()
     dispatch({
       type: 'START_JEOPARDY',

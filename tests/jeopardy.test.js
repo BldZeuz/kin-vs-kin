@@ -114,6 +114,19 @@ describe('jeopardy question bank', () => {
     expect(dd1).toHaveLength(2)
     expect([...dd0, ...dd1].every((x) => x.r >= 1)).toBe(true)
   })
+
+  it('skips used categories and final clues, recycling oldest played first', () => {
+    const usedCats = JEOPARDY_CATEGORIES.slice(0, 10).map((c) => c.id)
+    const fresh = drawJeopardyBoard({ rounds: 1, cols: 4, rows: 5, usedCategories: usedCats, usedFinal: FINAL_CLUES.slice(0, 11).map((f) => f.id) })
+    expect(fresh.boards[0].categories.every((c) => !usedCats.includes(c.id))).toBe(true)
+    expect(fresh.finalClue.id).toBe(FINAL_CLUES[11].id)
+
+    // When all categories are used, oldest-used returns first
+    const allCats = JEOPARDY_CATEGORIES.map((c) => c.id)
+    const recycled = drawJeopardyBoard({ rounds: 1, cols: 2, rows: 5, usedCategories: allCats, usedFinal: FINAL_CLUES.map((f) => f.id) })
+    expect(recycled.boards[0].categories.map((c) => c.id)).toEqual([allCats[0], allCats[1]])
+    expect(recycled.finalClue.id).toBe(FINAL_CLUES[0].id)
+  })
 })
 
 describe('jeopardy engine', () => {

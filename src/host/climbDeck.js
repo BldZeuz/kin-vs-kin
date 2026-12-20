@@ -1,15 +1,10 @@
 import { drawMillionaireDeck, millionaireQuestions } from '../data/millionaireQuestions.js'
+import { getUsed, markUsedIds } from './history.js'
 
-const KEY = 'kvk-used-climb'
-export function usedQuestions() {
-  try {
-    const list = JSON.parse(localStorage.getItem(KEY))
-    return Array.isArray(list) ? list : []
-  } catch { return [] }
-}
+export const usedQuestions = () => getUsed('climb')
 
 // A question counts as used once it has been on the TV, not when it is drawn.
-export const markUsed = (id) => localStorage.setItem(KEY, JSON.stringify([...usedQuestions().filter((x) => x !== id), id]))
+export const markUsed = (id) => markUsedIds('climb', [id])
 
 // `custom` is the host's own list: [{ player, floor, question, options, correct, note }].
 export const drawFor = (player, count, custom = [], seen = []) => drawMillionaireDeck(millionaireQuestions, count, {

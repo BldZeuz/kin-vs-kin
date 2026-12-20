@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SOUNDBOARD_CUES } from '../audio/sfx.js'
+import { FINAL_CLUES, JEOPARDY_CATEGORIES } from '../data/jeopardyQuestions.js'
+import { millionaireQuestions } from '../data/millionaireQuestions.js'
+import { quickQuestions } from '../data/quickQuestions.js'
+import { surveys } from '../data/surveys.js'
 import { gameById, SITE } from '../games.js'
 import { useGame, useHostCode, useHostSync } from '../sync/useHost.js'
 import { BuzzerSetup } from './BuzzerSetup.jsx'
+import { getUsed, resetGameHistory, subscribeHistory, syncHistoryFromServer } from './history.js'
 import { HostClassic } from './HostClassic.jsx'
 import { HostDeal } from './HostDeal.jsx'
 import { HostJeopardy } from './HostJeopardy.jsx'
@@ -69,7 +74,78 @@ function Soundboard({ state, dispatch, customCount }) {
   )
 }
 
-function TopBar({ state, dispatch, status, info, game, customSounds }) {
+function HistoryPopover({ historyStatus }) {
+  const [open, setOpen] = useState(false)
+  const [confirmAll, setConfirmAll] = useState(false)
+  const [tick, setTick] = useState(0)
+  const box = useRef(null)
+
+  useEffect(() => subscribeHistory(() => setTick((t) => t + 1)), [])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); setConfirmAll(false) } }
+    const onDown = (e) => { if (box.current && !box.current.contains(e.target)) { setOpen(false); setConfirmAll(false) } }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown) }
+  }, [open])
+
+  const freshCount = (pool, game) => {
+    const used = new Set(getUsed(game))
+    return pool.filter((q) => !used.has(q.id)).length
+  }
+
+  // Re-read counts whenever subscribeHistory ticks
+  void tick
+  const rows = [
+    { label: 'Kin vs. Kin', detail: `${freshCount(surveys, 'classic')} / ${surveys.length} fresh`, keys: 'classic' },
+    { label: 'Quick Five', detail: `${freshCount(quickQuestions, 'quick')} / ${quickQuestions.length} fresh`, keys: 'quick' },
+    { label: 'Top of the Block', detail: `${freshCount(millionaireQuestions, 'climb')} / ${millionaireQuestions.length} fresh`, keys: 'climb' },
+    { label: 'Block Trivia', detail: `${freshCount(JEOPARDY_CATEGORIES, 'jeopardyCats')} / ${JEOPARDY_CATEGORIES.length} cats · ${freshCount(FINAL_CLUES, 'jeopardyFinal')} / ${FINAL_CLUES.length} final`, keys: ['jeopardyCats', 'jeopardyFinal'] },
+  ]
+
+  return (
+    <div ref={box} className="relative">
+      <Btn aria-expanded={open} onClick={() => setOpen((x) => !x)}>History</Btn>
+      {open && (
+        <div className="fixed top-14 right-4 z-50 w-[min(360px,calc(100vw-2rem))] border-4 border-bark bg-chalk p-4 text-bark shadow-[8px_8px_0_#17100b] sm:absolute sm:top-full sm:right-0 sm:mt-2">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="font-sign text-xl leading-none text-blue">Played History</h2>
+            <button type="button" className="text-sm font-bold underline" onClick={() => { setOpen(false); setConfirmAll(false) }}>Done</button>
+          </div>
+          <div className={`mb-3 border-2 border-bark px-2.5 py-1.5 text-xs font-bold ${historyStatus.cloud ? 'bg-bottle text-chalk' : 'bg-white text-bark'}`}>
+            {historyStatus.cloud
+              ? `Cloud sync: Firebase (${historyStatus.projectId || 'famfued'})`
+              : 'Local browser only. Set FIREBASE_SERVICE_ACCOUNT on Render to sync across devices.'}
+          </div>
+          <ul className="divide-y-2 divide-bark/15">
+            {rows.map((row) => (
+              <li key={row.label} className="flex items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold">{row.label}</div>
+                  <div className="text-xs font-bold text-bark/75 tabular-nums">{row.detail}</div>
+                </div>
+                <Btn onClick={() => resetGameHistory(row.keys)}>Reset</Btn>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 border-t-2 border-bark/20 pt-3">
+            {!confirmAll ? (
+              <Btn className="w-full" onClick={() => setConfirmAll(true)}>Reset all history</Btn>
+            ) : (
+              <div className="flex gap-2">
+                <Btn className="flex-1" look="main" onClick={() => { resetGameHistory('all'); setConfirmAll(false) }}>Confirm reset all</Btn>
+                <Btn onClick={() => setConfirmAll(false)}>Cancel</Btn>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TopBar({ state, dispatch, status, info, game, customSounds, historyStatus }) {
   const [leaving, setLeaving] = useState(false)
   const playing = state.screen !== 'menu'
   return (
@@ -85,6 +161,7 @@ function TopBar({ state, dispatch, status, info, game, customSounds }) {
           <BuzzerSetup info={info} counts={status.buzzers} families={state.screen === 'jeopardy' ? state.jeopardy?.players : state.classic?.families} />
         )}
         {playing && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
+        <HistoryPopover historyStatus={historyStatus} />
         <Soundboard state={state} dispatch={dispatch} customCount={customSounds} />
         <Btn aria-pressed={state.muted} onClick={() => dispatch({ type: 'MUTE' })}>{state.muted ? 'Sound is off' : 'Sound is on'}</Btn>
         {playing && !leaving && <Btn onClick={() => setLeaving(true)}>Quit game</Btn>}
@@ -104,6 +181,7 @@ export default function HostApp() {
   const [state, dispatch] = useGame()
   const status = useHostSync(state, code, forget, dispatch)
   const [info, setInfo] = useState(null)
+  const [historyStatus, setHistoryStatus] = useState({ cloud: false, projectId: null })
   const [customSounds, setCustomSounds] = useState(0)
   const [quickNames, setQuickNames] = useState(null)
   const [millionaireConfig, setMillionaireConfig] = useState(null)
@@ -119,6 +197,7 @@ export default function HostApp() {
   useEffect(() => {
     if (!code) return
     fetch('/api/info', { headers: { 'x-host-code': code } }).then((r) => (r.ok ? r.json() : null)).then(setInfo).catch(() => {})
+    syncHistoryFromServer(code).then((res) => setHistoryStatus({ cloud: Boolean(res?.cloud), projectId: res?.projectId ?? null }))
   }, [code])
 
   if (needed) return <CodeForm onCode={save} wrong={wrong} />
@@ -146,7 +225,7 @@ export default function HostApp() {
   const ai = Boolean(info?.ai)
   return (
     <div className="min-h-screen">
-      <TopBar state={state} dispatch={act} status={status} info={info} game={game} customSounds={customSounds} />
+      <TopBar state={state} dispatch={act} status={status} info={info} game={game} customSounds={customSounds} historyStatus={historyStatus} />
       <main>
         {state.screen === 'menu' || setup ? (
           <Menu key={game?.id} game={game?.id} dispatch={act} quickNames={quickNames} replayConfig={dealConfig ?? millionaireConfig ?? jeopardyConfig}

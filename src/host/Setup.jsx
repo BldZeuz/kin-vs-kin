@@ -1,19 +1,11 @@
 import { useState } from 'react'
 import { surveys } from '../data/surveys.js'
 import { quickQuestions } from '../data/quickQuestions.js'
-import { pick } from '../data/pick.js'
 import { LANGS, localize, savedLang, saveLang } from '../data/lang.js'
 import { FAMILY_COLORS } from '../components/palette.js'
 import { Person } from '../art/Person.jsx'
+import { drawPool } from './history.js'
 import { Btn } from './ui.jsx'
-
-function draw(key, pool, count) {
-  let used = []
-  try { used = JSON.parse(localStorage.getItem(key)) ?? [] } catch { /* start fresh */ }
-  const result = pick(pool, count, used)
-  localStorage.setItem(key, JSON.stringify(result.used))
-  return result.chosen
-}
 
 const field = 'w-full border-2 border-bark bg-white px-3 py-2 text-lg font-bold placeholder:font-medium placeholder:text-bark/60'
 const blank = (color) => ({ name: '', color, players: ['', '', '', '', ''] })
@@ -42,7 +34,7 @@ export function ClassicSetup({ dispatch, back }) {
       const players = f.players.map((p) => p.trim()).filter(Boolean)
       return { name: f.name.trim() || `Family ${i + 1}`, color: f.color, players: players.length ? players : ['Player 1', 'Player 2', 'Player 3'] }
     })
-    dispatch({ type: 'START_CLASSIC', families: ready, lang, surveys: draw('kvk-used-main', surveys, 4).map((s) => localize(s, lang)) })
+    dispatch({ type: 'START_CLASSIC', families: ready, lang, surveys: drawPool('classic', surveys, 4).map((s) => localize(s, lang)) })
   }
   return (
     <form onSubmit={start}>
@@ -90,7 +82,7 @@ export function QuickSetup({ dispatch, back, names }) {
     dispatch({
       type: 'START_QUICK', players: players.map((p, i) => p.trim() || `Player ${i + 1}`),
       lang,
-      questions: draw('kvk-used-quick', quickQuestions, 5).map((s) => localize(s, lang)),
+      questions: drawPool('quick', quickQuestions, 5).map((s) => localize(s, lang)),
     })
   }
   return (

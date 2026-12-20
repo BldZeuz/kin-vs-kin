@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer, lanAddresses } from './app.js'
+import { parseFirebaseCredentials } from './historyStore.js'
 import { resolveHostCode } from './hostCode.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -20,6 +21,8 @@ try {
   process.exit(1)
 }
 
+const firebaseCredentials = parseFirebaseCredentials(process.env)
+
 const { app, server } = createServer({
   hostCode,
   hosted,
@@ -27,6 +30,7 @@ const { app, server } = createServer({
   apiKey: process.env.GROQ_API_KEY?.trim(),
   model: process.env.GROQ_MODEL?.trim() || undefined,
   soundsDir: path.join(root, 'public', 'sounds'),
+  firebaseCredentials,
 })
 
 if (dev) {
@@ -51,6 +55,7 @@ server.listen(port, () => {
   console.log(`\n  Block Party is running`)
   if (hosted) {
     console.log(`  Host: ${publicUrl}/host\n  TV:   ${publicUrl}/board`)
+    console.log(`  Cloud history: ${firebaseCredentials ? `on (Firebase ${firebaseCredentials.projectId})` : 'off (local browser only)'}`)
     // A code the owner chose stays out of the logs.
     if (!process.env.HOST_CODE?.trim()) console.log(`  Temporary host code: ${hostCode} (set HOST_CODE to keep one)`)
     return
@@ -59,5 +64,6 @@ server.listen(port, () => {
   console.log(`  TV board:    http://localhost:${port}/board`)
   lanAddresses().forEach((ip) => console.log(`  TV on Wi-Fi: http://${ip}:${port}/board`))
   console.log(`  Host code for another device: ${hostCode}`)
-  console.log(`  AI judging:  ${process.env.GROQ_API_KEY?.trim() ? 'on' : 'off (add GROQ_API_KEY to .env)'}\n`)
+  console.log(`  AI judging:    ${process.env.GROQ_API_KEY?.trim() ? 'on' : 'off (add GROQ_API_KEY to .env)'}`)
+  console.log(`  Cloud history: ${firebaseCredentials ? `on (Firebase ${firebaseCredentials.projectId})` : 'off (local browser only)'}\n`)
 })
