@@ -21,7 +21,8 @@ export const SOUNDBOARD_CUES = [
   ['sad', 'Sad horn'],
   ['rimshot', 'Rimshot'],
   ['tension', 'Suspense'],
-  ['start1', 'faceoff']
+  ['start1', 'faceoff'],
+  ['tension', 'tension'],
 ]
 
 export const SOUND_SLOTS = [
