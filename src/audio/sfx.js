@@ -22,7 +22,7 @@ export const SOUNDBOARD_CUES = [
   ['rimshot', 'Rimshot'],
   ['tension', 'Suspense'],
   ['start1', 'faceoff'],
-  ['tension', 'tension'],
+  ['tension1', 'tension'],
 ]
 
 export const SOUND_SLOTS = [
