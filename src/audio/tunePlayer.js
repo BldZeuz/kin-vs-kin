@@ -97,7 +97,8 @@ async function fetchBuffer(url) {
 
 function makeSliceBuffer(audio, src, startSec, durationSec, reverse) {
   const sr = src.sampleRate
-  const start = Math.max(0, Math.min(src.length - 1, Math.floor(startSec * sr)))
+  const safeStart = startSec >= src.duration - 0.1 ? 0 : Math.max(0, Number(startSec) || 0)
+  const start = Math.max(0, Math.min(src.length - 1, Math.floor(safeStart * sr)))
   const len = durationSec ? Math.min(src.length - start, Math.max(1, Math.floor(durationSec * sr))) : (src.length - start)
   const out = audio.createBuffer(src.numberOfChannels, len, sr)
   for (let ch = 0; ch < src.numberOfChannels; ch++) {
@@ -183,7 +184,7 @@ export async function playTune(playback) {
           if (myToken === playToken) {
             try { player.pauseVideo?.() } catch { /* ignore */ }
           }
-        }, playback.durationSec * 1000)
+        }, Math.round(playback.durationSec * 1000))
       }
     } catch { /* ignore YT embed failures */ }
     return

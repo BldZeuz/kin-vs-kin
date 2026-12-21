@@ -265,10 +265,28 @@ describe('videoke showdown visibility', () => {
     expect(publicState(rev, 0).tune.reveal.artist).toBe('secret-singer')
   })
 
-  it('masks continue-the-lyrics blankLine and reveals lyrics progressively', () => {
-    const cont = run(mk('continue'), { type: 'T_START_ROUND' })
-    expect(seen(cont)).toMatch(/visible-opening-line/)
-    expect(seen(cont)).not.toMatch(/hidden-answer-words|secret-song-title/)
+  it('masks continue-the-lyrics blankLine, exposes aligned cut playback, and reveals lyrics progressively', () => {
+    const aligned = run(initialState(), {
+      type: 'START_TUNE',
+      mode: 'continue',
+      players: [{ name: 'Ana', color: 'tomato', seed: 1 }, { name: 'Ben', color: 'blue', seed: 2 }],
+      songs: [{
+        id: 'f0',
+        kind: 'file',
+        title: 'secret-song-title',
+        artist: 'secret-singer',
+        audioUrl: '/api/song-audio/f0',
+        startSec: 20,
+        continueStartSec: 42.3,
+        continueStopSec: 49.7,
+        beforeLine: 'visible-opening-line',
+        blankLine: 'hidden-answer-words',
+        lyrics: ['lyric-one', 'lyric-two', 'lyric-three'],
+      }],
+    }, { type: 'T_START_ROUND' }, { type: 'T_PLAY_CLIP' })
+    expect(seen(aligned)).toMatch(/visible-opening-line/)
+    expect(seen(aligned)).not.toMatch(/hidden-answer-words|secret-song-title/)
+    expect(publicState(aligned, 0).tune.playback).toMatchObject({ playing: true, startSec: 42.3, durationSec: 7.4 })
 
     const lyr = run(mk('lyrics'), { type: 'T_START_ROUND' })
     expect(seen(lyr)).toMatch(/lyric-one/)

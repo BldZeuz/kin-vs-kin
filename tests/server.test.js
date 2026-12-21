@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { createServer } from '../server/app.js'
 import { createHistoryStore, parseFirebaseCredentials } from '../server/historyStore.js'
-import { autoPickLyrics, cleanLyricLines, createSongLibrary, isSafeAppleAudioUrl, parseYoutubeId } from '../server/songs.js'
+import { autoPickLyrics, cleanLyricLines, createSongLibrary, isSafeAppleAudioUrl, parseTimedLyrics, parseYoutubeId } from '../server/songs.js'
 import { createJudge, validItems } from '../server/judge.js'
 import { buzzCodeFor, resolveHostCode } from '../server/hostCode.js'
 
@@ -390,15 +390,23 @@ describe('custom songs library endpoint', () => {
     await fetch(`${base}/api/songs/upload/u0`, { method: 'DELETE', headers: auth })
     expect((await fetch(`${base}/api/song-audio/u0`)).status).toBe(404)
 
-    // Saved songs CRUD (in-memory fallback when Firebase unset)
+    // Saved songs CRUD (in-memory fallback when Firebase unset), preserving continue cut timestamps
     const saved = await fetch(`${base}/api/saved-songs`, {
       method: 'POST',
       headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ id: 'yt-dQw4w9WgXcQ', kind: 'youtube', youtubeId: 'dQw4w9WgXcQ', title: 'Saved YT', artist: 'Artist' }),
+      body: JSON.stringify({
+        id: 'yt-dQw4w9WgXcQ',
+        kind: 'youtube',
+        youtubeId: 'dQw4w9WgXcQ',
+        title: 'Saved YT',
+        artist: 'Artist',
+        continueStartSec: 42.3,
+        continueStopSec: 49.7,
+      }),
     })
     expect((await saved.json()).songs).toHaveLength(1)
     const listed = await (await fetch(`${base}/api/saved-songs`, { headers: auth })).json()
-    expect(listed.songs[0].title).toBe('Saved YT')
+    expect(listed.songs[0]).toMatchObject({ title: 'Saved YT', continueStartSec: 42.3, continueStopSec: 49.7 })
     const afterDel = await (await fetch(`${base}/api/saved-songs/yt-dQw4w9WgXcQ`, { method: 'DELETE', headers: auth })).json()
     expect(afterDel.songs).toHaveLength(0)
 
@@ -435,7 +443,7 @@ describe('custom songs library endpoint', () => {
         return { ok: true, status: 200, json: async () => ({ plainLyrics: 'First verse line here\nSecond verse line here\nThird verse line here' }) }
       }
       if (url.startsWith('https://lrclib.net/api/search') && url.includes('SearchHit')) {
-        return { ok: true, status: 200, json: async () => ([{ syncedLyrics: '[00:01.00] Alpha lyric line\n[00:03.00] Beta lyric line' }]) }
+        return { ok: true, status: 200, json: async () => ([{ plainLyrics: 'Plain only line\nPlain second line' }, { syncedLyrics: '[00:01.00] Alpha lyric line\n[00:03.00] Beta lyric line' }]) }
       }
       if (url.startsWith('https://api.lyrics.ovh/v1/')) {
         return { ok: true, status: 200, json: async () => ({ lyrics: 'Fallback line one here\nFallback line two here' }) }
@@ -454,14 +462,32 @@ describe('custom songs library endpoint', () => {
     expect(r1.lines).toHaveLength(3)
 
     const r2 = await (await fetch(`${base}/api/songs/lyrics?title=SearchHit&artist=Band`, { headers: auth })).json()
-    expect(r2).toMatchObject({ found: true, source: 'lrclib' })
+    expect(r2).toMatchObject({ found: true, source: 'lrclib', synced: true })
     expect(r2.lines).toEqual(['Alpha lyric line', 'Beta lyric line'])
+    expect(r2.timedLines).toEqual([
+      { text: 'Alpha lyric line', timeSec: 1 },
+      { text: 'Beta lyric line', timeSec: 3 },
+    ])
+    expect(r2.continueStartSec).toBe(0)
+    expect(r2.continueStopSec).toBe(2.9)
+
+    const timed = parseTimedLyrics('[00:10.50] [Verse 1]\n[00:12.00] First line here\n[00:16.40] Second line here\n[00:20.90] Third line here')
+    expect(timed).toEqual([
+      { text: 'First line here', timeSec: 12 },
+      { text: 'Second line here', timeSec: 16.4 },
+      { text: 'Third line here', timeSec: 20.9 },
+    ])
+    const timedPick = autoPickLyrics(timed, 'Song')
+    expect(timedPick.beforeLine).toBe('First line here')
+    expect(timedPick.blankLine).toBe('Second line here')
+    expect(timedPick.continueStartSec).toBe(9.5)
+    expect(timedPick.continueStopSec).toBe(16.3)
 
     const r3 = await (await fetch(`${base}/api/songs/lyrics?title=OnlyFallback&artist=Singer`, { headers: auth })).json()
-    expect(r3).toMatchObject({ found: true, source: 'lyrics.ovh' })
+    expect(r3).toMatchObject({ found: true, source: 'lyrics.ovh', synced: false, continueStartSec: null, continueStopSec: null })
     expect(r3.lines).toEqual(['Fallback line one here', 'Fallback line two here'])
 
-    // PATCH upload with fetched lyrics
+    // PATCH upload with fetched lyrics and cut timestamps
     const up = await (await fetch(`${base}/api/songs/upload`, {
       method: 'POST',
       headers: { ...auth, 'content-type': 'audio/mpeg', 'x-song-filename': encodeURIComponent('Band - ExactHit.mp3') },
@@ -470,10 +496,21 @@ describe('custom songs library endpoint', () => {
     const patched = await fetch(`${base}/api/songs/upload/${up.song.id}`, {
       method: 'PATCH',
       headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ beforeLine: 'First verse line here', blankLine: 'Second verse line here', lyrics: r1.lyrics }),
+      body: JSON.stringify({
+        beforeLine: 'First verse line here',
+        blankLine: 'Second verse line here',
+        lyrics: r1.lyrics,
+        continueStartSec: 12.2,
+        continueStopSec: 18.8,
+      }),
     })
     expect(patched.status).toBe(200)
-    expect((await patched.json()).song).toMatchObject({ beforeLine: 'First verse line here', blankLine: 'Second verse line here' })
+    expect((await patched.json()).song).toMatchObject({
+      beforeLine: 'First verse line here',
+      blankLine: 'Second verse line here',
+      continueStartSec: 12.2,
+      continueStopSec: 18.8,
+    })
 
     app.relay.close()
     app.server.close()

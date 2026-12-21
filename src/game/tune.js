@@ -49,7 +49,7 @@ const nextRoundState = (t, round) => ({
   tried: [],
   hintsShown: 0,
   lyricStep: 1,
-  playback: { id: t.playback.id, playing: false, mode: 'normal', durationSec: null },
+  playback: { id: t.playback.id, playing: false, mode: 'normal', startSec: null, durationSec: null },
   lastResult: null,
   clock: null,
 })
@@ -83,7 +83,7 @@ export function startTune({
     tried: [],
     hintsShown: 0,
     lyricStep: 1,
-    playback: { id: 0, playing: false, mode: 'normal', durationSec: null },
+    playback: { id: 0, playing: false, mode: 'normal', startSec: null, durationSec: null },
     lastResult: null,
     clock: null,
     config,
@@ -156,10 +156,34 @@ export function tuneStep(t, a, now) {
       if (!['play', 'bid_play', 'answer', 'reveal'].includes(t.phase)) return null
       const wantReverse = a.reverse !== undefined ? Boolean(a.reverse) : (t.phase !== 'reveal' && t.mode === 'reverse')
       const reverse = song.kind === 'youtube' ? false : wantReverse
-      const durationSec = a.full ? null : Math.max(1, Math.round(Number(a.durationSec) || (t.phase === 'bid_play' ? t.bid.sec : t.clipSec)))
+      const hasOverride = a.startSec !== undefined || a.durationSec !== undefined
+      let startSec = a.startSec !== undefined && a.startSec !== null
+        ? Math.max(0, Math.round(Number(a.startSec) * 10) / 10)
+        : null
+      let durationSec = a.full
+        ? null
+        : Math.max(0.5, Math.round((Number(a.durationSec) || (t.phase === 'bid_play' ? t.bid.sec : t.clipSec)) * 10) / 10)
+
+      if (t.mode === 'continue' && t.phase !== 'reveal' && !hasOverride && !a.full) {
+        const stopAt = Number(song.continueStopSec)
+        const startAt = Math.max(0, Number(song.continueStartSec) || 0)
+        if (song.continueStopSec != null && Number.isFinite(stopAt) && stopAt > startAt) {
+          startSec = Math.round(startAt * 10) / 10
+          durationSec = Math.max(0.5, Math.round((stopAt - startAt) * 10) / 10)
+        }
+      } else if (t.mode === 'continue' && t.phase === 'reveal' && a.fromBlank && song.continueStopSec != null) {
+        const stopAt = Number(song.continueStopSec)
+        if (Number.isFinite(stopAt) && stopAt >= 0) {
+          startSec = Math.round(stopAt * 10) / 10
+          durationSec = a.durationSec !== undefined
+            ? Math.max(0.5, Math.round(Number(a.durationSec) * 10) / 10)
+            : 12
+        }
+      }
+
       return [{
         ...t,
-        playback: { id: nextPlayId(), playing: true, mode: reverse ? 'reverse' : 'normal', durationSec },
+        playback: { id: nextPlayId(), playing: true, mode: reverse ? 'reverse' : 'normal', startSec, durationSec },
       }, null]
     }
     case 'T_STOP_PLAY':

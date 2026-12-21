@@ -242,7 +242,7 @@ function tuneView(t, now) {
     kind: showPlayback ? song.kind : null,
     audioUrl: showPlayback && song.kind === 'file' ? song.audioUrl : null,
     youtubeId: showPlayback && song.kind === 'youtube' ? song.youtubeId : null,
-    startSec: showPlayback && (song.kind === 'file' || song.kind === 'youtube') ? (song.startSec || 0) : 0,
+    startSec: showPlayback && (song.kind === 'file' || song.kind === 'youtube') ? (t.playback.startSec ?? song.startSec ?? 0) : 0,
     melody: showPlayback && song.kind === 'synth' ? song.melody : null,
     tempo: showPlayback && song.kind === 'synth' ? song.tempo : null,
   }

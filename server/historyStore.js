@@ -132,6 +132,13 @@ export function validSavedSong(song) {
   return true
 }
 
+const cleanCutSec = (v) => {
+  if (v === null || v === undefined || v === '') return null
+  const n = Number(v)
+  if (!Number.isFinite(n) || n < 0) return null
+  return Math.min(3600, Math.round(n * 10) / 10)
+}
+
 function cleanSavedSong(s) {
   return {
     id: String(s.id).trim().slice(0, 64),
@@ -145,6 +152,8 @@ function cleanSavedSong(s) {
     category: String(s.category ?? 'Host Pick').trim().slice(0, 60),
     hint: String(s.hint ?? '').trim().slice(0, 160),
     startSec: Math.max(0, Math.min(3600, Math.round(Number(s.startSec) || 0))),
+    continueStartSec: cleanCutSec(s.continueStartSec),
+    continueStopSec: cleanCutSec(s.continueStopSec),
     beforeLine: String(s.beforeLine ?? '').trim().slice(0, 200),
     blankLine: String(s.blankLine ?? '').trim().slice(0, 200),
     lyrics: Array.isArray(s.lyrics) ? s.lyrics.map((l) => String(l).trim().slice(0, 180)).filter(Boolean).slice(0, 12) : [],

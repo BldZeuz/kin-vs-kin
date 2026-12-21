@@ -47,27 +47,49 @@ export function isSafeAppleAudioUrl(rawUrl) {
   }
 }
 
-export function cleanLyricLines(rawText) {
+const cleanCutSec = (v) => {
+  if (v === null || v === undefined || v === '') return null
+  const n = Number(v)
+  if (!Number.isFinite(n) || n < 0) return null
+  return Math.min(3600, Math.round(n * 10) / 10)
+}
+
+export function parseTimedLyrics(rawText) {
   const out = []
   for (const raw of String(rawText ?? '').split(/\r?\n/)) {
+    const m = raw.match(/\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/)
+    const timeSec = m
+      ? Math.round((Number(m[1]) * 60 + Number(m[2]) + Number((m[3] || '0').padEnd(3, '0')) / 1000) * 10) / 10
+      : null
     const noTime = raw.replace(/\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]/g, '').trim()
     if (!noTime) continue
     // Drop pure section headers like [Chorus], [Verse 1], (Bridge)
     if (/^[([][^\])]+[)\]]$/.test(noTime)) continue
     const line = noTime.replace(/\s+/g, ' ').trim()
     if (line.length < 4) continue
-    if (out.length && out[out.length - 1] === line) continue
-    out.push(line)
+    if (out.length && out[out.length - 1].text === line) continue
+    out.push({ text: line, timeSec })
   }
   return out
+}
+
+export function cleanLyricLines(rawText) {
+  return parseTimedLyrics(rawText).map((x) => x.text)
 }
 
 const normText = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const wordCount = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).length
 
-export function autoPickLyrics(lines, title = '') {
-  const clean = Array.isArray(lines) ? lines : []
-  if (clean.length < 2) return { beforeLine: '', blankLine: '', lyrics: clean.slice(0, 4) }
+export function autoPickLyrics(inputLines, title = '') {
+  const timed = (Array.isArray(inputLines) ? inputLines : []).map((item) => (
+    typeof item === 'string'
+      ? { text: item, timeSec: null }
+      : { text: String(item?.text ?? ''), timeSec: cleanCutSec(item?.timeSec) }
+  )).filter((item) => item.text)
+  const clean = timed.map((x) => x.text)
+  if (clean.length < 2) {
+    return { beforeLine: '', blankLine: '', lyrics: clean.slice(0, 4), continueStartSec: null, continueStopSec: null }
+  }
 
   const normTitle = normText(title)
   const spoilerFree = (line) => !normTitle || normTitle.length < 4 || !normText(line).includes(normTitle)
@@ -97,21 +119,37 @@ export function autoPickLyrics(lines, title = '') {
   // Continue the Lyrics: prefer an adjacent pair slightly past line 0 with 3-10 words in blankLine
   let beforeLine = ''
   let blankLine = ''
+  let pickIdx = 0
   const startIdx = clean.length >= 6 ? 2 : 0
   for (let i = startIdx; i < clean.length - 1; i++) {
     const wc = wordCount(clean[i + 1])
     if (wc >= 3 && wc <= 10 && normText(clean[i]) !== normText(clean[i + 1])) {
       beforeLine = clean[i]
       blankLine = clean[i + 1]
+      pickIdx = i
       break
     }
   }
   if (!beforeLine) {
     beforeLine = clean[0]
     blankLine = clean[1]
+    pickIdx = 0
   }
 
-  return { beforeLine, blankLine, lyrics: picked }
+  let continueStartSec = null
+  let continueStopSec = null
+  const tBefore = timed[pickIdx]?.timeSec
+  const tBlank = timed[pickIdx + 1]?.timeSec
+  if (tBefore != null && tBlank != null && tBlank > tBefore) {
+    const prevTime = timed[pickIdx - 1]?.timeSec
+    const leadSec = prevTime != null && prevTime < tBefore && (tBefore - prevTime) <= 8
+      ? prevTime
+      : Math.max(0, tBefore - 2.5)
+    continueStartSec = Math.round(leadSec * 10) / 10
+    continueStopSec = Math.max(continueStartSec + 1, Math.round((tBlank - 0.15) * 10) / 10)
+  }
+
+  return { beforeLine, blankLine, lyrics: picked, continueStartSec, continueStopSec }
 }
 
 function parseName(filename) {
@@ -179,6 +217,8 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
         hint: typeof meta.hint === 'string' ? meta.hint.trim() : '',
         startSec: Math.max(0, Number(meta.startSec) || 0),
         clipSec: Math.max(0, Number(meta.clipSec) || 0),
+        continueStartSec: cleanCutSec(meta.continueStartSec),
+        continueStopSec: cleanCutSec(meta.continueStopSec),
         beforeLine: typeof meta.beforeLine === 'string' ? meta.beforeLine.trim() : '',
         blankLine: typeof meta.blankLine === 'string' ? meta.blankLine.trim() : '',
         lyrics: Array.isArray(meta.lyrics) ? meta.lyrics.map((l) => String(l).trim()).filter(Boolean) : [],
@@ -213,6 +253,8 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
       category: String(category || 'Uploaded Audio').trim().slice(0, 60),
       hint: String(hint || '').trim().slice(0, 140),
       startSec: Math.max(0, Math.min(600, Number(startSec) || 0)),
+      continueStartSec: null,
+      continueStopSec: null,
       beforeLine: '',
       blankLine: '',
       lyrics: [],
@@ -234,6 +276,8 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
     if (typeof patch.category === 'string' && patch.category.trim()) m.category = patch.category.trim().slice(0, 60)
     if (typeof patch.hint === 'string') m.hint = patch.hint.trim().slice(0, 140)
     if (patch.startSec !== undefined) m.startSec = Math.max(0, Math.min(600, Number(patch.startSec) || 0))
+    if (patch.continueStartSec !== undefined) m.continueStartSec = cleanCutSec(patch.continueStartSec)
+    if (patch.continueStopSec !== undefined) m.continueStopSec = cleanCutSec(patch.continueStopSec)
     if (typeof patch.beforeLine === 'string') m.beforeLine = patch.beforeLine.trim().slice(0, 200)
     if (typeof patch.blankLine === 'string') m.blankLine = patch.blankLine.trim().slice(0, 200)
     if (Array.isArray(patch.lyrics)) {
@@ -245,14 +289,23 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
   async function lookupLyrics({ title, artist = '' }) {
     const t = String(title ?? '').trim()
     const a = String(artist ?? '').trim()
-    if (!t) return { found: false, source: null, lines: [], beforeLine: '', blankLine: '', lyrics: [] }
+    if (!t) return { found: false, source: null, synced: false, lines: [], timedLines: [], beforeLine: '', blankLine: '', lyrics: [], continueStartSec: null, continueStopSec: null }
     const headers = { 'User-Agent': 'BlockParty/1.0 (https://github.com/block-party)' }
 
     const finish = (rawLyrics, source) => {
-      const lines = cleanLyricLines(rawLyrics)
-      if (lines.length < 2) return null
-      const picked = autoPickLyrics(lines, t)
-      return { found: true, source, lines: lines.slice(0, 160), ...picked }
+      const timed = parseTimedLyrics(rawLyrics)
+      if (timed.length < 2) return null
+      const hasTimes = timed.some((x) => x.timeSec != null)
+      const picked = autoPickLyrics(timed, t)
+      const capped = timed.slice(0, 160)
+      return {
+        found: true,
+        source,
+        synced: hasTimes,
+        lines: capped.map((x) => x.text),
+        timedLines: capped,
+        ...picked,
+      }
     }
 
     // 1. LRCLIB exact match (free, no API key, strong OPM/Pop/K-pop coverage)
@@ -261,21 +314,21 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
       const res = await fetchImpl(exactUrl, { headers })
       if (res.ok) {
         const data = await res.json()
-        const out = finish(data?.plainLyrics || data?.syncedLyrics, 'lrclib')
+        const out = finish(data?.syncedLyrics || data?.plainLyrics, 'lrclib')
         if (out) return out
       }
     } catch { /* fall through */ }
 
-    // 2. LRCLIB fuzzy search
+    // 2. LRCLIB fuzzy search (prefer synced LRC results first)
     try {
       const q = `${a} ${t}`.trim()
       const res = await fetchImpl(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { headers })
       if (res.ok) {
         const list = await res.json()
         if (Array.isArray(list)) {
-          const hit = list.find((item) => item?.plainLyrics || item?.syncedLyrics)
+          const hit = list.find((item) => item?.syncedLyrics) || list.find((item) => item?.plainLyrics)
           if (hit) {
-            const out = finish(hit.plainLyrics || hit.syncedLyrics, 'lrclib')
+            const out = finish(hit.syncedLyrics || hit.plainLyrics, 'lrclib')
             if (out) return out
           }
         }
@@ -294,7 +347,7 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
       } catch { /* fall through */ }
     }
 
-    return { found: false, source: null, lines: [], beforeLine: '', blankLine: '', lyrics: [] }
+    return { found: false, source: null, synced: false, lines: [], timedLines: [], beforeLine: '', blankLine: '', lyrics: [], continueStartSec: null, continueStopSec: null }
   }
 
   async function searchItunes(query) {

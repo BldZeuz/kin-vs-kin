@@ -114,8 +114,22 @@ describe('videoke showdown engine', () => {
     expect(s.tune.playback.durationSec).toBe(null)
   })
 
-  it('masks Continue-the-Lyrics blanks and steps Guess-by-Lyrics lines', () => {
+  it('masks Continue-the-Lyrics blanks, aligns audio cut points, and steps Guess-by-Lyrics lines', () => {
     expect(blankMask('secret missing words here')).toEqual(['______', '_______', '_____', '____'])
+
+    const alignedSongs = [{
+      ...sampleSongs[1],
+      continueStartSec: 42.3,
+      continueStopSec: 49.7,
+    }]
+    let c = run(startGame('continue', { songs: alignedSongs }), { type: 'T_START_ROUND' }, { type: 'T_PLAY_CLIP' })
+    expect(c.tune.playback).toMatchObject({ playing: true, mode: 'normal', startSec: 42.3, durationSec: 7.4 })
+
+    c = run(c, { type: 'T_REVEAL' }, { type: 'T_PLAY_CLIP', fromBlank: true })
+    expect(c.tune.playback).toMatchObject({ playing: true, mode: 'normal', startSec: 49.7, durationSec: 12 })
+
+    c = run(c, { type: 'T_PLAY_CLIP', full: true })
+    expect(c.tune.playback).toMatchObject({ playing: true, mode: 'normal', startSec: null, durationSec: null })
 
     let s = run(startGame('lyrics'), { type: 'T_START_ROUND' })
     expect(s.tune.lyricStep).toBe(1)

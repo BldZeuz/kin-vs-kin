@@ -8,6 +8,15 @@ import { Btn, HostClock, NumberField } from './ui.jsx'
 const typing = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
 const onControl = () => Boolean(document.activeElement?.closest('button, a, summary'))
 const small = 'border-2 border-bark bg-white px-2 py-1 text-base font-bold'
+const fmtSec = (sec) => {
+  const n = Number(sec)
+  if (!Number.isFinite(n) || n < 0) return '0:00'
+  const m = Math.floor(n / 60)
+  const r = Math.round((n - m * 60) * 10) / 10
+  const whole = Math.floor(r)
+  const dec = Math.round((r - whole) * 10)
+  return `${m}:${String(whole).padStart(2, '0')}${dec ? `.${dec}` : ''}`
+}
 
 function ScoreStrip({ t }) {
   return (
@@ -96,6 +105,7 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
   const modeInfo = tuneModeById(t.mode)
   const expire = useCallback(() => dispatch({ type: 'T_TIMEUP' }), [dispatch])
   const canAudio = Boolean(song && song.kind !== 'external')
+  const hasCut = Boolean(song && song.continueStopSec != null && Number(song.continueStopSec) > (Number(song.continueStartSec) || 0))
   const champs = tuneChampions(t)
 
   useEffect(() => {
@@ -193,7 +203,11 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
                   {canAudio && (
                     <>
                       <Btn look={t.playback.playing ? 'plain' : 'yes'} onClick={() => dispatch({ type: 'T_PLAY_CLIP', reverse: t.mode === 'reverse' })}>
-                        {t.mode === 'reverse' ? '↺ Replay Reversed' : t.mode === 'continue' ? '▶ Play Song (stop before blank)' : '▶ Play / Replay Clip'}
+                        {t.mode === 'reverse'
+                          ? '↺ Replay Reversed'
+                          : t.mode === 'continue'
+                            ? (hasCut ? `▶ Play up to Blank (${fmtSec(song.continueStartSec ?? 0)} → ${fmtSec(song.continueStopSec)})` : '▶ Play Song (stop manually)')
+                            : '▶ Play / Replay Clip'}
                       </Btn>
                       {t.playback.playing && <Btn onClick={() => dispatch({ type: 'T_STOP_PLAY' })}>■ Stop</Btn>}
                     </>
@@ -208,6 +222,11 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
                   </Btn>
                   <Btn onClick={() => dispatch({ type: 'T_REVEAL' })}>Show answer</Btn>
                 </div>
+                {t.mode === 'continue' && canAudio && !hasCut && (
+                  <p className="text-xs font-bold text-bark/75">
+                    No stop timestamp set — open Setup → Lyrics to align this song so playback stops automatically right before the blank.
+                  </p>
+                )}
 
                 {t.phase === 'play' && (
                   <div>
@@ -263,6 +282,11 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
                   </p>
                 )}
                 <div className="flex flex-wrap gap-3">
+                  {canAudio && t.mode === 'continue' && song?.continueStopSec != null && (
+                    <Btn look="yes" big onClick={() => dispatch({ type: 'T_PLAY_CLIP', reverse: false, fromBlank: true })}>
+                      ▶ Play Missing Line
+                    </Btn>
+                  )}
                   {canAudio && (
                     <Btn look="yes" big onClick={() => dispatch({ type: 'T_PLAY_CLIP', reverse: false, full: true })}>
                       ▶ Play Original Forward

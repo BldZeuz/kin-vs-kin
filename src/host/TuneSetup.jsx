@@ -43,20 +43,154 @@ const SOURCE_BADGE = {
   external: ['Custom', 'bg-bottle text-chalk'],
 }
 
-const parsePastedLines = (text) => String(text ?? '')
-  .split(/\r?\n/)
-  .map((l) => l.replace(/\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]/g, '').trim())
-  .filter((l) => l.length >= 4 && !/^[([][^\])]+[)\]]$/.test(l))
+const fmtSec = (sec) => {
+  const n = Number(sec)
+  if (!Number.isFinite(n) || n < 0) return '0:00'
+  const m = Math.floor(n / 60)
+  const r = Math.round((n - m * 60) * 10) / 10
+  const whole = Math.floor(r)
+  const dec = Math.round((r - whole) * 10)
+  return `${m}:${String(whole).padStart(2, '0')}${dec ? `.${dec}` : ''}`
+}
+
+const fmtSecFixed = (sec) => {
+  const n = Number(sec)
+  if (!Number.isFinite(n) || n < 0) return '0:00.0'
+  const m = Math.floor(n / 60)
+  const r = Math.floor((n - m * 60) * 10) / 10
+  const whole = Math.floor(r)
+  const dec = Math.round((r - whole) * 10)
+  return `${m}:${String(whole).padStart(2, '0')}.${dec}`
+}
+
+const parseCut = (val) => {
+  if (val === '' || val === null || val === undefined) return null
+  const n = Number(val)
+  if (!Number.isFinite(n) || n < 0) return null
+  return Math.min(3600, Math.round(n * 10) / 10)
+}
+
+const parsePastedLines = (text) => {
+  const out = []
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const m = raw.match(/\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/)
+    const timeSec = m
+      ? Math.round((Number(m[1]) * 60 + Number(m[2]) + Number((m[3] || '0').padEnd(3, '0')) / 1000) * 10) / 10
+      : null
+    const noTime = raw.replace(/\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]/g, '').trim()
+    if (!noTime || /^[([][^\])]+[)\]]$/.test(noTime)) continue
+    const line = noTime.replace(/\s+/g, ' ').trim()
+    if (line.length < 4) continue
+    if (out.length && out[out.length - 1].text === line) continue
+    out.push({ text: line, timeSec })
+  }
+  return out
+}
 
 function LyricsEditor({ song, onFetch, onSave, onClose }) {
-  const [lines, setLines] = useState([])
+  const [timedLines, setTimedLines] = useState([])
   const [beforeLine, setBeforeLine] = useState(song.beforeLine || '')
   const [blankLine, setBlankLine] = useState(song.blankLine || '')
   const [guessLines, setGuessLines] = useState(Array.isArray(song.lyrics) ? song.lyrics : [])
+  const [cutStart, setCutStart] = useState(song.continueStartSec != null ? String(song.continueStartSec) : '')
+  const [cutStop, setCutStop] = useState(song.continueStopSec != null ? String(song.continueStopSec) : '')
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+
+  // Live audio scrubber state (for iTunes previews & uploaded audio)
+  const audioRef = useRef(null)
+  const stopAtRef = useRef(null)
+  const [curTime, setCurTime] = useState(0)
+  const [durTime, setDurTime] = useState(0)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const canScrub = song.kind === 'file' && Boolean(song.previewUrl || song.audioUrl)
+  const isItunes = song.source === 'itunes'
+
+  useEffect(() => {
+    const el = audioRef.current
+    if (!el) return undefined
+    let rafId = 0
+    const tick = () => {
+      setCurTime(el.currentTime)
+      if (stopAtRef.current != null && el.currentTime >= stopAtRef.current) {
+        el.pause()
+        stopAtRef.current = null
+        setIsPlaying(false)
+        return
+      }
+      if (!el.paused) rafId = requestAnimationFrame(tick)
+    }
+    const onPlay = () => {
+      setIsPlaying(true)
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(tick)
+    }
+    const onPause = () => {
+      setIsPlaying(false)
+      cancelAnimationFrame(rafId)
+      setCurTime(el.currentTime)
+    }
+    const onMeta = () => setDurTime(Number.isFinite(el.duration) ? el.duration : 0)
+    const onTime = () => setCurTime(el.currentTime)
+    const onEnded = () => {
+      stopAtRef.current = null
+      setIsPlaying(false)
+      cancelAnimationFrame(rafId)
+      setCurTime(el.currentTime)
+    }
+    el.addEventListener('play', onPlay)
+    el.addEventListener('pause', onPause)
+    el.addEventListener('loadedmetadata', onMeta)
+    el.addEventListener('timeupdate', onTime)
+    el.addEventListener('seeked', onTime)
+    el.addEventListener('ended', onEnded)
+    return () => {
+      cancelAnimationFrame(rafId)
+      el.pause()
+      el.removeEventListener('play', onPlay)
+      el.removeEventListener('pause', onPause)
+      el.removeEventListener('loadedmetadata', onMeta)
+      el.removeEventListener('timeupdate', onTime)
+      el.removeEventListener('seeked', onTime)
+      el.removeEventListener('ended', onEnded)
+    }
+  }, [canScrub])
+
+  const togglePlay = () => {
+    const el = audioRef.current
+    if (!el) return
+    stopAtRef.current = null
+    if (el.paused) el.play().catch(() => {})
+    else el.pause()
+  }
+
+  const testCut = () => {
+    const el = audioRef.current
+    const s = parseCut(cutStart) ?? 0
+    const e = parseCut(cutStop)
+    if (!el || e == null || e <= s) return
+    stopAtRef.current = e
+    el.currentTime = s
+    el.play().catch(() => { stopAtRef.current = null })
+  }
+
+  const setStartHere = () => {
+    const el = audioRef.current
+    if (!el) return
+    const val = Math.round(el.currentTime * 10) / 10
+    setCutStart(String(val))
+    setMsg(`Start set to ${fmtSecFixed(val)}.`)
+  }
+
+  const setStopHere = () => {
+    const el = audioRef.current
+    if (!el) return
+    const val = Math.round(el.currentTime * 10) / 10
+    setCutStop(String(val))
+    setMsg(`Stop before blank set to ${fmtSecFixed(val)}.`)
+  }
 
   const runFetch = async () => {
     setBusy(true)
@@ -68,11 +202,47 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
       setPasteOpen(true)
       return
     }
-    setLines(data.lines ?? [])
+    const incoming = Array.isArray(data.timedLines)
+      ? data.timedLines
+      : (data.lines ?? []).map((text) => ({ text, timeSec: null }))
+    setTimedLines(incoming)
     if (!beforeLine) setBeforeLine(data.beforeLine || '')
     if (!blankLine) setBlankLine(data.blankLine || '')
     if (!guessLines.length) setGuessLines(data.lyrics ?? [])
-    setMsg(`Found ${data.lines?.length ?? 0} lines via ${data.source}. Click any line below to customize!`)
+    let note = ''
+    if (cutStart === '' && cutStop === '' && data.continueStopSec != null) {
+      if (!isItunes || data.continueStopSec <= 29) {
+        setCutStart(String(data.continueStartSec ?? 0))
+        setCutStop(String(data.continueStopSec))
+        note = ` Auto-cut: ${fmtSec(data.continueStartSec ?? 0)} → ${fmtSec(data.continueStopSec)}.`
+      } else {
+        note = ' iTunes uses a 30s preview clip — tap Start/Stop on the preview below to align!'
+      }
+    }
+    setMsg(`Found ${incoming.length} ${data.synced ? 'timestamped ' : ''}lines via ${data.source}.${note}`)
+  }
+
+  const pickContinuePair = (idx) => {
+    const item = timedLines[idx]
+    const next = timedLines[idx + 1]
+    if (!item || !next) return
+    setBeforeLine(item.text)
+    setBlankLine(next.text)
+    if (item.timeSec != null && next.timeSec != null && next.timeSec > item.timeSec) {
+      const prevTime = timedLines[idx - 1]?.timeSec
+      const leadSec = prevTime != null && prevTime < item.timeSec && (item.timeSec - prevTime) <= 8
+        ? prevTime
+        : Math.max(0, item.timeSec - 2.5)
+      const s = Math.round(leadSec * 10) / 10
+      const e = Math.max(s + 1, Math.round((next.timeSec - 0.15) * 10) / 10)
+      if (!isItunes || e <= 29) {
+        setCutStart(String(s))
+        setCutStop(String(e))
+        setMsg(`Aligned to ${fmtSec(s)} → ${fmtSec(e)} (stops right before the blank line).`)
+      } else {
+        setMsg(`Line is at ${fmtSec(item.timeSec)}, past the 30s iTunes preview. Use the preview scrubber below to set exact cut times.`)
+      }
+    }
   }
 
   const toggleGuess = (line) => {
@@ -82,14 +252,21 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
   }
 
   const save = () => {
+    audioRef.current?.pause()
     onSave({
       ...song,
       beforeLine: beforeLine.trim(),
       blankLine: blankLine.trim(),
       lyrics: guessLines.map((l) => l.trim()).filter(Boolean),
+      continueStartSec: parseCut(cutStart),
+      continueStopSec: parseCut(cutStop),
     })
     onClose()
   }
+
+  const parsedStart = parseCut(cutStart)
+  const parsedStop = parseCut(cutStop)
+  const canTestCut = canScrub && parsedStop != null && parsedStop > (parsedStart ?? 0)
 
   return (
     <div className="mt-2 space-y-3 border-4 border-bark bg-white p-3">
@@ -100,37 +277,66 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
         <div className="flex flex-wrap gap-1.5">
           <Btn look="main" disabled={busy} onClick={runFetch}>{busy ? 'Fetching…' : 'Auto-fetch lyrics'}</Btn>
           <Btn onClick={() => setPasteOpen((x) => !x)}>Paste lyrics</Btn>
-          <button type="button" className="px-2 text-xs font-bold underline" onClick={onClose}>Close</button>
+          <button type="button" className="px-2 text-xs font-bold underline" onClick={() => { audioRef.current?.pause(); onClose() }}>Close</button>
         </div>
       </div>
 
       {msg && <p className="text-xs font-bold text-bottle">{msg}</p>}
 
+      {canScrub && (
+        <div className="space-y-2 border-2 border-bark bg-chalk p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+            <span>Align audio cut (Live Scrubber)</span>
+            <span className="tabular-nums text-[#145c63]">{fmtSecFixed(curTime)} / {fmtSecFixed(durTime)}</span>
+          </div>
+          <audio ref={audioRef} src={song.previewUrl || song.audioUrl} controls preload="metadata" className="h-8 w-full" />
+          <div className="flex flex-wrap gap-1.5">
+            <Btn onClick={togglePlay}>{isPlaying ? '■ Stop' : '▶ Play'}</Btn>
+            <Btn onClick={setStartHere}>Set Start Here</Btn>
+            <Btn look="main" onClick={setStopHere}>Set Stop Here (Before Blank)</Btn>
+            <Btn look="yes" disabled={!canTestCut} onClick={testCut}>
+              Test Cut ▶{canTestCut ? ` (${fmtSec(parsedStart ?? 0)} → ${fmtSec(parsedStop)})` : ''}
+            </Btn>
+          </div>
+          {isItunes && parsedStop == null && (
+            <p className="text-[11px] font-bold text-bark/75">
+              Tip: iTunes clips are 30s previews that often start mid-song — press Play and tap Start/Stop right around the blank line.
+            </p>
+          )}
+        </div>
+      )}
+
       {pasteOpen && (
         <div className="space-y-2 border-2 border-bark bg-chalk p-2">
-          <textarea className={`${small} w-full text-sm`} rows={4} placeholder="Paste full song lyrics here (one line per row)…"
+          <textarea className={`${small} w-full text-sm`} rows={4} placeholder="Paste full song lyrics or [mm:ss.xx] LRC lyrics here…"
             value={pasteText} onChange={(e) => setPasteText(e.target.value)} />
           <Btn look="yes" onClick={() => {
             const parsed = parsePastedLines(pasteText)
-            setLines(parsed)
+            setTimedLines(parsed)
             setPasteOpen(false)
             setMsg(`Loaded ${parsed.length} clickable lines!`)
           }}>Load lines</Btn>
         </div>
       )}
 
-      {lines.length > 0 && (
+      {timedLines.length > 0 && (
         <ul className="max-h-56 divide-y divide-bark/15 overflow-auto border-2 border-bark bg-chalk text-xs">
-          {lines.map((line, i) => {
+          {timedLines.map((item, i) => {
+            const line = item.text
             const isBefore = beforeLine === line
             const isBlank = blankLine === line
             const isGuess = guessLines.includes(line)
             return (
               <li key={`${i}-${line.slice(0, 12)}`}
                 className={`flex items-center gap-1.5 px-2 py-1 ${isBlank ? 'bg-mustard/60' : isBefore ? 'bg-bottle/20' : ''}`}>
+                {item.timeSec != null && (
+                  <span className="shrink-0 border border-bark/40 bg-white px-1 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#145c63]">
+                    {fmtSec(item.timeSec)}
+                  </span>
+                )}
                 <span className="min-w-0 flex-1 truncate font-bold" title={line}>{line}</span>
-                <button type="button" disabled={i >= lines.length - 1}
-                  onClick={() => { setBeforeLine(line); setBlankLine(lines[i + 1]) }}
+                <button type="button" disabled={i >= timedLines.length - 1}
+                  onClick={() => pickContinuePair(i)}
                   className="shrink-0 border border-bark bg-white px-1.5 py-0.5 font-extrabold disabled:opacity-35">
                   Continue
                 </button>
@@ -145,6 +351,14 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
       )}
 
       <div className="grid gap-2 sm:grid-cols-2">
+        <label className="text-xs font-bold">Start (s)
+          <input type="number" step="0.5" min={0} max={3600} placeholder="Auto / 0"
+            className={`${small} mt-0.5 w-full text-sm tabular-nums`} value={cutStart} onChange={(e) => setCutStart(e.target.value)} />
+        </label>
+        <label className="text-xs font-bold">Stop before blank (s)
+          <input type="number" step="0.5" min={0} max={3600} placeholder="Not set"
+            className={`${small} mt-0.5 w-full text-sm tabular-nums`} value={cutStop} onChange={(e) => setCutStop(e.target.value)} />
+        </label>
         <label className="text-xs font-bold">Continue before line
           <input className={`${small} mt-0.5 w-full text-sm`} value={beforeLine} onChange={(e) => setBeforeLine(e.target.value)} />
         </label>
@@ -158,9 +372,12 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
         </label>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Btn look="yes" onClick={save}>Save lyrics</Btn>
-        <Btn onClick={onClose}>Cancel</Btn>
+        {(cutStart !== '' || cutStop !== '') && (
+          <Btn onClick={() => { setCutStart(''); setCutStop('') }}>Clear cut</Btn>
+        )}
+        <Btn onClick={() => { audioRef.current?.pause(); onClose() }}>Cancel</Btn>
       </div>
     </div>
   )
@@ -307,7 +524,13 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
         fetch(`/api/songs/upload/${encodeURIComponent(updated.id)}`, {
           method: 'PATCH',
           headers: { 'content-type': 'application/json', 'x-host-code': code },
-          body: JSON.stringify({ beforeLine: updated.beforeLine, blankLine: updated.blankLine, lyrics: updated.lyrics }),
+          body: JSON.stringify({
+            beforeLine: updated.beforeLine,
+            blankLine: updated.blankLine,
+            lyrics: updated.lyrics,
+            continueStartSec: updated.continueStartSec ?? null,
+            continueStopSec: updated.continueStopSec ?? null,
+          }),
         }).catch(() => {})
       }
       return
@@ -318,8 +541,16 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const addItunesSong = async (r) => {
     setAddingId(r.id)
     const lyr = await fetchLyricsFor(r.title, r.artist)
+    const fitsPreview = lyr?.continueStopSec != null && lyr.continueStopSec <= 29
     const withLyrics = lyr?.found
-      ? { ...r, beforeLine: lyr.beforeLine, blankLine: lyr.blankLine, lyrics: lyr.lyrics }
+      ? {
+        ...r,
+        beforeLine: lyr.beforeLine,
+        blankLine: lyr.blankLine,
+        lyrics: lyr.lyrics,
+        continueStartSec: fitsPreview ? (lyr.continueStartSec ?? 0) : null,
+        continueStopSec: fitsPreview ? lyr.continueStopSec : null,
+      }
       : r
     await saveSongPersistent(withLyrics)
     setAddingId(null)
@@ -355,7 +586,14 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
             // Auto-fetch lyrics in background for uploaded songs
             fetchLyricsFor(data.song.title, data.song.artist).then((lyr) => {
               if (!lyr?.found) return
-              updateSavedOrUpload({ ...data.song, beforeLine: lyr.beforeLine, blankLine: lyr.blankLine, lyrics: lyr.lyrics })
+              updateSavedOrUpload({
+                ...data.song,
+                beforeLine: lyr.beforeLine,
+                blankLine: lyr.blankLine,
+                lyrics: lyr.lyrics,
+                continueStartSec: lyr.continueStartSec ?? null,
+                continueStopSec: lyr.continueStopSec ?? null,
+              })
             })
           }
         }
@@ -386,6 +624,8 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     let beforeLine = yt.beforeLine.trim()
     let blankLine = yt.blankLine.trim()
     let lyrics = []
+    let continueStartSec = null
+    let continueStopSec = null
     if (!beforeLine || !blankLine) {
       setYtBusy(true)
       const lyr = await fetchLyricsFor(yt.title, yt.artist)
@@ -394,6 +634,10 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
         beforeLine = beforeLine || lyr.beforeLine
         blankLine = blankLine || lyr.blankLine
         lyrics = lyr.lyrics
+        if (lyr.continueStopSec != null) {
+          continueStartSec = lyr.continueStartSec ?? 0
+          continueStopSec = lyr.continueStopSec
+        }
       }
     }
     saveSongPersistent({
@@ -407,6 +651,8 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
       category: yt.category.trim() || 'YouTube Pick',
       hint: yt.hint.trim(),
       startSec: Math.max(0, Number(yt.startSec) || 0),
+      continueStartSec,
+      continueStopSec,
       beforeLine,
       blankLine,
       lyrics,
@@ -674,6 +920,11 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                           <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold ${hasLyrics ? 'bg-bottle text-chalk' : 'bg-white text-bark/65'}`}>
                             {hasLyrics ? '✓ Lyrics' : 'No lyrics'}
                           </span>
+                          {s.continueStopSec != null && (
+                            <span className="shrink-0 border border-bark bg-mustard/60 px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums">
+                              {fmtSec(s.continueStartSec ?? 0)}→{fmtSec(s.continueStopSec)}
+                            </span>
+                          )}
                           {s.kind === 'file' && (
                             <button type="button" onClick={() => togglePreview(s)} className="border border-bark bg-white px-2 py-0.5 text-xs font-bold">
                               {previewId === s.id ? '■' : '▶'}
