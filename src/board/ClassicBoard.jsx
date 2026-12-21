@@ -40,8 +40,8 @@ const badgeFor = (v, f) => {
 
 function Signs({ answers }) {
   const n = answers.length
-  const perRow = n === 1 ? 1 : n <= 6 ? 3 : 4
-  const width = n === 1 ? 560 : perRow === 3 ? 318 : 244
+  const perRow = n === 1 ? 1 : n === 4 ? 2 : n <= 6 ? 3 : 4
+  const width = n === 1 ? 560 : perRow <= 3 ? 318 : 244
   const rows = n > perRow ? [answers.slice(0, perRow), answers.slice(perRow)] : [answers]
   return (
     <div className="flex h-full flex-col justify-evenly px-3 pb-2">
