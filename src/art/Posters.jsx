@@ -113,7 +113,37 @@ const Trivia = () => (
   </svg>
 )
 
-const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal, jeopardy: Trivia }
+const Videoke = () => (
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#0b262c" />
+    {/* neon marquee top */}
+    <path d="M0 0h400v26H0z" fill="#145c63" stroke={INK} strokeWidth="4" />
+    {[35, 90, 145, 200, 255, 310, 365].map((x, i) => <circle key={x} cx={x} cy="13" r="5" fill={i % 2 ? '#e2583f' : LAMP} />)}
+    {/* glow */}
+    <circle cx="200" cy="146" r="118" fill="#1e808a" opacity="0.35" />
+    {/* vinyl record */}
+    <circle cx="176" cy="146" r="96" fill="#17100b" stroke={INK} strokeWidth="6" />
+    <circle cx="176" cy="146" r="76" fill="none" stroke="#2c3e45" strokeWidth="3" />
+    <circle cx="176" cy="146" r="58" fill="none" stroke="#2c3e45" strokeWidth="3" />
+    <circle cx="176" cy="146" r="34" fill="#e6a91f" stroke={INK} strokeWidth="4" />
+    <circle cx="176" cy="146" r="9" fill="#0b262c" />
+    {/* retro mic */}
+    <g transform="translate(262 72) rotate(12)">
+      <rect x="0" y="0" width="46" height="72" rx="23" fill="#d9e2e2" stroke={INK} strokeWidth="5" />
+      <path d="M6 24h34M4 36h38M6 48h34" stroke={INK} strokeWidth="3" />
+      <rect x="16" y="72" width="14" height="76" fill="#3b2417" stroke={INK} strokeWidth="5" />
+    </g>
+    {/* music notes */}
+    <text x="64" y="88" fontFamily="Shrikhand" fontSize="54" fill={LAMP} stroke={INK} strokeWidth="2">♪</text>
+    <text x="322" y="138" fontFamily="Shrikhand" fontSize="48" fill="#e2583f" stroke={INK} strokeWidth="2">♫</text>
+    {/* stage floor & singers */}
+    <path d="M0 246h400v54H0z" fill="#3b2417" stroke={INK} strokeWidth="5" />
+    <People seeds={[3]} x={16} y={178} size={74} />
+    <People seeds={[9]} x={306} y={178} size={74} />
+  </svg>
+)
+
+const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal, jeopardy: Trivia, tune: Videoke }
 export function PosterArt({ game }) {
   const Art = ART[game]
   return Art ? <Art /> : null

@@ -248,7 +248,7 @@ describe('firebase history store & endpoints', () => {
     expect(await store.load()).toEqual({
       cloud: true,
       projectId: 'famfued',
-      history: { classic: [], quick: [], climb: [], jeopardyCats: [], jeopardyFinal: [] },
+      history: { classic: [], quick: [], climb: [], jeopardyCats: [], jeopardyFinal: [], tune: [] },
     })
 
     await store.update('classic', ['m01', 'm02'])
@@ -286,5 +286,41 @@ describe('firebase history store & endpoints', () => {
     expect((await reset.json()).history.jeopardyCats).toEqual([])
     app.relay.close()
     app.server.close()
+  })
+})
+
+describe('custom songs library endpoint', () => {
+  it('requires host code for /api/songs, parses Artist - Title + manifest, and streams opaque audio ids', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'kvk-songs-'))
+    try {
+      writeFileSync(path.join(dir, 'Eraserheads - Ang Huling El Bimbo.mp3'), 'fake-mp3-data')
+      writeFileSync(path.join(dir, 'songs.json'), JSON.stringify({
+        'Eraserheads - Ang Huling El Bimbo.mp3': { category: '90s OPM', startSec: 42 },
+      }))
+      const app = createServer({ hostCode: 'GOOD22', songsDir: dir })
+      await new Promise((r) => app.server.listen(0, '127.0.0.1', r))
+      const base = `http://127.0.0.1:${app.server.address().port}`
+
+      expect((await fetch(`${base}/api/songs`)).status).toBe(403)
+      const list = await (await fetch(`${base}/api/songs`, { headers: { 'x-host-code': 'GOOD22' } })).json()
+      expect(list.songs).toHaveLength(1)
+      expect(list.songs[0]).toMatchObject({
+        id: 'f0',
+        title: 'Ang Huling El Bimbo',
+        artist: 'Eraserheads',
+        category: '90s OPM',
+        startSec: 42,
+        audioUrl: '/api/song-audio/f0',
+      })
+
+      const audio = await fetch(`${base}/api/song-audio/f0`)
+      expect(audio.status).toBe(200)
+      expect(await audio.text()).toBe('fake-mp3-data')
+      expect((await fetch(`${base}/api/song-audio/nope`)).status).toBe(404)
+      app.relay.close()
+      app.server.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

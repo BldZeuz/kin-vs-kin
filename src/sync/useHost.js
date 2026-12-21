@@ -11,7 +11,7 @@ function load() {
     if (!saved?.fx) return initialState()
     // A refresh pauses the clock and leaves at least a second on it.
     const s = { ...reduce(saved, { type: 'PAUSE', now: Date.now() }) }
-    for (const key of ['classic', 'quick', 'millionaire', 'jeopardy']) {
+    for (const key of ['classic', 'quick', 'millionaire', 'jeopardy', 'tune']) {
       if (s[key]?.clock) s[key] = { ...s[key], clock: { ...s[key].clock, left: Math.max(1000, s[key].clock.left) } }
       if (s[key]?.phoneClock) s[key] = { ...s[key], phoneClock: { ...s[key].phoneClock, left: Math.max(1000, s[key].phoneClock.left) } }
     }
@@ -62,6 +62,7 @@ export function useHostSync(state, code, onWrongCode, dispatch) {
         if (m.type === 'welcome') { setStatus((s) => ({ ...s, online: true })); push() }
         if (m.type === 'buzz') {
           if (latest.current.screen === 'jeopardy') dispatch({ type: 'J_BUZZ', player: m.family })
+          else if (latest.current.screen === 'tune') dispatch({ type: 'T_BUZZ', player: m.family })
           else dispatch({ type: 'BUZZ', family: m.family })
         }
         if (m.type === 'buzzers') setStatus((s) => ({ ...s, buzzers: m.counts }))

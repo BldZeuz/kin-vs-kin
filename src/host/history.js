@@ -9,6 +9,7 @@ const STORAGE_KEYS = {
   climb: 'kvk-used-climb',
   jeopardyCats: 'kvk-used-jeopardy-cats',
   jeopardyFinal: 'kvk-used-jeopardy-final',
+  tune: 'kvk-used-tune',
 }
 
 export const HISTORY_KEYS = Object.keys(STORAGE_KEYS)

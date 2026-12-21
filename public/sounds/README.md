@@ -50,6 +50,11 @@ File names are matched case-insensitively by slot name (for example: `strike.mp3
 | `dailyDouble` | Daily Double tile uncovered |
 | `boardFill` | Trivia board opens / advances to Double Block |
 
+### Videoke Showdown
+| File name | When it plays |
+| --- | --- |
+| `bidLock` | Bid-a-Note seconds locked in |
+
 ### Host Soundboard (SFX Button)
 | File name | Description |
 | --- | --- |

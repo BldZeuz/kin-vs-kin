@@ -30,6 +30,7 @@ const { app, server } = createServer({
   apiKey: process.env.GROQ_API_KEY?.trim(),
   model: process.env.GROQ_MODEL?.trim() || undefined,
   soundsDir: path.join(root, 'public', 'sounds'),
+  songsDir: path.join(root, 'public', 'songs'),
   firebaseCredentials,
 })
 

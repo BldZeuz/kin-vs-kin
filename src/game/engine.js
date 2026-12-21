@@ -5,6 +5,7 @@ import { normalize } from './match.js'
 import { MILLIONAIRE_UNDOABLE, millionaireStep, startMillionaire } from './millionaire.js'
 import { DEAL_UNDOABLE, dealStep, startDeal } from './deal.js'
 import { JEOPARDY_UNDOABLE, jeopardyStep, startJeopardy } from './jeopardy.js'
+import { TUNE_UNDOABLE, startTune, tuneStep } from './tune.js'
 
 export { clockLeft }
 export const MULTIPLIERS = [1, 2, 3]
@@ -14,7 +15,7 @@ export const QUICK_TARGET = 200
 const MAX_UNDO = 40
 
 export const initialState = () => ({
-  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, deal: null, jeopardy: null, muted: false, music: true, fx: { id: 0, type: null }, past: [],
+  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, deal: null, jeopardy: null, tune: null, muted: false, music: true, fx: { id: 0, type: null }, past: [],
 })
 
 const VALID_LANGS = new Set(['en', 'tl', 'ceb'])
@@ -251,8 +252,8 @@ function onClock(s, fn) {
   return game.clock ? { ...s, [key]: { ...game, clock: fn(game.clock) } } : s
 }
 
-const STEPPERS = { classic: classicStep, quick: quickStep, millionaire: millionaireStep, deal: dealStep, jeopardy: jeopardyStep }
-const isUndoable = (type) => UNDOABLE.has(type) || MILLIONAIRE_UNDOABLE.has(type) || DEAL_UNDOABLE.has(type) || JEOPARDY_UNDOABLE.has(type)
+const STEPPERS = { classic: classicStep, quick: quickStep, millionaire: millionaireStep, deal: dealStep, jeopardy: jeopardyStep, tune: tuneStep }
+const isUndoable = (type) => UNDOABLE.has(type) || MILLIONAIRE_UNDOABLE.has(type) || DEAL_UNDOABLE.has(type) || JEOPARDY_UNDOABLE.has(type) || TUNE_UNDOABLE.has(type)
 
 export function reduce(s, a) {
   const now = a.now ?? 0
@@ -267,6 +268,8 @@ export function reduce(s, a) {
       return withFx({ ...s, screen: 'deal', deal: startDeal(a), past: [] }, 'flop')
     case 'START_JEOPARDY':
       return withFx({ ...s, screen: 'jeopardy', jeopardy: startJeopardy(a), past: [] }, 'boardFill')
+    case 'START_TUNE':
+      return withFx({ ...s, screen: 'tune', tune: startTune(a), past: [] }, 'flop')
     // The TV shows the title screen of the game being set up.
     case 'PICK_GAME':
       return s.screen === 'menu' ? { ...s, lobby: gameById(a.game)?.id ?? null } : s
@@ -316,7 +319,7 @@ export function reduce(s, a) {
   if (!result) return s
   const [next, fx] = result
   const past = isUndoable(a.type)
-    ? [...s.past, { classic: s.classic, quick: s.quick, millionaire: s.millionaire, deal: s.deal, jeopardy: s.jeopardy }].slice(-MAX_UNDO)
+    ? [...s.past, { classic: s.classic, quick: s.quick, millionaire: s.millionaire, deal: s.deal, jeopardy: s.jeopardy, tune: s.tune }].slice(-MAX_UNDO)
     : ['Q_START', 'Q_HANDOFF'].includes(a.type) ? [] : s.past
   return withFx({ ...s, [key]: next, past }, fx)
 }

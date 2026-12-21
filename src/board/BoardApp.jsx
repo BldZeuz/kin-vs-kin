@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadCustomSounds, play, setTensionBed, unlockAudio } from '../audio/sfx.js'
+import { playTune, stopTune } from '../audio/tunePlayer.js'
 import { useStageScale } from '../components/hooks.js'
 import { useBoardSync } from '../sync/useBoardSync.js'
 import { gameById, SITE } from '../games.js'
@@ -12,6 +13,7 @@ export default function BoardApp() {
   const [started, setStarted] = useState(false)
   const lastFx = useRef(null)
   const scene = useRef(null)
+  const lastTunePlay = useRef(null)
 
   const game = gameById(view?.lobby ?? view?.screen)
   useEffect(() => { document.title = `${game?.name ?? SITE}: TV board` }, [game])
@@ -21,6 +23,18 @@ export default function BoardApp() {
     setTensionBed(mode)
     return () => setTensionBed('off')
   }, [started, view])
+  useEffect(() => {
+    const pb = view?.tune?.playback
+    if (!started || view?.muted || !pb?.playing) {
+      stopTune()
+      lastTunePlay.current = null
+      return
+    }
+    if (lastTunePlay.current === pb.id) return
+    lastTunePlay.current = pb.id
+    playTune(pb)
+  }, [started, view?.muted, view?.tune?.playback])
+  useEffect(() => () => stopTune(), [])
   useEffect(() => {
     if (!view) return
     const fresh = lastFx.current !== null && view.fx.id !== lastFx.current

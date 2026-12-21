@@ -229,3 +229,52 @@ describe('block trivia visibility', () => {
     expect(text).not.toMatch(/final-en-clue|final-en-ans|123|"wagers":/)
   })
 })
+
+describe('videoke showdown visibility', () => {
+  const mk = (mode) => run(initialState(), {
+    type: 'START_TUNE',
+    mode,
+    players: [
+      { name: 'Ana', color: 'tomato', seed: 1 },
+      { name: 'Ben', color: 'blue', seed: 2 },
+    ],
+    songs: [{
+      id: 'f0',
+      kind: 'file',
+      title: 'secret-song-title',
+      artist: 'secret-singer',
+      year: '1999',
+      category: '90s OPM',
+      hint: 'secret-hint-text',
+      audioUrl: '/api/song-audio/f0',
+      startSec: 20,
+      beforeLine: 'visible-opening-line',
+      blankLine: 'hidden-answer-words',
+      lyrics: ['lyric-one', 'lyric-two', 'lyric-three'],
+    }],
+  })
+
+  it('never leaks title, artist, hidden lyrics, or hints before reveal', () => {
+    const play = run(mk('classic'), { type: 'T_START_ROUND' })
+    const text = seen(play)
+    expect(text).toMatch(/\/api\/song-audio\/f0/)
+    expect(text).not.toMatch(/secret-song-title|secret-singer|secret-hint-text|90s OPM|1999/)
+
+    const rev = run(play, { type: 'T_REVEAL' })
+    expect(publicState(rev, 0).tune.reveal.title).toBe('secret-song-title')
+    expect(publicState(rev, 0).tune.reveal.artist).toBe('secret-singer')
+  })
+
+  it('masks continue-the-lyrics blankLine and reveals lyrics progressively', () => {
+    const cont = run(mk('continue'), { type: 'T_START_ROUND' })
+    expect(seen(cont)).toMatch(/visible-opening-line/)
+    expect(seen(cont)).not.toMatch(/hidden-answer-words|secret-song-title/)
+
+    const lyr = run(mk('lyrics'), { type: 'T_START_ROUND' })
+    expect(seen(lyr)).toMatch(/lyric-one/)
+    expect(seen(lyr)).not.toMatch(/lyric-two|lyric-three/)
+    const step2 = run(lyr, { type: 'T_NEXT_LYRIC' })
+    expect(seen(step2)).toMatch(/lyric-two/)
+    expect(seen(step2)).not.toMatch(/lyric-three/)
+  })
+})

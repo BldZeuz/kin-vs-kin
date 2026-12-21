@@ -4,6 +4,7 @@ import { FINAL_CLUES, JEOPARDY_CATEGORIES } from '../data/jeopardyQuestions.js'
 import { millionaireQuestions } from '../data/millionaireQuestions.js'
 import { quickQuestions } from '../data/quickQuestions.js'
 import { surveys } from '../data/surveys.js'
+import { BUILT_IN_SONGS } from '../data/tuneSongs.js'
 import { gameById, SITE } from '../games.js'
 import { useGame, useHostCode, useHostSync } from '../sync/useHost.js'
 import { BuzzerSetup } from './BuzzerSetup.jsx'
@@ -13,6 +14,7 @@ import { HostDeal } from './HostDeal.jsx'
 import { HostJeopardy } from './HostJeopardy.jsx'
 import { HostMillionaire } from './HostMillionaire.jsx'
 import { HostQuick } from './HostQuick.jsx'
+import { HostTune } from './HostTune.jsx'
 import { Menu } from './Menu.jsx'
 import { Btn } from './ui.jsx'
 
@@ -102,6 +104,7 @@ function HistoryPopover({ historyStatus }) {
     { label: 'Quick Five', detail: `${freshCount(quickQuestions, 'quick')} / ${quickQuestions.length} fresh`, keys: 'quick' },
     { label: 'Top of the Block', detail: `${freshCount(millionaireQuestions, 'climb')} / ${millionaireQuestions.length} fresh`, keys: 'climb' },
     { label: 'Block Trivia', detail: `${freshCount(JEOPARDY_CATEGORIES, 'jeopardyCats')} / ${JEOPARDY_CATEGORIES.length} cats · ${freshCount(FINAL_CLUES, 'jeopardyFinal')} / ${FINAL_CLUES.length} final`, keys: ['jeopardyCats', 'jeopardyFinal'] },
+    { label: 'Videoke Showdown', detail: `${freshCount(BUILT_IN_SONGS, 'tune')} / ${BUILT_IN_SONGS.length} built-in fresh`, keys: 'tune' },
   ]
 
   return (
@@ -155,10 +158,10 @@ function TopBar({ state, dispatch, status, info, game, customSounds, historyStat
         <Btn look={status.boards ? 'plain' : 'main'} onClick={() => window.open('/board', 'kvk-board', 'popup,width=1280,height=720')}>Open TV board</Btn>
         <span className="mr-auto px-1" role="status">
           {!status.online ? 'Connecting...' : status.boards ? `${status.boards} TV board${status.boards > 1 ? 's' : ''} connected` : 'No TV board connected'}
-          {info && !['millionaire', 'deal', 'jeopardy'].includes(game?.id) && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
+          {info && !['millionaire', 'deal', 'jeopardy', 'tune'].includes(game?.id) && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
         </span>
-        {info && (!game || game.id === 'classic' || game.id === 'jeopardy') && (
-          <BuzzerSetup info={info} counts={status.buzzers} families={state.screen === 'jeopardy' ? state.jeopardy?.players : state.classic?.families} />
+        {info && (!game || ['classic', 'jeopardy', 'tune'].includes(game.id)) && (
+          <BuzzerSetup info={info} counts={status.buzzers} families={state.screen === 'jeopardy' ? state.jeopardy?.players : state.screen === 'tune' ? state.tune?.players : state.classic?.families} />
         )}
         {playing && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
         <HistoryPopover historyStatus={historyStatus} />
@@ -187,8 +190,9 @@ export default function HostApp() {
   const [millionaireConfig, setMillionaireConfig] = useState(null)
   const [dealConfig, setDealConfig] = useState(null)
   const [jeopardyConfig, setJeopardyConfig] = useState(null)
+  const [tuneConfig, setTuneConfig] = useState(null)
 
-  const setup = quickNames ? 'quick' : millionaireConfig ? 'millionaire' : dealConfig ? 'deal' : jeopardyConfig ? 'jeopardy' : null
+  const setup = quickNames ? 'quick' : millionaireConfig ? 'millionaire' : dealConfig ? 'deal' : jeopardyConfig ? 'jeopardy' : tuneConfig ? 'tune' : null
   const game = gameById(setup ?? (state.screen === 'menu' ? state.lobby : state.screen))
   useEffect(() => { document.title = `${game?.name ?? SITE}: host` }, [game])
   useEffect(() => {
@@ -215,6 +219,7 @@ export default function HostApp() {
       setMillionaireConfig(null)
       setDealConfig(null)
       setJeopardyConfig(null)
+      setTuneConfig(null)
     }
     dispatch(action)
   }
@@ -228,13 +233,14 @@ export default function HostApp() {
       <TopBar state={state} dispatch={act} status={status} info={info} game={game} customSounds={customSounds} historyStatus={historyStatus} />
       <main>
         {state.screen === 'menu' || setup ? (
-          <Menu key={game?.id} game={game?.id} dispatch={act} quickNames={quickNames} replayConfig={dealConfig ?? millionaireConfig ?? jeopardyConfig}
-            cancel={setup && (() => { setQuickNames(null); setMillionaireConfig(null); setDealConfig(null); setJeopardyConfig(null) })} />
+          <Menu key={game?.id} game={game?.id} dispatch={act} quickNames={quickNames} code={code} replayConfig={dealConfig ?? millionaireConfig ?? jeopardyConfig ?? tuneConfig}
+            cancel={setup && (() => { setQuickNames(null); setMillionaireConfig(null); setDealConfig(null); setJeopardyConfig(null); setTuneConfig(null) })} />
         ) : state.screen === 'quick' ? <HostQuick state={state} dispatch={dispatch} code={code} ai={ai} />
           : state.screen === 'millionaire' ? <HostMillionaire state={state} dispatch={dispatch} onReplay={(cfg) => setMillionaireConfig(cfg ?? {})} />
             : state.screen === 'deal' ? <HostDeal state={state} dispatch={dispatch} onReplay={(cfg) => setDealConfig(cfg ?? {})} />
               : state.screen === 'jeopardy' ? <HostJeopardy state={state} buzzers={status.buzzers} dispatch={dispatch} onReplay={(cfg) => setJeopardyConfig(cfg ?? {})} />
-                : <HostClassic buzzers={status.buzzers} state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
+                : state.screen === 'tune' ? <HostTune state={state} buzzers={status.buzzers} dispatch={dispatch} onReplay={(cfg) => setTuneConfig(cfg ?? {})} />
+                  : <HostClassic buzzers={status.buzzers} state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
       </main>
     </div>
   )

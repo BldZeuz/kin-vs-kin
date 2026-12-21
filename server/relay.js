@@ -17,7 +17,7 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
   const tellBoards = () => [...boards, ...buzzers.keys()].forEach((b) => send(b, stateMessage()))
   const tellBuzzers = () => {
     if (!host) return
-    const slots = last?.state?.jeopardy?.players?.length || 2
+    const slots = last?.state?.jeopardy?.players?.length || last?.state?.tune?.players?.length || 2
     send(host, {
       type: 'buzzers',
       counts: Array.from({ length: slots }, (_, f) => [...buzzers.values()].filter((x) => x === f).length),
@@ -38,7 +38,8 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
       } else if (msg?.type === 'buzz' && (buzzers.get(ws) ?? null) !== null) {
         const canClassic = last?.state?.classic?.phase === 'buzz'
         const canJeopardy = last?.state?.jeopardy?.phase === 'clue_buzz'
-        if (canClassic || canJeopardy) {
+        const canTune = last?.state?.tune?.phase === 'play'
+        if (canClassic || canJeopardy || canTune) {
           // Passed on in order of arrival. The host's game takes the first and ignores the rest.
           if (host) send(host, { type: 'buzz', family: buzzers.get(ws) })
         }

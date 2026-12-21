@@ -4,7 +4,7 @@
 const PAPER = ['#c8331f', '#e6a91f', '#fbf5e6', '#2f7a5b', '#4b86bd', '#ffd36b', '#70355a']
 
 const RED_FLASH = new Set(['strike', 'wrong', 'caseHigh', 'dup', 'timeup'])
-const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
+const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'bidLock', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
 const SPARK_FX = new Set(['award', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'win', 'lifeline', 'applause', 'airhorn', 'caseLow'])
 
 const STINGERS = {
@@ -97,14 +97,16 @@ function RingWaves({ id }) {
 }
 
 export function tensionLevel(view) {
-  const { classic, quick, millionaire, deal, jeopardy } = view ?? {}
+  const { classic, quick, millionaire, deal, jeopardy, tune } = view ?? {}
   if (classic?.phase === 'steal') return 'high'
   if (millionaire?.phase === 'locked') return 'high'
   if (['offer', 'final_choice', 'reveal_own'].includes(deal?.phase)) return 'high'
   if (['dd_wager', 'dd_clue', 'final_clue'].includes(jeopardy?.phase)) return 'high'
+  if (['bid_play', 'answer'].includes(tune?.phase)) return 'high'
   if (quick?.phase === 'run') return 'mild'
   if (deal?.phase === 'banker_ring') return 'mild'
   if (jeopardy?.phase === 'clue_buzz') return 'mild'
+  if (tune?.phase === 'bidding' || (tune?.phase === 'play' && !tune?.playback?.playing)) return 'mild'
   if (millionaire?.phoneClock?.running) return 'mild'
   return 'off'
 }

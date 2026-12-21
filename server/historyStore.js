@@ -3,7 +3,7 @@
 // the Render server reads/writes Firestore; TV boards and phones never touch it.
 import { createSign } from 'node:crypto'
 
-export const HISTORY_GAMES = ['classic', 'quick', 'climb', 'jeopardyCats', 'jeopardyFinal']
+export const HISTORY_GAMES = ['classic', 'quick', 'climb', 'jeopardyCats', 'jeopardyFinal', 'tune']
 const MAX_IDS = 500
 const MAX_ID_LEN = 64
 const DEFAULT_PROJECT = 'famfued'
@@ -16,6 +16,7 @@ export const emptyHistory = () => ({
   climb: [],
   jeopardyCats: [],
   jeopardyFinal: [],
+  tune: [],
 })
 
 const clone = (h) => Object.fromEntries(HISTORY_GAMES.map((g) => [g, [...(h[g] ?? [])]]))

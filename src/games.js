@@ -47,6 +47,15 @@ export const GAMES = [
       ['Final Block', 'Everyone secretly wagers on the last category, then reveals their answer. Highest score wins — and the host can adjust scores or clues anytime.'],
     ],
   },
+  {
+    id: 'tune', name: 'Videoke Showdown', players: '2 to 4 players', tagline: 'Five music mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics, and Guess by Lyrics.',
+    bg: '#145c63', ink: '#fbf5e6', accent: '#ffd36b',
+    rules: [
+      ['Five modes', 'Pick one mode per match: Classic Buzz-In, Bid-a-Note (bid down seconds), Reverse Clip (backwards audio), Continue the Lyrics, or Guess by Lyrics.'],
+      ['Audio & lyrics', 'Drop your own MP3s in public/songs/, use the built-in synth melodies & folk/classic lyrics, or play songs from Spotify/YouTube on your own speaker.'],
+      ['Buzzing & scoring', 'Use phone buzzers or keys 1–4. Wrong answers rebound to the other players; award Artist Bonus points when they name both title and singer.'],
+    ],
+  },
 ]
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null

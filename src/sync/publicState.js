@@ -5,6 +5,7 @@ import { gameById } from '../games.js'
 import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, questionInLang, safePayout, turnOf } from '../game/millionaire.js'
 import { dealChampions, dealContestants, dealIsLastTurn, dealTurn, othersUnopened, prizeById } from '../game/deal.js'
 import { activeClueObj, categoryTitleInLang, clueInLang, currentBoard, ddMaxWager, finalInLang, jeopardyChampions } from '../game/jeopardy.js'
+import { blankMask, currentSong, tuneChampions } from '../game/tune.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
 
@@ -229,6 +230,62 @@ function jeopardyView(j, now) {
   }
 }
 
+function tuneView(t, now) {
+  const song = currentSong(t)
+  const revealed = t.phase === 'reveal' || t.phase === 'over'
+  const showPlayback = Boolean(song && song.kind !== 'external' && t.playback.playing)
+  const playback = {
+    id: t.playback.id,
+    playing: showPlayback,
+    mode: t.playback.mode,
+    durationSec: t.playback.durationSec,
+    kind: showPlayback ? song.kind : null,
+    audioUrl: showPlayback && song.kind === 'file' ? song.audioUrl : null,
+    startSec: showPlayback && song.kind === 'file' ? (song.startSec || 0) : 0,
+    melody: showPlayback && song.kind === 'synth' ? song.melody : null,
+    tempo: showPlayback && song.kind === 'synth' ? song.tempo : null,
+  }
+  const hints = song ? {
+    category: t.hintsShown >= 1 || revealed ? song.category : null,
+    year: t.hintsShown >= 2 || revealed ? song.year : null,
+    hint: t.hintsShown >= 3 || revealed ? song.hint : null,
+  } : { category: null, year: null, hint: null }
+
+  const lyricsData = song && t.phase !== 'intro' ? {
+    beforeLine: t.mode === 'continue' ? song.beforeLine : null,
+    blankSlots: t.mode === 'continue' && !revealed ? blankMask(song.blankLine) : null,
+    shownLyrics: t.mode === 'lyrics' ? (song.lyrics ?? []).slice(0, revealed ? song.lyrics.length : t.lyricStep) : null,
+    totalLyrics: t.mode === 'lyrics' ? (song.lyrics?.length ?? 0) : 0,
+  } : null
+
+  return {
+    phase: t.phase,
+    mode: t.mode,
+    round: t.round,
+    totalRounds: t.songs.length,
+    points: t.points,
+    artistBonus: t.artistBonus,
+    players: t.players.map(({ name, color, seed, score }) => ({ name, color, seed, score })),
+    bid: { sec: t.bid.sec, bidder: t.bid.bidder },
+    answering: t.answering,
+    tried: [...t.tried],
+    hints,
+    lyrics: lyricsData,
+    playback,
+    reveal: revealed && song ? {
+      title: song.title,
+      artist: song.artist,
+      year: song.year,
+      category: song.category,
+      blankLine: song.blankLine || '',
+    } : null,
+    lastResult: t.lastResult ? { ...t.lastResult } : null,
+    champions: t.phase === 'over' ? tuneChampions(t) : [],
+    celebrate: t.phase === 'over',
+    clock: publicClock(t.clock, now),
+  }
+}
+
 export function publicState(s, now) {
   return {
     screen: s.screen,
@@ -241,5 +298,6 @@ export function publicState(s, now) {
     millionaire: s.screen === 'millionaire' && s.millionaire ? millionaireView(s.millionaire, now) : null,
     deal: s.screen === 'deal' && s.deal ? dealView(s.deal) : null,
     jeopardy: s.screen === 'jeopardy' && s.jeopardy ? jeopardyView(s.jeopardy, now) : null,
+    tune: s.screen === 'tune' && s.tune ? tuneView(s.tune, now) : null,
   }
 }

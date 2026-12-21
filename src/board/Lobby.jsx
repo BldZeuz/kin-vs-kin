@@ -91,9 +91,50 @@ const TriviaTitle = () => (
   </>
 )
 
+const VideokeTitle = () => (
+  <>
+    <div className="absolute top-[118px] right-[190px] bottom-[150px] left-[190px] flex flex-col items-center justify-center border-[8px] border-[#17100b] bg-[#145c63] px-12 text-center shadow-[12px_14px_0_#081216]">
+      <h1 className="font-sign text-[112px] leading-[1.02] text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">
+        Videoke<br />Showdown
+      </h1>
+      <p className="mt-6 bg-[#17100b] px-8 py-2 text-[40px] font-extrabold text-chalk">
+        Grab the mic. Name that tune.
+      </p>
+      <div className="mt-7 flex flex-wrap justify-center gap-3" aria-hidden="true">
+        {['Buzz-In', 'Bid-a-Note', 'Reverse Clip', 'Continue Lyrics', 'Guess Lyrics'].map((m, i) => (
+          <span key={m} className={`border-[4px] border-[#17100b] px-4 py-1 text-[24px] font-extrabold shadow-[4px_4px_0_#17100b] ${i === 2 ? 'bg-tomato text-chalk' : 'bg-mustard text-[#17100b]'}`}>
+            {m}
+          </span>
+        ))}
+      </div>
+    </div>
+    <div className="absolute bottom-[18px] left-[70px]"><Person seed={3} size={170} hop /></div>
+    <div className="absolute right-[70px] bottom-[18px]"><Person seed={9} size={170} hop style={{ animationDelay: '0.25s' }} /></div>
+  </>
+)
+
 const Wall = () => {
-  const five = GAMES.length >= 5
+  const six = GAMES.length >= 6
+  const five = GAMES.length === 5
   const many = GAMES.length >= 4
+  if (six) {
+    return (
+      <>
+        <h1 className="absolute top-[42px] left-0 w-full text-center font-sign text-[128px] leading-none text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">{SITE}</h1>
+        <ul className="absolute top-[200px] left-1/2 grid w-[1340px] -translate-x-1/2 grid-cols-3 gap-[22px]">
+          {GAMES.map((g) => (
+            <li key={g.id} className="overflow-hidden border-[7px] border-[#17100b] shadow-[10px_12px_0_#0d1f28]" style={{ background: g.bg, color: g.ink }}>
+              <div className="h-[200px] border-b-[7px] border-[#17100b]"><PosterArt game={g.id} /></div>
+              <div className="flex h-[68px] items-center justify-center px-3 text-center font-sign leading-[1.05]" style={{ fontSize: g.name.length > 18 ? 30 : 36 }}>
+                {g.name}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="absolute bottom-[24px] left-0 w-full text-center"><span className="border-[5px] border-[#17100b] bg-chalk px-8 py-1 text-[36px] font-extrabold">The host is picking a game</span></p>
+      </>
+    )
+  }
   return (
     <>
       <h1 className="absolute top-[92px] left-0 w-full text-center font-sign text-[168px] leading-none text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">{SITE}</h1>
@@ -113,7 +154,7 @@ const Wall = () => {
   )
 }
 
-const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle, jeopardy: TriviaTitle }
+const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle, jeopardy: TriviaTitle, tune: VideokeTitle }
 
 // What the TV shows before a game starts.
 export function Lobby({ game }) {

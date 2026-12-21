@@ -65,9 +65,34 @@ function tell({ joined, hostOnline, view }, slot) {
     if (j.phase.startsWith('final')) return { text: 'Final Block — write your answer' }
     return { text: j.picker === slot ? 'Your turn to pick a clue!' : 'Watch the board' }
   }
+  const t = view?.tune
+  if (t) {
+    if (t.phase === 'play') {
+      if (t.tried.includes(slot)) return { text: 'Already tried this song' }
+      return { text: t.mode === 'continue' ? 'Buzz to finish the lyrics!' : 'Buzz in! Name that tune!', live: true }
+    }
+    if (t.phase === 'answer') {
+      return t.answering === slot
+        ? { text: 'You buzzed first! Answer now', mine: true }
+        : { text: `${t.players[t.answering]?.name ?? 'Someone'} buzzed in` }
+    }
+    if (t.phase === 'bidding') {
+      return t.bid?.bidder === slot
+        ? { text: `You hold the bid: ${t.bid.sec}s!`, mine: true }
+        : { text: `Call out your bid! Leading: ${t.bid?.sec}s` }
+    }
+    if (t.phase === 'bid_play') {
+      return t.answering === slot
+        ? { text: 'Listen closely — name that tune!', mine: true }
+        : { text: `${t.players[t.answering]?.name ?? 'Player'} is guessing!` }
+    }
+    if (t.phase === 'over') return { text: 'Game over' }
+    if (t.phase === 'reveal') return { text: 'Next song coming up!' }
+    return { text: 'Get ready for the next song!' }
+  }
   const c = view?.classic
   const game = gameById(view?.lobby ?? view?.screen)
-  if (game && game.id !== 'classic' && game.id !== 'jeopardy') return { text: `No buzzers in ${game.name}` }
+  if (game && !['classic', 'jeopardy', 'tune'].includes(game.id)) return { text: `No buzzers in ${game.name}` }
   if (!c) return { text: 'Ready. Waiting for the game to start' }
   const player = (f) => c.families[f].players[c.pair % c.families[f].players.length]
   const other = 1 - slot
@@ -117,8 +142,8 @@ export default function BuzzApp() {
   const { code, family, wrong, enter, choose, buzz, ...sync } = useBuzzer()
   useStayAwake(family !== null)
   useEffect(() => { document.title = `${SITE}: buzzer` }, [])
-  const isTrivia = Boolean(sync.view?.jeopardy)
-  const roster = sync.view?.jeopardy?.players ?? sync.view?.classic?.families ?? FAMILIES
+  const isTrivia = Boolean(sync.view?.jeopardy || sync.view?.tune)
+  const roster = sync.view?.jeopardy?.players ?? sync.view?.tune?.players ?? sync.view?.classic?.families ?? FAMILIES
   if (!code) return <CodeForm onCode={enter} wrong={wrong} />
   if (family === null || family >= roster.length) return <ChooseFamily roster={roster} isTrivia={isTrivia} onChoose={choose} />
   return <Buzzer sync={sync} family={family} roster={roster} buzz={buzz} onSwitch={() => choose(null)} />

@@ -5,6 +5,7 @@ import os from 'node:os'
 import { createJudge, validItems } from './judge.js'
 import { createHistoryStore, HISTORY_GAMES, validHistoryPatch } from './historyStore.js'
 import { createRelay } from './relay.js'
+import { createSongLibrary } from './songs.js'
 import { buzzCodeFor, sameCode } from './hostCode.js'
 
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
@@ -29,12 +30,13 @@ function listCustomSounds(dir) {
   return files
 }
 
-export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, fetchImpl, timeoutMs, soundsDir, firebaseCredentials, historyStore }) {
+export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, fetchImpl, timeoutMs, soundsDir, songsDir, songLibrary, firebaseCredentials, historyStore }) {
   const app = express()
   const server = http.createServer(app)
   const buzzCode = buzzCodeFor(hostCode)
   const judge = createJudge({ apiKey, model, fetchImpl, timeoutMs })
   const store = historyStore ?? createHistoryStore({ credentials: firebaseCredentials, fetchImpl })
+  const songs = songLibrary ?? createSongLibrary(songsDir)
   const relay = createRelay(server, { hostCode, buzzCode })
   app.disable('x-powered-by')
   app.use(express.json({ limit: '20kb' }))
@@ -82,6 +84,16 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
   app.post('/api/judge', hostOnly, async (req, res) => {
     if (!validItems(req.body?.items)) return res.status(400).json({ ok: false, reason: 'bad-request' })
     res.json(await judge(req.body.items))
+  })
+  app.get('/api/songs', hostOnly, (_req, res) => {
+    res.json({ songs: songs.list() })
+  })
+  app.get('/api/song-audio/:id', (req, res) => {
+    const file = songs.filePath(req.params.id)
+    if (!file) return res.status(404).end()
+    res.set('Cache-Control', 'no-store')
+    res.set('Content-Disposition', 'inline')
+    res.sendFile(file)
   })
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }))
 

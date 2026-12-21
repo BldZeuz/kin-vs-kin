@@ -4,6 +4,7 @@ import { GAMES, SITE } from '../games.js'
 import { MillionaireSetup } from './MillionaireSetup.jsx'
 import { DealSetup } from './DealSetup.jsx'
 import { JeopardySetup } from './JeopardySetup.jsx'
+import { TuneSetup } from './TuneSetup.jsx'
 import { ClassicSetup, QuickSetup } from './Setup.jsx'
 
 function Posters({ choose }) {
@@ -47,7 +48,7 @@ function HowToPlay() {
   )
 }
 
-export function Menu({ game, dispatch, quickNames, replayConfig, cancel }) {
+export function Menu({ game, dispatch, quickNames, replayConfig, code, cancel }) {
   const back = cancel ?? (() => dispatch({ type: 'PICK_GAME', game: null }))
   if (game) {
     return (
@@ -56,7 +57,8 @@ export function Menu({ game, dispatch, quickNames, replayConfig, cancel }) {
           : game === 'quick' ? <QuickSetup dispatch={dispatch} names={quickNames} back={back} />
             : game === 'deal' ? <DealSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />
               : game === 'jeopardy' ? <JeopardySetup dispatch={dispatch} initialConfig={replayConfig} back={back} />
-                : <MillionaireSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />}
+                : game === 'tune' ? <TuneSetup dispatch={dispatch} initialConfig={replayConfig} code={code} back={back} />
+                  : <MillionaireSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />}
       </div>
     )
   }
