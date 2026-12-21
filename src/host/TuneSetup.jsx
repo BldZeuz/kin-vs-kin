@@ -43,6 +43,129 @@ const SOURCE_BADGE = {
   external: ['Custom', 'bg-bottle text-chalk'],
 }
 
+const parsePastedLines = (text) => String(text ?? '')
+  .split(/\r?\n/)
+  .map((l) => l.replace(/\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]/g, '').trim())
+  .filter((l) => l.length >= 4 && !/^[([][^\])]+[)\]]$/.test(l))
+
+function LyricsEditor({ song, onFetch, onSave, onClose }) {
+  const [lines, setLines] = useState([])
+  const [beforeLine, setBeforeLine] = useState(song.beforeLine || '')
+  const [blankLine, setBlankLine] = useState(song.blankLine || '')
+  const [guessLines, setGuessLines] = useState(Array.isArray(song.lyrics) ? song.lyrics : [])
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  const runFetch = async () => {
+    setBusy(true)
+    setMsg('')
+    const data = await onFetch(song.title, song.artist)
+    setBusy(false)
+    if (!data?.found) {
+      setMsg('No lyrics found automatically. Paste the lyrics below to use the 1-click picker!')
+      setPasteOpen(true)
+      return
+    }
+    setLines(data.lines ?? [])
+    if (!beforeLine) setBeforeLine(data.beforeLine || '')
+    if (!blankLine) setBlankLine(data.blankLine || '')
+    if (!guessLines.length) setGuessLines(data.lyrics ?? [])
+    setMsg(`Found ${data.lines?.length ?? 0} lines via ${data.source}. Click any line below to customize!`)
+  }
+
+  const toggleGuess = (line) => {
+    setGuessLines((prev) => (prev.includes(line)
+      ? prev.filter((x) => x !== line)
+      : prev.length < 6 ? [...prev, line] : prev))
+  }
+
+  const save = () => {
+    onSave({
+      ...song,
+      beforeLine: beforeLine.trim(),
+      blankLine: blankLine.trim(),
+      lyrics: guessLines.map((l) => l.trim()).filter(Boolean),
+    })
+    onClose()
+  }
+
+  return (
+    <div className="mt-2 space-y-3 border-4 border-bark bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-extrabold">
+          Lyrics Picker: <span className="text-[#145c63]">{song.title}</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Btn look="main" disabled={busy} onClick={runFetch}>{busy ? 'Fetching…' : 'Auto-fetch lyrics'}</Btn>
+          <Btn onClick={() => setPasteOpen((x) => !x)}>Paste lyrics</Btn>
+          <button type="button" className="px-2 text-xs font-bold underline" onClick={onClose}>Close</button>
+        </div>
+      </div>
+
+      {msg && <p className="text-xs font-bold text-bottle">{msg}</p>}
+
+      {pasteOpen && (
+        <div className="space-y-2 border-2 border-bark bg-chalk p-2">
+          <textarea className={`${small} w-full text-sm`} rows={4} placeholder="Paste full song lyrics here (one line per row)…"
+            value={pasteText} onChange={(e) => setPasteText(e.target.value)} />
+          <Btn look="yes" onClick={() => {
+            const parsed = parsePastedLines(pasteText)
+            setLines(parsed)
+            setPasteOpen(false)
+            setMsg(`Loaded ${parsed.length} clickable lines!`)
+          }}>Load lines</Btn>
+        </div>
+      )}
+
+      {lines.length > 0 && (
+        <ul className="max-h-56 divide-y divide-bark/15 overflow-auto border-2 border-bark bg-chalk text-xs">
+          {lines.map((line, i) => {
+            const isBefore = beforeLine === line
+            const isBlank = blankLine === line
+            const isGuess = guessLines.includes(line)
+            return (
+              <li key={`${i}-${line.slice(0, 12)}`}
+                className={`flex items-center gap-1.5 px-2 py-1 ${isBlank ? 'bg-mustard/60' : isBefore ? 'bg-bottle/20' : ''}`}>
+                <span className="min-w-0 flex-1 truncate font-bold" title={line}>{line}</span>
+                <button type="button" disabled={i >= lines.length - 1}
+                  onClick={() => { setBeforeLine(line); setBlankLine(lines[i + 1]) }}
+                  className="shrink-0 border border-bark bg-white px-1.5 py-0.5 font-extrabold disabled:opacity-35">
+                  Continue
+                </button>
+                <button type="button" onClick={() => toggleGuess(line)}
+                  className={`shrink-0 border border-bark px-1.5 py-0.5 font-extrabold ${isGuess ? 'bg-bottle text-chalk' : 'bg-white'}`}>
+                  {isGuess ? 'Guess ✓' : '+ Guess'}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="text-xs font-bold">Continue before line
+          <input className={`${small} mt-0.5 w-full text-sm`} value={beforeLine} onChange={(e) => setBeforeLine(e.target.value)} />
+        </label>
+        <label className="text-xs font-bold">Continue missing words (blanked on TV)
+          <input className={`${small} mt-0.5 w-full text-sm`} value={blankLine} onChange={(e) => setBlankLine(e.target.value)} />
+        </label>
+        <label className="text-xs font-bold sm:col-span-2">Guess-by-Lyrics lines ({guessLines.length} selected, one per line)
+          <textarea className={`${small} mt-0.5 w-full text-sm`} rows={3}
+            value={guessLines.join('\n')}
+            onChange={(e) => setGuessLines(e.target.value.split('\n').slice(0, 8))} />
+        </label>
+      </div>
+
+      <div className="flex gap-2">
+        <Btn look="yes" onClick={save}>Save lyrics</Btn>
+        <Btn onClick={onClose}>Cancel</Btn>
+      </div>
+    </div>
+  )
+}
+
 export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const [cfg, setCfg] = useState(() => (Array.isArray(initialConfig?.players) ? initialConfig : defaults()))
   const [tab, setTab] = useState('search')
@@ -56,6 +179,8 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const [searching, setSearching] = useState(false)
   const [searchErr, setSearchErr] = useState('')
   const [previewId, setPreviewId] = useState(null)
+  const [addingId, setAddingId] = useState(null)
+  const [editingSongId, setEditingSongId] = useState(null)
   const previewAudio = useRef(null)
 
   // Upload tab state
@@ -163,6 +288,43 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     }
   }
 
+  const fetchLyricsFor = async (title, artist) => {
+    if (!code || !title?.trim()) return null
+    try {
+      const res = await fetch(`/api/songs/lyrics?title=${encodeURIComponent(title.trim())}&artist=${encodeURIComponent((artist || '').trim())}`, {
+        headers: { 'x-host-code': code },
+      })
+      return res.ok ? await res.json() : null
+    } catch {
+      return null
+    }
+  }
+
+  const updateSavedOrUpload = (updated) => {
+    if (updated.uploaded) {
+      setDiskSongs((prev) => prev.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)))
+      if (code) {
+        fetch(`/api/songs/upload/${encodeURIComponent(updated.id)}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json', 'x-host-code': code },
+          body: JSON.stringify({ beforeLine: updated.beforeLine, blankLine: updated.blankLine, lyrics: updated.lyrics }),
+        }).catch(() => {})
+      }
+      return
+    }
+    saveSongPersistent(updated)
+  }
+
+  const addItunesSong = async (r) => {
+    setAddingId(r.id)
+    const lyr = await fetchLyricsFor(r.title, r.artist)
+    const withLyrics = lyr?.found
+      ? { ...r, beforeLine: lyr.beforeLine, blankLine: lyr.blankLine, lyrics: lyr.lyrics }
+      : r
+    await saveSongPersistent(withLyrics)
+    setAddingId(null)
+  }
+
   const uploadFiles = async (fileList) => {
     const files = [...(fileList ?? [])].filter((f) => f && f.size > 0)
     if (!files.length || !code) return
@@ -190,12 +352,17 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
           if (data?.song) {
             setDiskSongs((prev) => [...prev, data.song])
             added++
+            // Auto-fetch lyrics in background for uploaded songs
+            fetchLyricsFor(data.song.title, data.song.artist).then((lyr) => {
+              if (!lyr?.found) return
+              updateSavedOrUpload({ ...data.song, beforeLine: lyr.beforeLine, blankLine: lyr.blankLine, lyrics: lyr.lyrics })
+            })
           }
         }
       } catch { /* continue */ }
     }
     setUploading(false)
-    if (added > 0) setUploadMsg(`Uploaded ${added} audio file${added > 1 ? 's' : ''}! Ready for Buzz-In, Bid-a-Note & Reverse Clip.`)
+    if (added > 0) setUploadMsg(`Uploaded ${added} audio file${added > 1 ? 's' : ''}! Auto-fetching lyrics in the background.`)
   }
 
   const fetchYt = async () => {
@@ -214,8 +381,21 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     }
   }
 
-  const addYt = () => {
+  const addYt = async () => {
     if (!yt.youtubeId || !yt.title.trim()) return
+    let beforeLine = yt.beforeLine.trim()
+    let blankLine = yt.blankLine.trim()
+    let lyrics = []
+    if (!beforeLine || !blankLine) {
+      setYtBusy(true)
+      const lyr = await fetchLyricsFor(yt.title, yt.artist)
+      setYtBusy(false)
+      if (lyr?.found) {
+        beforeLine = beforeLine || lyr.beforeLine
+        blankLine = blankLine || lyr.blankLine
+        lyrics = lyr.lyrics
+      }
+    }
     saveSongPersistent({
       id: `yt-${yt.youtubeId}`,
       kind: 'youtube',
@@ -227,9 +407,9 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
       category: yt.category.trim() || 'YouTube Pick',
       hint: yt.hint.trim(),
       startSec: Math.max(0, Number(yt.startSec) || 0),
-      beforeLine: yt.beforeLine.trim(),
-      blankLine: yt.blankLine.trim(),
-      lyrics: [],
+      beforeLine,
+      blankLine,
+      lyrics,
       audioUrl: '',
     })
     setYt(blankYt)
@@ -400,8 +580,8 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                             <div className="truncate font-extrabold">{r.title}</div>
                             <div className="truncate text-xs text-bark/75">{r.artist} · {r.category}{r.year ? ` (${r.year})` : ''}</div>
                           </div>
-                          <Btn look={already ? 'plain' : 'yes'} disabled={already} onClick={() => saveSongPersistent(r)}>
-                            {already ? 'Added' : '+ Add'}
+                          <Btn look={already ? 'plain' : 'yes'} disabled={already || addingId === r.id} onClick={() => addItunesSong(r)}>
+                            {already ? 'Added' : addingId === r.id ? 'Adding…' : '+ Add'}
                           </Btn>
                         </li>
                       )
@@ -482,20 +662,40 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
             {mySongs.length > 0 && (
               <div className="mt-4 border-t-2 border-bark/20 pt-3">
                 <h3 className="mb-2 text-sm font-extrabold uppercase">Your Added Songs ({mySongs.length})</h3>
-                <ul className="max-h-48 divide-y-2 divide-bark/15 overflow-auto border-2 border-bark bg-chalk">
+                <ul className="max-h-96 divide-y-2 divide-bark/15 overflow-auto border-2 border-bark bg-chalk">
                   {mySongs.map((s) => {
                     const [badgeLabel, badgeCls] = SOURCE_BADGE[s.source] ?? SOURCE_BADGE[s.kind] ?? ['Song', 'bg-bark text-chalk']
+                    const hasLyrics = Boolean(s.beforeLine && s.blankLine) || (Array.isArray(s.lyrics) && s.lyrics.length >= 2)
                     return (
-                      <li key={s.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                        <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${badgeCls}`}>{badgeLabel}</span>
-                        <span className="min-w-0 flex-1 truncate"><b>{s.title}</b> — {s.artist}</span>
-                        {s.kind === 'file' && (
-                          <button type="button" onClick={() => togglePreview(s)} className="border border-bark bg-white px-2 py-0.5 text-xs font-bold">
-                            {previewId === s.id ? '■' : '▶'}
-                          </button>
-                        )}
-                        {s.source !== 'folder' && (
-                          <button type="button" className="text-xs font-bold underline" onClick={() => removeSong(s)}>Remove</button>
+                      <li key={s.id} className="px-3 py-1.5 text-sm">
+                        <div className="flex items-center gap-2">
+                          <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${badgeCls}`}>{badgeLabel}</span>
+                          <span className="min-w-0 flex-1 truncate"><b>{s.title}</b> — {s.artist}</span>
+                          <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold ${hasLyrics ? 'bg-bottle text-chalk' : 'bg-white text-bark/65'}`}>
+                            {hasLyrics ? '✓ Lyrics' : 'No lyrics'}
+                          </span>
+                          {s.kind === 'file' && (
+                            <button type="button" onClick={() => togglePreview(s)} className="border border-bark bg-white px-2 py-0.5 text-xs font-bold">
+                              {previewId === s.id ? '■' : '▶'}
+                            </button>
+                          )}
+                          {s.source !== 'folder' && (
+                            <button type="button" onClick={() => setEditingSongId(editingSongId === s.id ? null : s.id)}
+                              className="border border-bark bg-white px-2 py-0.5 text-xs font-bold">
+                              Lyrics
+                            </button>
+                          )}
+                          {s.source !== 'folder' && (
+                            <button type="button" className="text-xs font-bold underline" onClick={() => removeSong(s)}>Remove</button>
+                          )}
+                        </div>
+                        {editingSongId === s.id && (
+                          <LyricsEditor
+                            song={s}
+                            onFetch={fetchLyricsFor}
+                            onSave={updateSavedOrUpload}
+                            onClose={() => setEditingSongId(null)}
+                          />
                         )}
                       </li>
                     )

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { createServer } from '../server/app.js'
 import { createHistoryStore, parseFirebaseCredentials } from '../server/historyStore.js'
-import { createSongLibrary, isSafeAppleAudioUrl, parseYoutubeId } from '../server/songs.js'
+import { autoPickLyrics, cleanLyricLines, createSongLibrary, isSafeAppleAudioUrl, parseYoutubeId } from '../server/songs.js'
 import { createJudge, validItems } from '../server/judge.js'
 import { buzzCodeFor, resolveHostCode } from '../server/hostCode.js'
 
@@ -404,6 +404,76 @@ describe('custom songs library endpoint', () => {
 
     // Ensure createSongLibrary export works standalone too
     expect(createSongLibrary(null).list()).toEqual([])
+
+    app.relay.close()
+    app.server.close()
+  })
+
+  it('cleans lyrics, avoids title spoilers, fetches LRCLIB with search and lyrics.ovh fallback, and patches uploads', async () => {
+    const cleaned = cleanLyricLines('[00:12.34] [Chorus]\n[00:13.00] Holding hands in the rain\n[00:15.00] Holding hands in the rain\n(Bridge)\nWalking down the empty street\nLooking at the bright stars tonight\nDancing under city lights tonight')
+    expect(cleaned).toEqual([
+      'Holding hands in the rain',
+      'Walking down the empty street',
+      'Looking at the bright stars tonight',
+      'Dancing under city lights tonight',
+    ])
+
+    const picked = autoPickLyrics([
+      'Neon Nights forever baby',
+      'Walking down the quiet road alone',
+      'Coffee cups on the wooden table',
+      'Soft rain tapping on the window',
+      'Waiting for the morning sun to rise',
+    ], 'Neon Nights')
+    expect(picked.lyrics.every((l) => !l.toLowerCase().includes('neon nights'))).toBe(true)
+    expect(picked.lyrics).toHaveLength(4)
+    expect(picked.beforeLine).toBeTruthy()
+    expect(picked.blankLine).toBeTruthy()
+
+    const fetchImpl = vi.fn(async (url) => {
+      if (url.startsWith('https://lrclib.net/api/get') && url.includes('ExactHit')) {
+        return { ok: true, status: 200, json: async () => ({ plainLyrics: 'First verse line here\nSecond verse line here\nThird verse line here' }) }
+      }
+      if (url.startsWith('https://lrclib.net/api/search') && url.includes('SearchHit')) {
+        return { ok: true, status: 200, json: async () => ([{ syncedLyrics: '[00:01.00] Alpha lyric line\n[00:03.00] Beta lyric line' }]) }
+      }
+      if (url.startsWith('https://api.lyrics.ovh/v1/')) {
+        return { ok: true, status: 200, json: async () => ({ lyrics: 'Fallback line one here\nFallback line two here' }) }
+      }
+      return { ok: false, status: 404, json: async () => ({}) }
+    })
+
+    const app = createServer({ hostCode: 'GOOD22', fetchImpl })
+    await new Promise((r) => app.server.listen(0, '127.0.0.1', r))
+    const base = `http://127.0.0.1:${app.server.address().port}`
+    const auth = { 'x-host-code': 'GOOD22' }
+
+    expect((await fetch(`${base}/api/songs/lyrics?title=ExactHit`)).status).toBe(403)
+    const r1 = await (await fetch(`${base}/api/songs/lyrics?title=ExactHit&artist=Band`, { headers: auth })).json()
+    expect(r1).toMatchObject({ found: true, source: 'lrclib' })
+    expect(r1.lines).toHaveLength(3)
+
+    const r2 = await (await fetch(`${base}/api/songs/lyrics?title=SearchHit&artist=Band`, { headers: auth })).json()
+    expect(r2).toMatchObject({ found: true, source: 'lrclib' })
+    expect(r2.lines).toEqual(['Alpha lyric line', 'Beta lyric line'])
+
+    const r3 = await (await fetch(`${base}/api/songs/lyrics?title=OnlyFallback&artist=Singer`, { headers: auth })).json()
+    expect(r3).toMatchObject({ found: true, source: 'lyrics.ovh' })
+    expect(r3.lines).toEqual(['Fallback line one here', 'Fallback line two here'])
+
+    // PATCH upload with fetched lyrics
+    const up = await (await fetch(`${base}/api/songs/upload`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'audio/mpeg', 'x-song-filename': encodeURIComponent('Band - ExactHit.mp3') },
+      body: Buffer.from('mp3-data'),
+    })).json()
+    const patched = await fetch(`${base}/api/songs/upload/${up.song.id}`, {
+      method: 'PATCH',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ beforeLine: 'First verse line here', blankLine: 'Second verse line here', lyrics: r1.lyrics }),
+    })
+    expect(patched.status).toBe(200)
+    expect((await patched.json()).song).toMatchObject({ beforeLine: 'First verse line here', blankLine: 'Second verse line here' })
 
     app.relay.close()
     app.server.close()

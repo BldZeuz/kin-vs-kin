@@ -193,7 +193,7 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
                   {canAudio && (
                     <>
                       <Btn look={t.playback.playing ? 'plain' : 'yes'} onClick={() => dispatch({ type: 'T_PLAY_CLIP', reverse: t.mode === 'reverse' })}>
-                        {t.mode === 'reverse' ? '↺ Replay Reversed' : '▶ Play / Replay Clip'}
+                        {t.mode === 'reverse' ? '↺ Replay Reversed' : t.mode === 'continue' ? '▶ Play Song (stop before blank)' : '▶ Play / Replay Clip'}
                       </Btn>
                       {t.playback.playing && <Btn onClick={() => dispatch({ type: 'T_STOP_PLAY' })}>■ Stop</Btn>}
                     </>

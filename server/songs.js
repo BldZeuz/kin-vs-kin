@@ -47,6 +47,73 @@ export function isSafeAppleAudioUrl(rawUrl) {
   }
 }
 
+export function cleanLyricLines(rawText) {
+  const out = []
+  for (const raw of String(rawText ?? '').split(/\r?\n/)) {
+    const noTime = raw.replace(/\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]/g, '').trim()
+    if (!noTime) continue
+    // Drop pure section headers like [Chorus], [Verse 1], (Bridge)
+    if (/^[([][^\])]+[)\]]$/.test(noTime)) continue
+    const line = noTime.replace(/\s+/g, ' ').trim()
+    if (line.length < 4) continue
+    if (out.length && out[out.length - 1] === line) continue
+    out.push(line)
+  }
+  return out
+}
+
+const normText = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+const wordCount = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).length
+
+export function autoPickLyrics(lines, title = '') {
+  const clean = Array.isArray(lines) ? lines : []
+  if (clean.length < 2) return { beforeLine: '', blankLine: '', lyrics: clean.slice(0, 4) }
+
+  const normTitle = normText(title)
+  const spoilerFree = (line) => !normTitle || normTitle.length < 4 || !normText(line).includes(normTitle)
+
+  // Guess by Lyrics: pick up to 4 distinct spoiler-free lines (3-14 words)
+  const seen = new Set()
+  const picked = []
+  const tryAdd = (line) => {
+    const key = normText(line)
+    if (!key || seen.has(key) || picked.length >= 4) return
+    seen.add(key)
+    picked.push(line)
+  }
+  for (const line of clean) {
+    const wc = wordCount(line)
+    if (spoilerFree(line) && wc >= 3 && wc <= 14) tryAdd(line)
+  }
+  if (picked.length < 4) {
+    for (const line of clean) {
+      if (spoilerFree(line)) tryAdd(line)
+    }
+  }
+  if (picked.length < 4) {
+    for (const line of clean) tryAdd(line)
+  }
+
+  // Continue the Lyrics: prefer an adjacent pair slightly past line 0 with 3-10 words in blankLine
+  let beforeLine = ''
+  let blankLine = ''
+  const startIdx = clean.length >= 6 ? 2 : 0
+  for (let i = startIdx; i < clean.length - 1; i++) {
+    const wc = wordCount(clean[i + 1])
+    if (wc >= 3 && wc <= 10 && normText(clean[i]) !== normText(clean[i + 1])) {
+      beforeLine = clean[i]
+      blankLine = clean[i + 1]
+      break
+    }
+  }
+  if (!beforeLine) {
+    beforeLine = clean[0]
+    blankLine = clean[1]
+  }
+
+  return { beforeLine, blankLine, lyrics: picked }
+}
+
 function parseName(filename) {
   const base = String(filename ?? '').replace(AUDIO_EXT, '').trim()
   const parts = base.split(/\s+-\s+/)
@@ -158,6 +225,78 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
   const getUpload = (id) => uploads.get(String(id)) ?? null
   const removeUpload = (id) => uploads.delete(String(id))
 
+  function updateUpload(id, patch = {}) {
+    const entry = uploads.get(String(id))
+    if (!entry) return null
+    const m = entry.meta
+    if (typeof patch.title === 'string' && patch.title.trim()) m.title = patch.title.trim().slice(0, 120)
+    if (typeof patch.artist === 'string' && patch.artist.trim()) m.artist = patch.artist.trim().slice(0, 100)
+    if (typeof patch.category === 'string' && patch.category.trim()) m.category = patch.category.trim().slice(0, 60)
+    if (typeof patch.hint === 'string') m.hint = patch.hint.trim().slice(0, 140)
+    if (patch.startSec !== undefined) m.startSec = Math.max(0, Math.min(600, Number(patch.startSec) || 0))
+    if (typeof patch.beforeLine === 'string') m.beforeLine = patch.beforeLine.trim().slice(0, 200)
+    if (typeof patch.blankLine === 'string') m.blankLine = patch.blankLine.trim().slice(0, 200)
+    if (Array.isArray(patch.lyrics)) {
+      m.lyrics = patch.lyrics.map((l) => String(l).trim().slice(0, 180)).filter(Boolean).slice(0, 12)
+    }
+    return { ...m }
+  }
+
+  async function lookupLyrics({ title, artist = '' }) {
+    const t = String(title ?? '').trim()
+    const a = String(artist ?? '').trim()
+    if (!t) return { found: false, source: null, lines: [], beforeLine: '', blankLine: '', lyrics: [] }
+    const headers = { 'User-Agent': 'BlockParty/1.0 (https://github.com/block-party)' }
+
+    const finish = (rawLyrics, source) => {
+      const lines = cleanLyricLines(rawLyrics)
+      if (lines.length < 2) return null
+      const picked = autoPickLyrics(lines, t)
+      return { found: true, source, lines: lines.slice(0, 160), ...picked }
+    }
+
+    // 1. LRCLIB exact match (free, no API key, strong OPM/Pop/K-pop coverage)
+    try {
+      const exactUrl = `https://lrclib.net/api/get?track_name=${encodeURIComponent(t)}&artist_name=${encodeURIComponent(a)}`
+      const res = await fetchImpl(exactUrl, { headers })
+      if (res.ok) {
+        const data = await res.json()
+        const out = finish(data?.plainLyrics || data?.syncedLyrics, 'lrclib')
+        if (out) return out
+      }
+    } catch { /* fall through */ }
+
+    // 2. LRCLIB fuzzy search
+    try {
+      const q = `${a} ${t}`.trim()
+      const res = await fetchImpl(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, { headers })
+      if (res.ok) {
+        const list = await res.json()
+        if (Array.isArray(list)) {
+          const hit = list.find((item) => item?.plainLyrics || item?.syncedLyrics)
+          if (hit) {
+            const out = finish(hit.plainLyrics || hit.syncedLyrics, 'lrclib')
+            if (out) return out
+          }
+        }
+      }
+    } catch { /* fall through */ }
+
+    // 3. Fallback: lyrics.ovh (free, no API key)
+    if (a) {
+      try {
+        const res = await fetchImpl(`https://api.lyrics.ovh/v1/${encodeURIComponent(a)}/${encodeURIComponent(t)}`)
+        if (res.ok) {
+          const data = await res.json()
+          const out = finish(data?.lyrics, 'lyrics.ovh')
+          if (out) return out
+        }
+      } catch { /* fall through */ }
+    }
+
+    return { found: false, source: null, lines: [], beforeLine: '', blankLine: '', lyrics: [] }
+  }
+
   async function searchItunes(query) {
     const q = String(query ?? '').trim()
     if (!q) return []
@@ -234,8 +373,10 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
     addUpload,
     getUpload,
     removeUpload,
+    updateUpload,
     searchItunes,
     resolveItunesAudio,
     lookupYoutube,
+    lookupLyrics,
   }
 }

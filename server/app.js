@@ -105,6 +105,12 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
     if (!info) return res.status(400).json({ error: 'Paste a valid YouTube link or 11-character video ID.' })
     res.json(info)
   })
+  app.get('/api/songs/lyrics', hostOnly, async (req, res) => {
+    const title = String(req.query.title ?? '').trim()
+    const artist = String(req.query.artist ?? '').trim()
+    if (!title) return res.status(400).json({ error: 'Song title is required.' })
+    res.json(await songs.lookupLyrics({ title, artist }))
+  })
   app.post('/api/songs/upload', hostOnly, express.raw({ type: '*/*', limit: '15mb' }), (req, res) => {
     const song = songs.addUpload({
       filename: req.get('x-song-filename') || 'song.mp3',
@@ -116,6 +122,11 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
     })
     if (!song) return res.status(400).json({ error: 'Empty or invalid audio file.' })
     res.status(201).json({ song })
+  })
+  app.patch('/api/songs/upload/:id', hostOnly, (req, res) => {
+    const song = songs.updateUpload(req.params.id, req.body)
+    if (!song) return res.status(404).json({ error: 'Uploaded song not found.' })
+    res.json({ song })
   })
   app.delete('/api/songs/upload/:id', hostOnly, (req, res) => {
     songs.removeUpload(req.params.id)
