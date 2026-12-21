@@ -131,7 +131,7 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
             {song && t.phase !== 'over' && (
               <div className="mb-4 border-4 border-bark bg-bottle px-4 py-2.5 text-chalk">
                 <span className="text-xs font-bold tracking-wide text-[#ffd36b] uppercase">
-                  Answer (host eyes only) · {song.kind === 'file' ? 'public/songs/ audio' : song.kind === 'synth' ? 'Built-in synth' : 'External speaker'}
+                  Answer (host eyes only) · {song.source === 'itunes' ? 'iTunes 30s clip' : song.uploaded ? 'Uploaded audio' : song.kind === 'youtube' ? 'YouTube audio' : song.kind === 'file' ? 'public/songs/ audio' : song.kind === 'synth' ? 'Built-in synth' : 'External speaker'}
                 </span>
                 <div className="text-2xl font-extrabold">{song.title} <span className="font-bold text-chalk/85">— {song.artist}</span></div>
                 {t.mode === 'continue' && song.blankLine && (

@@ -221,7 +221,8 @@ export function isEligibleForMode(song, mode) {
   if (!song) return false
   if (mode === 'continue') return Boolean(song.beforeLine?.trim() && song.blankLine?.trim())
   if (mode === 'lyrics') return Array.isArray(song.lyrics) && song.lyrics.length >= 2
-  return song.kind === 'file' || song.kind === 'synth' || song.kind === 'external'
+  if (mode === 'reverse') return song.kind === 'file' || song.kind === 'synth'
+  return song.kind === 'file' || song.kind === 'synth' || song.kind === 'youtube' || song.kind === 'external'
 }
 
 export function drawTuneDeck({

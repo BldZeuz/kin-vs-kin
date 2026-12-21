@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { createServer } from '../server/app.js'
 import { createHistoryStore, parseFirebaseCredentials } from '../server/historyStore.js'
+import { createSongLibrary, isSafeAppleAudioUrl, parseYoutubeId } from '../server/songs.js'
 import { createJudge, validItems } from '../server/judge.js'
 import { buzzCodeFor, resolveHostCode } from '../server/hostCode.js'
 
@@ -322,5 +323,89 @@ describe('custom songs library endpoint', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it('parses YouTube URLs, enforces safe Apple audio hosts, searches iTunes, uploads audio, and saves playlists', async () => {
+    expect(parseYoutubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ')
+    expect(parseYoutubeId('https://youtu.be/dQw4w9WgXcQ?t=42')).toBe('dQw4w9WgXcQ')
+    expect(parseYoutubeId('https://youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ')
+    expect(parseYoutubeId('not-a-url')).toBe(null)
+    expect(isSafeAppleAudioUrl('https://audio-ssl.itunes.apple.com/itunes-assets/a.m4a')).toBe(true)
+    expect(isSafeAppleAudioUrl('https://is1-ssl.mzstatic.com/a.m4a')).toBe(true)
+    expect(isSafeAppleAudioUrl('http://audio-ssl.itunes.apple.com/a.m4a')).toBe(false)
+    expect(isSafeAppleAudioUrl('https://evil.example.com/a.m4a')).toBe(false)
+
+    const fetchImpl = vi.fn(async (url) => {
+      if (url.startsWith('https://itunes.apple.com/search')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            results: [
+              { trackId: 123456, trackName: 'With a Smile', artistName: 'Eraserheads', primaryGenreName: 'OPM', releaseDate: '1994-01-01', collectionName: 'Circus', previewUrl: 'https://audio-ssl.itunes.apple.com/sample.m4a' },
+              { trackId: 999999, trackName: 'Bad Host', artistName: 'Evil', previewUrl: 'https://evil.example.com/bad.m4a' },
+            ],
+          }),
+        }
+      }
+      if (url === 'https://audio-ssl.itunes.apple.com/sample.m4a') {
+        return { ok: true, status: 200, headers: new Headers({ 'content-type': 'audio/mp4' }), arrayBuffer: async () => Buffer.from('apple-bytes') }
+      }
+      if (url.startsWith('https://www.youtube.com/oembed')) {
+        return { ok: true, status: 200, json: async () => ({ title: 'Huling El Bimbo', author_name: 'Eraserheads - Topic' }) }
+      }
+      return { ok: false, status: 404, json: async () => ({}) }
+    })
+
+    const app = createServer({ hostCode: 'GOOD22', fetchImpl })
+    await new Promise((r) => app.server.listen(0, '127.0.0.1', r))
+    const base = `http://127.0.0.1:${app.server.address().port}`
+    const auth = { 'x-host-code': 'GOOD22' }
+
+    // iTunes search requires auth and filters unsafe URLs
+    expect((await fetch(`${base}/api/songs/search?q=eraserheads`)).status).toBe(403)
+    const searched = await (await fetch(`${base}/api/songs/search?q=eraserheads`, { headers: auth })).json()
+    expect(searched.songs).toHaveLength(1)
+    expect(searched.songs[0]).toMatchObject({ id: 'itunes-123456', title: 'With a Smile', artist: 'Eraserheads', audioUrl: '/api/song-audio/itunes-123456' })
+
+    // Proxied audio streams cleanly without leaking metadata
+    const proxied = await fetch(`${base}/api/song-audio/itunes-123456`)
+    expect(proxied.status).toBe(200)
+    expect(await proxied.text()).toBe('apple-bytes')
+
+    // YouTube oEmbed strips " - Topic"
+    const yt = await (await fetch(`${base}/api/songs/youtube?url=${encodeURIComponent('https://youtu.be/dQw4w9WgXcQ')}`, { headers: auth })).json()
+    expect(yt).toEqual({ youtubeId: 'dQw4w9WgXcQ', title: 'Huling El Bimbo', artist: 'Eraserheads' })
+
+    // Session upload + stream + delete
+    const up = await fetch(`${base}/api/songs/upload`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'audio/mpeg', 'x-song-filename': encodeURIComponent('Ben&Ben - Leaves.mp3'), 'x-song-start': '12' },
+      body: Buffer.from('upload-audio-bytes'),
+    })
+    expect(up.status).toBe(201)
+    const { song } = await up.json()
+    expect(song).toMatchObject({ id: 'u0', title: 'Leaves', artist: 'Ben&Ben', startSec: 12, audioUrl: '/api/song-audio/u0' })
+    expect(await (await fetch(`${base}/api/song-audio/u0`)).text()).toBe('upload-audio-bytes')
+    await fetch(`${base}/api/songs/upload/u0`, { method: 'DELETE', headers: auth })
+    expect((await fetch(`${base}/api/song-audio/u0`)).status).toBe(404)
+
+    // Saved songs CRUD (in-memory fallback when Firebase unset)
+    const saved = await fetch(`${base}/api/saved-songs`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ id: 'yt-dQw4w9WgXcQ', kind: 'youtube', youtubeId: 'dQw4w9WgXcQ', title: 'Saved YT', artist: 'Artist' }),
+    })
+    expect((await saved.json()).songs).toHaveLength(1)
+    const listed = await (await fetch(`${base}/api/saved-songs`, { headers: auth })).json()
+    expect(listed.songs[0].title).toBe('Saved YT')
+    const afterDel = await (await fetch(`${base}/api/saved-songs/yt-dQw4w9WgXcQ`, { method: 'DELETE', headers: auth })).json()
+    expect(afterDel.songs).toHaveLength(0)
+
+    // Ensure createSongLibrary export works standalone too
+    expect(createSongLibrary(null).list()).toEqual([])
+
+    app.relay.close()
+    app.server.close()
   })
 })

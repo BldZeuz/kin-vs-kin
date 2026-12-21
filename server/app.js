@@ -3,9 +3,9 @@ import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import { createJudge, validItems } from './judge.js'
-import { createHistoryStore, HISTORY_GAMES, validHistoryPatch } from './historyStore.js'
+import { createHistoryStore, HISTORY_GAMES, validHistoryPatch, validSavedSong } from './historyStore.js'
 import { createRelay } from './relay.js'
-import { createSongLibrary } from './songs.js'
+import { createSongLibrary, isSafeAppleAudioUrl } from './songs.js'
 import { buzzCodeFor, sameCode } from './hostCode.js'
 
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
@@ -36,10 +36,13 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
   const buzzCode = buzzCodeFor(hostCode)
   const judge = createJudge({ apiKey, model, fetchImpl, timeoutMs })
   const store = historyStore ?? createHistoryStore({ credentials: firebaseCredentials, fetchImpl })
-  const songs = songLibrary ?? createSongLibrary(songsDir)
+  const songs = songLibrary ?? createSongLibrary(songsDir, { fetchImpl })
   const relay = createRelay(server, { hostCode, buzzCode })
   app.disable('x-powered-by')
-  app.use(express.json({ limit: '20kb' }))
+  app.use((req, res, next) => {
+    if (req.path === '/api/songs/upload') return next()
+    express.json({ limit: '20kb' })(req, res, next)
+  })
 
   app.get('/healthz', (_req, res) => res.send('ok'))
   if (soundsDir) app.use('/sounds', express.static(soundsDir))
@@ -88,8 +91,71 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
   app.get('/api/songs', hostOnly, (_req, res) => {
     res.json({ songs: songs.list() })
   })
-  app.get('/api/song-audio/:id', (req, res) => {
-    const file = songs.filePath(req.params.id)
+  app.get('/api/songs/search', hostOnly, async (req, res) => {
+    const q = String(req.query.q ?? '').trim()
+    if (!q) return res.json({ songs: [] })
+    try {
+      res.json({ songs: await songs.searchItunes(q) })
+    } catch {
+      res.status(502).json({ error: 'Song search unavailable right now.' })
+    }
+  })
+  app.get('/api/songs/youtube', hostOnly, async (req, res) => {
+    const info = await songs.lookupYoutube(req.query.url)
+    if (!info) return res.status(400).json({ error: 'Paste a valid YouTube link or 11-character video ID.' })
+    res.json(info)
+  })
+  app.post('/api/songs/upload', hostOnly, express.raw({ type: '*/*', limit: '15mb' }), (req, res) => {
+    const song = songs.addUpload({
+      filename: req.get('x-song-filename') || 'song.mp3',
+      mimeType: req.get('content-type') || 'audio/mpeg',
+      buffer: req.body,
+      title: req.get('x-song-title') || '',
+      artist: req.get('x-song-artist') || '',
+      startSec: req.get('x-song-start') || 0,
+    })
+    if (!song) return res.status(400).json({ error: 'Empty or invalid audio file.' })
+    res.status(201).json({ song })
+  })
+  app.delete('/api/songs/upload/:id', hostOnly, (req, res) => {
+    songs.removeUpload(req.params.id)
+    res.json({ ok: true })
+  })
+  app.get('/api/saved-songs', hostOnly, async (_req, res) => {
+    res.json(await store.loadSongs())
+  })
+  app.post('/api/saved-songs', hostOnly, async (req, res) => {
+    if (!validSavedSong(req.body)) return res.status(400).json({ error: 'Invalid song.' })
+    res.json(await store.saveSong(req.body))
+  })
+  app.delete('/api/saved-songs/:id', hostOnly, async (req, res) => {
+    res.json(await store.deleteSong(req.params.id))
+  })
+  app.get('/api/song-audio/:id', async (req, res) => {
+    const id = String(req.params.id)
+    if (/^u\d+$/.test(id)) {
+      const up = songs.getUpload(id)
+      if (!up) return res.status(404).end()
+      res.set('Cache-Control', 'no-store')
+      res.set('Content-Type', up.mimeType)
+      return res.send(up.buffer)
+    }
+    const itunesMatch = /^itunes-(\d{4,15})$/.exec(id)
+    if (itunesMatch) {
+      const previewUrl = await songs.resolveItunesAudio(itunesMatch[1])
+      if (!previewUrl || !isSafeAppleAudioUrl(previewUrl)) return res.status(404).end()
+      try {
+        const upRes = await (fetchImpl ?? fetch)(previewUrl)
+        if (!upRes.ok) return res.status(502).end()
+        const arr = await upRes.arrayBuffer()
+        res.set('Cache-Control', 'private, max-age=3600')
+        res.set('Content-Type', upRes.headers?.get?.('content-type') || 'audio/mp4')
+        return res.send(Buffer.from(arr))
+      } catch {
+        return res.status(502).end()
+      }
+    }
+    const file = songs.filePath(id)
     if (!file) return res.status(404).end()
     res.set('Cache-Control', 'no-store')
     res.set('Content-Disposition', 'inline')

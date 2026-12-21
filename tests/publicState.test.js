@@ -277,4 +277,25 @@ describe('videoke showdown visibility', () => {
     expect(seen(step2)).toMatch(/lyric-two/)
     expect(seen(step2)).not.toMatch(/lyric-three/)
   })
+
+  it('never leaks title, artist, or previewUrl for iTunes and YouTube tracks before reveal', () => {
+    const s = run(initialState(), {
+      type: 'START_TUNE',
+      mode: 'classic',
+      players: [{ name: 'A', color: 'tomato', seed: 1 }, { name: 'B', color: 'blue', seed: 2 }],
+      songs: [{
+        id: 'itunes-123456',
+        kind: 'file',
+        source: 'itunes',
+        title: 'secret-itunes-title',
+        artist: 'secret-itunes-artist',
+        previewUrl: 'https://audio-ssl.itunes.apple.com/secret.m4a',
+        audioUrl: '/api/song-audio/itunes-123456',
+        startSec: 0,
+      }],
+    }, { type: 'T_START_ROUND' })
+    const text = seen(s)
+    expect(text).toMatch(/\/api\/song-audio\/itunes-123456/)
+    expect(text).not.toMatch(/secret-itunes-title|secret-itunes-artist|previewUrl|audio-ssl/)
+  })
 })

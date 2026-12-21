@@ -57,6 +57,13 @@ describe('tune song bank', () => {
     const used = BUILT_IN_SONGS.slice(0, 18).map((s) => s.id)
     const fresh = drawTuneDeck({ mode: 'classic', count: 4, usedIds: used })
     expect(fresh.every((s) => !used.includes(s.id))).toBe(true)
+
+    // YouTube tracks work in classic/bid but are excluded from Reverse Clip
+    const ytSong = { id: 'yt-abc12345678', kind: 'youtube', youtubeId: 'abc12345678', title: 'YT Song', artist: 'A' }
+    expect(isEligibleForMode(ytSong, 'classic')).toBe(true)
+    expect(isEligibleForMode(ytSong, 'bid')).toBe(true)
+    expect(isEligibleForMode(ytSong, 'reverse')).toBe(false)
+    expect(isEligibleForMode(sampleSongs[1], 'reverse')).toBe(true)
   })
 })
 

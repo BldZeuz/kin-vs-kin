@@ -120,13 +120,48 @@ export function validHistoryPatch(body) {
   return true
 }
 
+const MAX_SAVED_SONGS = 120
+const SAVED_KINDS = new Set(['file', 'youtube', 'external'])
+
+export function validSavedSong(song) {
+  if (!song || typeof song !== 'object') return false
+  if (typeof song.id !== 'string' || !song.id.trim() || song.id.length > 64) return false
+  if (song.uploaded) return false
+  if (!SAVED_KINDS.has(song.kind)) return false
+  if (typeof song.title !== 'string' || !song.title.trim() || song.title.length > 140) return false
+  return true
+}
+
+function cleanSavedSong(s) {
+  return {
+    id: String(s.id).trim().slice(0, 64),
+    kind: s.kind,
+    source: typeof s.source === 'string' ? s.source.slice(0, 24) : s.kind,
+    trackId: typeof s.trackId === 'string' ? s.trackId.slice(0, 24) : '',
+    youtubeId: typeof s.youtubeId === 'string' ? s.youtubeId.slice(0, 16) : '',
+    title: String(s.title).trim().slice(0, 140),
+    artist: String(s.artist ?? 'Unknown Artist').trim().slice(0, 100),
+    year: String(s.year ?? '').trim().slice(0, 20),
+    category: String(s.category ?? 'Host Pick').trim().slice(0, 60),
+    hint: String(s.hint ?? '').trim().slice(0, 160),
+    startSec: Math.max(0, Math.min(3600, Math.round(Number(s.startSec) || 0))),
+    beforeLine: String(s.beforeLine ?? '').trim().slice(0, 200),
+    blankLine: String(s.blankLine ?? '').trim().slice(0, 200),
+    lyrics: Array.isArray(s.lyrics) ? s.lyrics.map((l) => String(l).trim().slice(0, 180)).filter(Boolean).slice(0, 12) : [],
+    audioUrl: typeof s.audioUrl === 'string' && s.audioUrl.startsWith('/api/song-audio/') ? s.audioUrl : '',
+  }
+}
+
 export function createHistoryStore({ credentials = null, fetchImpl = fetch, now = Date.now } = {}) {
   const enabled = Boolean(credentials?.projectId && credentials?.clientEmail && credentials?.privateKey)
   const projectId = credentials?.projectId ?? DEFAULT_PROJECT
   const docUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/block_party/history`
   const patchUrl = `${docUrl}?${HISTORY_GAMES.map((g) => `updateMask.fieldPaths=${g}`).join('&')}`
+  const songsDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/block_party/songs`
+  const songsPatchUrl = `${songsDocUrl}?updateMask.fieldPaths=itemsJson`
 
   let cache = emptyHistory()
+  let songsCache = []
   let tokenState = null
 
   async function getToken() {
@@ -211,5 +246,56 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
     return { cloud, projectId, history: clone(cache) }
   }
 
-  return { enabled, projectId, load, update, mergeAll, reset }
+  async function persistSongs() {
+    if (!enabled) return false
+    try {
+      const token = await getToken()
+      const res = await fetchImpl(songsPatchUrl, {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          fields: { itemsJson: { stringValue: JSON.stringify(songsCache) } },
+        }),
+      })
+      return res.ok
+    } catch {
+      return false
+    }
+  }
+
+  async function loadSongs() {
+    if (!enabled) return { cloud: false, projectId, songs: songsCache.map((s) => ({ ...s })) }
+    try {
+      const token = await getToken()
+      const res = await fetchImpl(songsDocUrl, { headers: { authorization: `Bearer ${token}` } })
+      if (res.status === 404) return { cloud: true, projectId, songs: songsCache.map((s) => ({ ...s })) }
+      if (!res.ok) return { cloud: false, projectId, error: 'unavailable', songs: songsCache.map((s) => ({ ...s })) }
+      const doc = await res.json()
+      const raw = doc?.fields?.itemsJson?.stringValue
+      const parsed = raw ? JSON.parse(raw) : []
+      if (Array.isArray(parsed)) songsCache = parsed.filter(validSavedSong).map(cleanSavedSong).slice(0, MAX_SAVED_SONGS)
+      return { cloud: true, projectId, songs: songsCache.map((s) => ({ ...s })) }
+    } catch {
+      return { cloud: false, projectId, error: 'unavailable', songs: songsCache.map((s) => ({ ...s })) }
+    }
+  }
+
+  async function saveSong(rawSong) {
+    if (!validSavedSong(rawSong)) return { cloud: false, projectId, songs: songsCache.map((s) => ({ ...s })) }
+    const song = cleanSavedSong(rawSong)
+    songsCache = [song, ...songsCache.filter((x) => x.id !== song.id)].slice(0, MAX_SAVED_SONGS)
+    const cloud = await persistSongs()
+    return { cloud, projectId, song, songs: songsCache.map((s) => ({ ...s })) }
+  }
+
+  async function deleteSong(id) {
+    songsCache = songsCache.filter((s) => s.id !== String(id))
+    const cloud = await persistSongs()
+    return { cloud, projectId, songs: songsCache.map((s) => ({ ...s })) }
+  }
+
+  return { enabled, projectId, load, update, mergeAll, reset, loadSongs, saveSong, deleteSong }
 }

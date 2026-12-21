@@ -111,7 +111,8 @@ export function tuneStep(t, a, now) {
         }, 'start']
       }
       const isAudio = t.mode === 'classic' || t.mode === 'reverse'
-      const playback = isAudio && song.kind !== 'external'
+      const canRev = t.mode !== 'reverse' || song.kind !== 'youtube'
+      const playback = isAudio && song.kind !== 'external' && canRev
         ? { id: nextPlayId(), playing: true, mode: t.mode === 'reverse' ? 'reverse' : 'normal', durationSec: t.clipSec }
         : { ...t.playback, playing: false }
       return [{
@@ -153,7 +154,8 @@ export function tuneStep(t, a, now) {
     case 'T_PLAY_CLIP': {
       if (!song || song.kind === 'external') return null
       if (!['play', 'bid_play', 'answer', 'reveal'].includes(t.phase)) return null
-      const reverse = a.reverse !== undefined ? Boolean(a.reverse) : (t.phase !== 'reveal' && t.mode === 'reverse')
+      const wantReverse = a.reverse !== undefined ? Boolean(a.reverse) : (t.phase !== 'reveal' && t.mode === 'reverse')
+      const reverse = song.kind === 'youtube' ? false : wantReverse
       const durationSec = a.full ? null : Math.max(1, Math.round(Number(a.durationSec) || (t.phase === 'bid_play' ? t.bid.sec : t.clipSec)))
       return [{
         ...t,

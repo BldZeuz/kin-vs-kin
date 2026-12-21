@@ -1,6 +1,8 @@
-// Web Audio player for Videoke Showdown on the TV board (/board).
-// Supports drop-in MP3/WAV/OGG files (with real-time reverse!) and built-in
-// synthesized melodies (with reversed note sequences for Reverse Clip mode).
+// Web Audio + YouTube IFrame player for Videoke Showdown on the TV board (/board).
+// Supports:
+// - Drop-in files, uploads & iTunes proxied clips (with real-time Reverse Clip!)
+// - Built-in synthesized melodies (with reversed note sequences!)
+// - Hidden off-screen YouTube IFrame audio player (exact startSec + durationSec auto-stop)
 
 let ctx = null
 let activeSource = null
@@ -8,12 +10,58 @@ let activeOscs = []
 let playToken = 0
 const bufferCache = new Map()
 
+// Hidden YouTube IFrame state
+let ytApiPromise = null
+let ytPlayer = null
+let ytReady = false
+let ytStopTimer = null
+
 function ensureCtx() {
   if (ctx) return ctx
   const AudioCtx = window.AudioContext || window.webkitAudioContext
   if (!AudioCtx) return null
   ctx = new AudioCtx()
   return ctx
+}
+
+function loadYouTubeApi() {
+  if (ytApiPromise) return ytApiPromise
+  ytApiPromise = new Promise((resolve) => {
+    if (window.YT?.Player) return resolve(window.YT)
+    const prev = window.onYouTubeIframeAPIReady
+    window.onYouTubeIframeAPIReady = () => {
+      prev?.()
+      resolve(window.YT)
+    }
+    const s = document.createElement('script')
+    s.src = 'https://www.youtube.com/iframe_api'
+    s.async = true
+    document.head.appendChild(s)
+  })
+  return ytApiPromise
+}
+
+async function ensureYouTubePlayer(videoId, startSec) {
+  const YT = await loadYouTubeApi()
+  if (ytPlayer && ytReady) return ytPlayer
+  return new Promise((resolve) => {
+    let el = document.getElementById('kvk-yt-audio')
+    if (!el) {
+      el = document.createElement('div')
+      el.id = 'kvk-yt-audio'
+      el.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;'
+      document.body.appendChild(el)
+    }
+    ytPlayer = new YT.Player(el, {
+      height: '1',
+      width: '1',
+      videoId,
+      playerVars: { autoplay: 1, controls: 0, start: Math.max(0, Math.floor(startSec || 0)), playsinline: 1 },
+      events: {
+        onReady: () => { ytReady = true; resolve(ytPlayer) },
+      },
+    })
+  })
 }
 
 export function stopTune() {
@@ -26,6 +74,13 @@ export function stopTune() {
     try { osc.stop() } catch { /* already stopped */ }
   }
   activeOscs = []
+  if (ytStopTimer) {
+    clearTimeout(ytStopTimer)
+    ytStopTimer = null
+  }
+  if (ytPlayer && ytReady) {
+    try { ytPlayer.pauseVideo() } catch { /* ignore */ }
+  }
 }
 
 async function fetchBuffer(url) {
@@ -114,10 +169,30 @@ function playSynth(audio, melody, tempo, durationSec, reverse) {
 export async function playTune(playback) {
   stopTune()
   if (!playback?.playing) return
+  const myToken = playToken
+
+  if (playback.kind === 'youtube' && playback.youtubeId) {
+    try {
+      const player = await ensureYouTubePlayer(playback.youtubeId, playback.startSec || 0)
+      if (myToken !== playToken) return
+      player.loadVideoById({ videoId: playback.youtubeId, startSeconds: Math.max(0, Number(playback.startSec) || 0) })
+      player.setVolume?.(100)
+      player.playVideo?.()
+      if (playback.durationSec) {
+        ytStopTimer = setTimeout(() => {
+          if (myToken === playToken) {
+            try { player.pauseVideo?.() } catch { /* ignore */ }
+          }
+        }, playback.durationSec * 1000)
+      }
+    } catch { /* ignore YT embed failures */ }
+    return
+  }
+
   const audio = ensureCtx()
   if (!audio) return
   if (audio.state === 'suspended') await audio.resume().catch(() => {})
-  const myToken = playToken
+  if (myToken !== playToken) return
   const reverse = playback.mode === 'reverse'
 
   if (playback.kind === 'file' && playback.audioUrl) {
