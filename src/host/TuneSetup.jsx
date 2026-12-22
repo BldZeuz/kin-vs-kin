@@ -3,7 +3,8 @@ import { Person } from '../art/Person.jsx'
 import { FAMILY_COLORS } from '../components/palette.js'
 import { BUILT_IN_SONGS, drawTuneDeck, freshSongs, songKey, TUNE_HISTORY, TUNE_MODES } from '../data/tuneSongs.js'
 import { getUsed, resetGameHistory, subscribeHistory } from './history.js'
-import { deleteSavedSong, extractYoutubeLinks, loadSavedSongs, readLocalSaved, saveSong } from './savedSongs.js'
+import { deleteSavedSong, extractYoutubeLinks, forgetMissing, loadSavedSongs, readLocalSaved, readMissing, restoreMissing, saveSong } from './savedSongs.js'
+import { SongIdeas } from './SongIdeas.jsx'
 import { Btn, NumberField } from './ui.jsx'
 
 const COLORS = Object.keys(FAMILY_COLORS)
@@ -459,10 +460,12 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
 
 export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const [cfg, setCfg] = useState(() => (Array.isArray(initialConfig?.players) ? initialConfig : defaults()))
-  const [tab, setTab] = useState('youtube')
+  const [tab, setTab] = useState('ideas')
   const [diskSongs, setDiskSongs] = useState([]) // folder + session uploads
   const [savedSongs, setSavedSongs] = useState(readLocalSaved) // kept in this browser, and in Firebase when it is set up
   const [savedCloud, setSavedCloud] = useState(false)
+  const [missing, setMissing] = useState(readMissing)
+  const [restoring, setRestoring] = useState(false)
   const [cloudAudio, setCloudAudio] = useState({ enabled: false, bucket: null })
 
   // Search tab state
@@ -513,6 +516,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     loadSavedSongs(code).then(({ songs, cloud }) => {
       setSavedSongs(songs)
       setSavedCloud(cloud)
+      setMissing(readMissing())
     })
   }, [code])
 
@@ -523,6 +527,14 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     setSavedSongs(readLocalSaved())
     setSaveErr(full ? 'Your song list is full (300). Remove some songs first.' : '')
     return !full
+  }
+
+  const putBack = async () => {
+    setRestoring(true)
+    setSavedSongs(await restoreMissing(code))
+    setMissing(readMissing())
+    setSaveErr(readMissing().length ? 'Your song list is full (300). Remove some songs first.' : '')
+    setRestoring(false)
   }
 
   const removeSong = (song) => {
@@ -606,11 +618,10 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     saveSongPersistent(updated)
   }
 
-  const addItunesSong = async (r) => {
-    setAddingId(r.id)
+  const withAppleLyrics = async (r) => {
     const lyr = await fetchLyricsFor(r.title, r.artist)
     const fitsPreview = lyr?.continueStopSec != null && lyr.continueStopSec <= 29
-    const withLyrics = lyr?.found
+    return lyr?.found
       ? {
         ...r,
         beforeLine: lyr.beforeLine,
@@ -620,8 +631,52 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
         continueStopSec: fitsPreview ? lyr.continueStopSec : null,
       }
       : r
-    await saveSongPersistent(withLyrics)
+  }
+
+  const addItunesSong = async (r) => {
+    setAddingId(r.id)
+    await saveSongPersistent(await withAppleLyrics(r))
     setAddingId(null)
+  }
+
+  const askSongs = async (path) => {
+    const res = await fetch(path, { headers: { 'x-host-code': code } }).catch(() => null)
+    return res?.ok ? (await res.json()).songs ?? [] : null
+  }
+
+  // Songs ticked in the Song Ideas list. Apple may retire a track number, so a
+  // missing one is searched for by name.
+  const addIdeas = async (ideas, report) => {
+    ideas.forEach((s) => report(s.trackId, { state: 'busy', note: 'Finding the song' }))
+    const found = new Map()
+    for (let i = 0; i < ideas.length; i += 100) {
+      const songs = await askSongs(`/api/songs/lookup?ids=${ideas.slice(i, i + 100).map((s) => s.trackId).join(',')}`)
+      songs?.forEach((s) => found.set(s.trackId, s))
+    }
+    const waiting = [...ideas]
+    const worker = async () => {
+      while (waiting.length) {
+        const idea = waiting.shift()
+        const track = found.get(idea.trackId)
+          ?? (await askSongs(`/api/songs/search?q=${encodeURIComponent(`${idea.title} ${idea.artist}`)}`))?.find((s) => songKey(s) === songKey(idea))
+        if (!track) {
+          report(idea.trackId, { state: 'fail', note: 'Apple did not answer or no longer has it. Try again, or use a YouTube link.' })
+          continue
+        }
+        const song = await withAppleLyrics({
+          ...track,
+          title: idea.title,
+          artist: idea.artist,
+          category: idea.group,
+          hint: `The artist starts with "${[...idea.artist][0].toUpperCase()}"`,
+        })
+        const ok = await saveSongPersistent(song)
+        report(idea.trackId, ok
+          ? { state: 'done', note: song.lyrics?.length ? 'Added, with lyrics' : 'Added, no lyrics found' }
+          : { state: 'fail', note: 'Your song list is full' })
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()])
   }
 
   const uploadFiles = async (fileList) => {
@@ -922,8 +977,19 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
               </span>
             </div>
 
+            {missing.length > 0 && (
+              <div className="mt-3 border-2 border-bark bg-mustard/40 p-3 text-sm" role="alert">
+                <p><b>{missing.length} {missing.length === 1 ? 'song' : 'songs'} from this device {missing.length === 1 ? 'is' : 'are'} missing from Firebase:</b> {missing.slice(0, 5).map((s) => s.title).join(', ')}{missing.length > 5 && ` and ${missing.length - 5} more`}. If you removed them on another device, delete them here too.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Btn look="main" disabled={restoring} onClick={putBack}>{restoring ? 'Putting back…' : 'Put them back'}</Btn>
+                  <Btn disabled={restoring} onClick={() => { forgetMissing(); setMissing([]) }}>Delete them here too</Btn>
+                </div>
+              </div>
+            )}
+
             <div className="mt-3 flex flex-wrap gap-1.5 border-b-2 border-bark/20 pb-3" role="tablist">
               {[
+                ['ideas', 'Song Ideas'],
                 ['youtube', 'YouTube Links'],
                 ['search', 'Search Songs (Free)'],
                 ['upload', 'Upload Audio'],
@@ -934,6 +1000,10 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                 </Btn>
               ))}
             </div>
+
+            {tab === 'ideas' && (
+              <SongIdeas owned={new Set(mySongs.map(songKey))} previewId={previewId} onPreview={togglePreview} onAdd={addIdeas} />
+            )}
 
             {/* Tab 1: iTunes Search */}
             {tab === 'search' && (

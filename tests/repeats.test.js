@@ -11,7 +11,7 @@ import { BUILT_IN_SONGS, drawTuneDeck, freshSongs, songKey, TUNE_HISTORY, TUNE_M
 import { shuffleCases } from '../src/game/deal.js'
 import { initialState, reduce } from '../src/game/engine.js'
 import { getUsed, HISTORY_KEYS, markUsedIds, resetGameHistory, setHistoryHostCode, syncHistoryFromServer } from '../src/host/history.js'
-import { extractYoutubeLinks, loadSavedSongs, readLocalSaved, saveSong } from '../src/host/savedSongs.js'
+import { deleteSavedSong, extractYoutubeLinks, forgetMissing, loadSavedSongs, readLocalSaved, readMissing, restoreMissing, saveSong } from '../src/host/savedSongs.js'
 import { publicState } from '../src/sync/publicState.js'
 
 const run = (s, ...as) => as.reduce((x, a) => reduce(x, { now: 0, ...a }), s)
@@ -114,6 +114,7 @@ function wire(store) {
     let out
     if (url === '/api/history/reset') out = await store().reset(body.game)
     else if (url === '/api/history') out = !body ? await store().load() : body.merge ? await store().mergeAll(body.merge) : await store().update(body.game, body.ids, { replace: body.replace })
+    else if (o.method === 'DELETE') out = await store().deleteSong(url.split('/').pop())
     else if (url === '/api/saved-songs') out = body ? await store().saveSong(body) : await store().loadSongs()
     return { ok: true, status: 200, json: async () => out }
   })
@@ -176,6 +177,45 @@ describe('history in the browser', () => {
     await saveSong('CODE', saved('c'))
     expect((await loadSavedSongs('CODE')).songs.map((s) => s.id).sort()).toEqual(['a', 'b', 'c'])
     expect(readLocalSaved()).toHaveLength(3)
+  })
+})
+
+describe('songs that go missing from the cloud', () => {
+  let cloud
+  let store
+  beforeEach(async () => {
+    vi.unstubAllGlobals()
+    vi.stubGlobal('localStorage', browser())
+    cloud = fakeCloud()
+    store = cloud.start()
+    wire(() => store)
+    for (const id of ['a', 'b', 'c']) await saveSong('CODE', saved(id))
+    await loadSavedSongs('CODE')
+  })
+  const ids = (list) => list.map((s) => s.id).sort()
+
+  it('are set aside when the cloud list was erased, and can be put back', async () => {
+    cloud.docs = {}
+    store = cloud.start()
+    expect((await loadSavedSongs('CODE')).songs).toEqual([])
+    expect(ids(readMissing())).toEqual(['a', 'b', 'c'])
+    await loadSavedSongs('CODE') // opening setup again must not lose them
+    expect(readMissing()).toHaveLength(3)
+    expect(ids(await restoreMissing('CODE'))).toEqual(['a', 'b', 'c'])
+    expect(readMissing()).toEqual([])
+    expect(ids((await cloud.start().loadSongs()).songs)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('leave no trace when this device removed them, and can be dismissed', async () => {
+    await deleteSavedSong('CODE', 'a')
+    await loadSavedSongs('CODE')
+    expect(readMissing()).toEqual([])
+    await store.deleteSong('b') // another device
+    await loadSavedSongs('CODE')
+    expect(ids(readMissing())).toEqual(['b'])
+    forgetMissing()
+    expect(ids((await loadSavedSongs('CODE')).songs)).toEqual(['c'])
+    expect(readMissing()).toEqual([])
   })
 })
 

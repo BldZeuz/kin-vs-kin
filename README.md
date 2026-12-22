@@ -61,7 +61,8 @@ One to six players take turns picking a lucky briefcase, opening the rest, and n
 ### Videoke Showdown
 Five mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics and Guess by Lyrics.
 
-- **Add songs:** on the setup screen, paste one or more YouTube links, or a public playlist (its first 15 songs). The title, artist and lyrics are filled in; press **Edit** to correct them or to set where the clip starts. YouTube songs need internet on the TV and do not work in Reverse Clip.
+- **Song Ideas:** tick songs from ready-made groups (OPM, videoke belters, K-pop, Christmas and more) and press Add. The clip and lyrics are found for you. Edit the list in `src/data/songIdeas.js`.
+- **YouTube Links:** paste one or more YouTube links, or a public playlist (its first 15 songs). The title, artist and lyrics are filled in; press **Edit** to correct them or to set where the clip starts. YouTube songs need internet on the TV and do not work in Reverse Clip.
 - **No repeats:** each mini-game remembers the songs it has played. When it runs out, add songs, tick **Allow repeats**, or press **Start list over**.
 
 ## Played history and saved songs

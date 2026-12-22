@@ -105,6 +105,13 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
       res.status(502).json({ error: 'Song search unavailable right now.' })
     }
   })
+  app.get('/api/songs/lookup', hostOnly, async (req, res) => {
+    try {
+      res.json({ songs: await songs.lookupItunes(String(req.query.ids ?? '').split(',')) })
+    } catch {
+      res.status(502).json({ error: 'Song search unavailable right now.' })
+    }
+  })
   app.get('/api/songs/youtube', hostOnly, async (req, res) => {
     const info = await songs.lookupYoutube(req.query.url)
     if (!info) return res.status(400).json({ error: 'That is not a link to a YouTube video or playlist.' })

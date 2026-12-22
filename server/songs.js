@@ -408,6 +408,19 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
     const res = await fetchImpl(url)
     if (!res.ok) throw new Error(`iTunes search failed (${res.status})`)
     const data = await res.json()
+    return readItunes(data)
+  }
+
+  // Many known songs in one request, so adding a whole group stays quick.
+  async function lookupItunes(ids) {
+    const wanted = [...new Set(ids)].filter((id) => /^\d{4,15}$/.test(id)).slice(0, 100)
+    if (!wanted.length) return []
+    const res = await fetchImpl(`https://itunes.apple.com/lookup?id=${wanted.join(',')}&country=PH`)
+    if (!res.ok) throw new Error(`iTunes lookup failed (${res.status})`)
+    return readItunes(await res.json())
+  }
+
+  function readItunes(data) {
     const items = Array.isArray(data?.results) ? data.results : []
     const out = []
     for (const item of items) {
@@ -495,6 +508,7 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
     removeUpload,
     updateUpload,
     searchItunes,
+    lookupItunes,
     resolveItunesAudio,
     lookupYoutube,
     lookupLyrics,

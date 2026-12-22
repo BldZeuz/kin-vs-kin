@@ -3,17 +3,28 @@
 // cloud has it, so a restart or an outage can never drop it.
 const SAVED_KEY = 'kvk-saved-songs'
 const SYNCED_KEY = 'kvk-saved-songs-synced'
+const MISSING_KEY = 'kvk-saved-songs-missing'
 
-export function readLocalSaved() {
+const readList = (key) => {
   try {
-    const raw = JSON.parse(localStorage.getItem(SAVED_KEY))
+    const raw = JSON.parse(localStorage.getItem(key))
     return Array.isArray(raw) ? raw.filter((s) => s?.id) : []
   } catch { return [] }
 }
-
-function writeLocalSaved(list) {
-  try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)) } catch { /* storage is full or blocked */ }
+const writeList = (key, list) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(list))
+    return true
+  } catch { return false } // storage is full or blocked
 }
+
+export const readLocalSaved = () => readList(SAVED_KEY)
+const writeLocalSaved = (list) => writeList(SAVED_KEY, list)
+
+// Songs this browser had that the cloud no longer lists. They were removed on
+// another device or lost, and only the host can tell, so they are never dropped.
+export const readMissing = () => readList(MISSING_KEY)
+export const forgetMissing = () => writeList(MISSING_KEY, [])
 
 const isSynced = () => { try { return localStorage.getItem(SYNCED_KEY) === '1' } catch { return false } }
 const setSynced = () => { try { localStorage.setItem(SYNCED_KEY, '1') } catch { /* ignore */ } }
@@ -59,10 +70,24 @@ export async function loadSavedSongs(code) {
   }
   // Until the first sync, anything only this browser has may be missing from the cloud.
   const waiting = local.filter((s) => s.unsynced || (!isSynced() && !remote.some((r) => r.id === s.id)))
+  const missing = local.filter((s) => !waiting.includes(s) && !remote.some((r) => r.id === s.id))
+  const aside = [...missing, ...readMissing().filter((s) => !missing.some((m) => m.id === s.id))]
+    .filter((s) => !remote.some((r) => r.id === s.id))
+  // If they cannot be set aside, leave this browser's list as it is.
+  if (!writeList(MISSING_KEY, aside) && missing.length) return { songs: local, cloud: true }
   writeLocalSaved([...waiting.map((s) => ({ ...s, unsynced: true })), ...remote.filter((r) => !waiting.some((w) => w.id === r.id))])
   for (const song of waiting) await upload(code, song)
   setSynced()
   return { songs: readLocalSaved(), cloud: true }
+}
+
+// Puts the missing songs back here and in the cloud. Any that do not fit stay aside.
+export async function restoreMissing(code) {
+  for (const song of readMissing()) {
+    if ((await saveSong(code, song)).full) break
+    writeList(MISSING_KEY, readMissing().filter((s) => s.id !== song.id))
+  }
+  return readLocalSaved()
 }
 
 // Every YouTube link in a piece of pasted text, once each.
