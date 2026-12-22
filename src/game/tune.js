@@ -1,5 +1,6 @@
 // Pure reducer and helpers for Videoke Showdown (Name That Tune + 5 mini-games).
 import { newClock } from './clock.js'
+import { lyricCut } from './lyricSync.js'
 
 export const TUNE_MODE_IDS = ['classic', 'bid', 'reverse', 'continue', 'lyrics']
 
@@ -17,6 +18,7 @@ export const TUNE_UNDOABLE = new Set([
   'T_SET_MODE',
   'T_EDIT_SONG',
   'T_SKIP_SONG',
+  'T_SHIFT_CUT',
   'T_FINISH',
 ])
 
@@ -90,9 +92,17 @@ export function startTune({
   }
 }
 
+const AFTER_LINE_SEC = 20
+
 export function tuneStep(t, a, now) {
   const song = currentSong(t)
   const nextPlayId = () => (t.playback?.id ?? 0) + 1
+  const cut = t.mode === 'continue' && song?.kind !== 'external' ? lyricCut(song) : null
+  const upToLine = () => ({ id: nextPlayId(), playing: true, mode: 'normal', startSec: cut.start, durationSec: Math.max(0.5, Math.round((cut.stop - cut.start) * 10) / 10) })
+  // On the answer, the song picks up exactly where it stopped.
+  const onReveal = () => (cut
+    ? { id: nextPlayId(), playing: true, mode: 'normal', startSec: cut.stop, durationSec: AFTER_LINE_SEC }
+    : { ...t.playback, playing: false })
 
   switch (a.type) {
     case 'T_START_ROUND': {
@@ -112,7 +122,7 @@ export function tuneStep(t, a, now) {
       }
       const isAudio = t.mode === 'classic' || t.mode === 'reverse'
       const canRev = t.mode !== 'reverse' || song.kind !== 'youtube'
-      const playback = isAudio && song.kind !== 'external' && canRev
+      const playback = cut ? upToLine() : isAudio && song.kind !== 'external' && canRev
         ? { id: nextPlayId(), playing: true, mode: t.mode === 'reverse' ? 'reverse' : 'normal', durationSec: t.clipSec }
         : { ...t.playback, playing: false }
       return [{
@@ -124,7 +134,7 @@ export function tuneStep(t, a, now) {
         hintsShown: t.mode === 'reverse' ? 1 : 0,
         lastResult: null,
         playback,
-        clock: t.turnSec > 0 ? newClock(t.turnSec * 1000, now) : null,
+        clock: t.turnSec > 0 ? newClock((t.turnSec + (cut ? playback.durationSec : 0)) * 1000, now) : null,
       }, 'start']
     }
     case 'T_BID': {
@@ -157,28 +167,16 @@ export function tuneStep(t, a, now) {
       const wantReverse = a.reverse !== undefined ? Boolean(a.reverse) : (t.phase !== 'reveal' && t.mode === 'reverse')
       const reverse = song.kind === 'youtube' ? false : wantReverse
       const hasOverride = a.startSec !== undefined || a.durationSec !== undefined
-      let startSec = a.startSec !== undefined && a.startSec !== null
+      const startSec = a.startSec !== undefined && a.startSec !== null
         ? Math.max(0, Math.round(Number(a.startSec) * 10) / 10)
         : null
-      let durationSec = a.full
+      const durationSec = a.full
         ? null
         : Math.max(0.5, Math.round((Number(a.durationSec) || (t.phase === 'bid_play' ? t.bid.sec : t.clipSec)) * 10) / 10)
 
-      if (t.mode === 'continue' && t.phase !== 'reveal' && !hasOverride && !a.full) {
-        const stopAt = Number(song.continueStopSec)
-        const startAt = Math.max(0, Number(song.continueStartSec) || 0)
-        if (song.continueStopSec != null && Number.isFinite(stopAt) && stopAt > startAt) {
-          startSec = Math.round(startAt * 10) / 10
-          durationSec = Math.max(0.5, Math.round((stopAt - startAt) * 10) / 10)
-        }
-      } else if (t.mode === 'continue' && t.phase === 'reveal' && a.fromBlank && song.continueStopSec != null) {
-        const stopAt = Number(song.continueStopSec)
-        if (Number.isFinite(stopAt) && stopAt >= 0) {
-          startSec = Math.round(stopAt * 10) / 10
-          durationSec = a.durationSec !== undefined
-            ? Math.max(0.5, Math.round(Number(a.durationSec) * 10) / 10)
-            : 12
-        }
+      if (cut && !hasOverride && !a.full) {
+        if (t.phase !== 'reveal') return [{ ...t, playback: upToLine() }, null]
+        if (a.fromBlank) return [{ ...t, playback: onReveal() }, null]
       }
 
       return [{
@@ -223,7 +221,7 @@ export function tuneStep(t, a, now) {
           ...t,
           players,
           phase: 'reveal',
-          playback: { ...t.playback, playing: false },
+          playback: onReveal(),
           clock: null,
           lastResult: { player: t.answering, delta, correct: true, bonus },
         }, 'award']
@@ -232,7 +230,7 @@ export function tuneStep(t, a, now) {
         return [{
           ...t,
           phase: 'reveal',
-          playback: { ...t.playback, playing: false },
+          playback: onReveal(),
           clock: null,
           lastResult: { player: t.answering, delta: 0, correct: false, bonus: false },
         }, 'wrong']
@@ -253,7 +251,7 @@ export function tuneStep(t, a, now) {
         tried,
         phase: 'reveal',
         answering: null,
-        playback: { ...t.playback, playing: false },
+        playback: onReveal(),
         clock: null,
         lastResult: { player: t.answering, delta: 0, correct: false, bonus: false },
       }, 'miss']
@@ -263,7 +261,7 @@ export function tuneStep(t, a, now) {
       return [{
         ...t,
         phase: 'reveal',
-        playback: { ...t.playback, playing: false },
+        playback: onReveal(),
         clock: null,
       }, 'reveal']
     case 'T_NEXT':
@@ -307,6 +305,14 @@ export function tuneStep(t, a, now) {
         hint: typeof patch.hint === 'string' ? patch.hint.trim() : s.hint,
       }))
       return [{ ...t, songs }, null]
+    }
+    case 'T_SHIFT_CUT': {
+      // The host heard it stop too early or too late.
+      if (!cut || !['play', 'answer'].includes(t.phase)) return null
+      const continueStopSec = Math.max(cut.start + 1, Math.round((cut.stop + (Number(a.delta) || 0)) * 10) / 10)
+      if (continueStopSec === cut.stop) return null
+      const songs = t.songs.map((s, i) => (i === t.round ? { ...s, continueStartSec: cut.start, continueStopSec, cutChecked: true } : s))
+      return [{ ...t, songs, playback: { ...upToLine(), durationSec: Math.round((continueStopSec - cut.start) * 10) / 10 } }, null]
     }
     case 'T_SKIP_SONG':
       if (t.round + 1 < t.songs.length) return [nextRoundState(t, t.round + 1), 'flop']

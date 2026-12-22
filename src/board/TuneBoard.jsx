@@ -166,7 +166,7 @@ function ActivePlayCard({ v, at, muted }) {
                 </span>
               ))}
             </div>
-            <p className="text-[28px] font-bold text-[#ffd36b]">Sing or say the missing words!</p>
+            <p className="text-[28px] font-bold text-[#ffd36b]">Sing the missing words when the music stops!</p>
           </div>
         ) : isLyricsMode && v.lyrics ? (
           <div className="flex w-full max-w-[1180px] flex-col gap-3">

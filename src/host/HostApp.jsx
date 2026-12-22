@@ -247,7 +247,7 @@ export default function HostApp() {
           : state.screen === 'millionaire' ? <HostMillionaire state={state} dispatch={dispatch} onReplay={(cfg) => setMillionaireConfig(cfg ?? {})} />
             : state.screen === 'deal' ? <HostDeal state={state} dispatch={dispatch} onReplay={(cfg) => setDealConfig(cfg ?? {})} />
               : state.screen === 'jeopardy' ? <HostJeopardy state={state} buzzers={status.buzzers} dispatch={dispatch} onReplay={(cfg) => setJeopardyConfig(cfg ?? {})} />
-                : state.screen === 'tune' ? <HostTune state={state} buzzers={status.buzzers} dispatch={dispatch} onReplay={(cfg) => setTuneConfig(cfg ?? {})} />
+                : state.screen === 'tune' ? <HostTune state={state} buzzers={status.buzzers} code={code} dispatch={dispatch} onReplay={(cfg) => setTuneConfig(cfg ?? {})} />
                   : <HostClassic buzzers={status.buzzers} state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
       </main>
     </div>

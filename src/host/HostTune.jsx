@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { paint } from '../components/palette.js'
 import { BUILT_IN_SONGS, drawTuneDeck, songKey, TUNE_HISTORY, TUNE_MODES, tuneModeById } from '../data/tuneSongs.js'
+import { lyricCut } from '../game/lyricSync.js'
 import { currentSong, tuneChampions } from '../game/tune.js'
 import { getUsed, markUsedIds } from './history.js'
-import { readLocalSaved } from './savedSongs.js'
+import { readLocalSaved, saveSong } from './savedSongs.js'
 import { TvPreview } from './TvPreview.jsx'
 import { Btn, HostClock, NumberField } from './ui.jsx'
 
@@ -126,18 +127,27 @@ function Corrections({ t, song, dispatch }) {
   )
 }
 
-export function HostTune({ state, buzzers, dispatch, onReplay }) {
+export function HostTune({ state, buzzers, code, dispatch, onReplay }) {
   const t = state.tune
   const song = currentSong(t)
   const modeInfo = tuneModeById(t.mode)
   const expire = useCallback(() => dispatch({ type: 'T_TIMEUP' }), [dispatch])
   const canAudio = Boolean(song && song.kind !== 'external')
-  const hasCut = Boolean(song && song.continueStopSec != null && Number(song.continueStopSec) > (Number(song.continueStartSec) || 0))
+  const cut = lyricCut(song)
   const champs = tuneChampions(t)
 
   // A song counts as played once its round starts, for this mini-game only.
   const heard = song && !['intro', 'over'].includes(t.phase) ? songKey(song) : null
   useEffect(() => { if (heard) markUsedIds(TUNE_HISTORY[t.mode], [heard]) }, [heard, t.mode])
+
+  // A corrected stop point is kept for the next game too.
+  const stopSec = song?.continueStopSec
+  useEffect(() => {
+    const saved = song && readLocalSaved().find((s) => s.id === song.id)
+    if (saved && song.cutChecked && stopSec !== saved.continueStopSec) {
+      saveSong(code, { ...saved, continueStartSec: song.continueStartSec, continueStopSec: stopSec, cutChecked: true })
+    }
+  }, [code, song, stopSec])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -186,7 +196,7 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
               <div className="space-y-4">
                 <h2 className="text-2xl font-extrabold">Ready for Song {t.round + 1}?</h2>
                 <Btn autoFocus look="main" big onClick={() => dispatch({ type: 'T_START_ROUND' })}>
-                  {t.mode === 'bid' ? 'Open Bid-a-Note' : t.mode === 'reverse' ? 'Play Backwards Clip!' : t.mode === 'continue' ? 'Show Lyric Blank' : t.mode === 'lyrics' ? 'Show First Lyric Line' : 'Play Clip & Start'}
+                  {t.mode === 'bid' ? 'Open Bid-a-Note' : t.mode === 'reverse' ? 'Play Backwards Clip!' : t.mode === 'continue' ? (cut ? 'Play up to the missing line' : 'Show Lyric Blank') : t.mode === 'lyrics' ? 'Show First Lyric Line' : 'Play Clip & Start'}
                 </Btn>
               </div>
             )}
@@ -237,7 +247,7 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
                         {t.mode === 'reverse'
                           ? '↺ Replay Reversed'
                           : t.mode === 'continue'
-                            ? (hasCut ? `▶ Play up to Blank (${fmtSec(song.continueStartSec ?? 0)} → ${fmtSec(song.continueStopSec)})` : '▶ Play Song (stop manually)')
+                            ? (cut ? `▶ Play again up to the line (${fmtSec(cut.start)} → ${fmtSec(cut.stop)})` : '▶ Play Song (stop manually)')
                             : '▶ Play / Replay Clip'}
                       </Btn>
                       {t.playback.playing && <Btn onClick={() => dispatch({ type: 'T_STOP_PLAY' })}>■ Stop</Btn>}
@@ -253,9 +263,16 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
                   </Btn>
                   <Btn onClick={() => dispatch({ type: 'T_REVEAL' })}>Show answer</Btn>
                 </div>
-                {t.mode === 'continue' && canAudio && !hasCut && (
+                {t.mode === 'continue' && canAudio && cut && (
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
+                    Stops in the wrong place?
+                    <Btn onClick={() => dispatch({ type: 'T_SHIFT_CUT', delta: -0.5 })}>Stop ½s earlier</Btn>
+                    <Btn onClick={() => dispatch({ type: 'T_SHIFT_CUT', delta: 0.5 })}>Stop ½s later</Btn>
+                  </div>
+                )}
+                {t.mode === 'continue' && canAudio && !cut && (
                   <p className="text-xs font-bold text-bark/75">
-                    No stop timestamp set — open Setup → Lyrics to align this song so playback stops automatically right before the blank.
+                    This song has no stop point yet, so press Stop yourself. To fix it, use Edit on the song in setup.
                   </p>
                 )}
 
@@ -313,9 +330,9 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
                   </p>
                 )}
                 <div className="flex flex-wrap gap-3">
-                  {canAudio && t.mode === 'continue' && song?.continueStopSec != null && (
+                  {canAudio && t.mode === 'continue' && cut && (
                     <Btn look="yes" big onClick={() => dispatch({ type: 'T_PLAY_CLIP', reverse: false, fromBlank: true })}>
-                      ▶ Play Missing Line
+                      ▶ Play the missing line again
                     </Btn>
                   )}
                   {canAudio && (

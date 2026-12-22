@@ -1,3 +1,5 @@
+import { lyricCut } from '../game/lyricSync.js'
+
 // Built-in public-domain, Filipino folk, and classic sing-along songs for Videoke Showdown.
 // Every melody is an array of [midiNote, beats] (0 = rest). Works 100% offline!
 
@@ -219,7 +221,8 @@ function shuffle(list, random) {
 
 export function isEligibleForMode(song, mode) {
   if (!song) return false
-  if (mode === 'continue') return Boolean(song.beforeLine?.trim() && song.blankLine?.trim())
+  // An Apple clip may not even contain the line until it has been synced.
+  if (mode === 'continue') return Boolean(song.beforeLine?.trim() && song.blankLine?.trim() && (song.source !== 'itunes' || lyricCut(song)))
   if (mode === 'lyrics') return Array.isArray(song.lyrics) && song.lyrics.length >= 2
   if (mode === 'reverse') return song.kind === 'file' || song.kind === 'synth'
   return song.kind === 'file' || song.kind === 'synth' || song.kind === 'youtube' || song.kind === 'external'

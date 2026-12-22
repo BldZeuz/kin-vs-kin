@@ -5,6 +5,7 @@
 // 4. YouTube URL parser + free oEmbed title/artist lookup
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { pickMissingLine } from '../src/game/lyricSync.js'
 
 const AUDIO_EXT = /\.(mp3|wav|ogg|m4a|webm)$/i
 const MAX_UPLOADS = 30
@@ -147,40 +148,10 @@ export function autoPickLyrics(inputLines, title = '') {
     for (const line of clean) tryAdd(line)
   }
 
-  // Continue the Lyrics: prefer an adjacent pair slightly past line 0 with 3-10 words in blankLine
-  let beforeLine = ''
-  let blankLine = ''
-  let pickIdx = 0
-  const startIdx = clean.length >= 6 ? 2 : 0
-  for (let i = startIdx; i < clean.length - 1; i++) {
-    const wc = wordCount(clean[i + 1])
-    if (wc >= 3 && wc <= 10 && normText(clean[i]) !== normText(clean[i + 1])) {
-      beforeLine = clean[i]
-      blankLine = clean[i + 1]
-      pickIdx = i
-      break
-    }
-  }
-  if (!beforeLine) {
-    beforeLine = clean[0]
-    blankLine = clean[1]
-    pickIdx = 0
-  }
-
-  let continueStartSec = null
-  let continueStopSec = null
-  const tBefore = timed[pickIdx]?.timeSec
-  const tBlank = timed[pickIdx + 1]?.timeSec
-  if (tBefore != null && tBlank != null && tBlank > tBefore) {
-    const prevTime = timed[pickIdx - 1]?.timeSec
-    const leadSec = prevTime != null && prevTime < tBefore && (tBefore - prevTime) <= 8
-      ? prevTime
-      : Math.max(0, tBefore - 2.5)
-    continueStartSec = Math.round(leadSec * 10) / 10
-    continueStopSec = Math.max(continueStartSec + 1, Math.round((tBlank - 0.15) * 10) / 10)
-  }
-
-  return { beforeLine, blankLine, lyrics: picked, continueStartSec, continueStopSec }
+  // Continue the Lyrics
+  const missing = pickMissingLine(timed, title)
+    ?? { beforeLine: clean[0], blankLine: clean[1], continueStartSec: null, continueStopSec: null }
+  return { ...missing, lyrics: picked }
 }
 
 function parseName(filename) {
