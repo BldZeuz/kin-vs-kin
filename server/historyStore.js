@@ -146,6 +146,7 @@ function cleanSavedSong(s) {
     source: typeof s.source === 'string' ? s.source.slice(0, 24) : s.kind,
     trackId: typeof s.trackId === 'string' ? s.trackId.slice(0, 24) : '',
     youtubeId: typeof s.youtubeId === 'string' ? s.youtubeId.slice(0, 16) : '',
+    r2Key: typeof s.r2Key === 'string' && /^[a-z0-9]{6,24}\.(mp3|m4a|wav|ogg|webm)$/.test(s.r2Key) ? s.r2Key : '',
     title: String(s.title).trim().slice(0, 140),
     artist: String(s.artist ?? 'Unknown Artist').trim().slice(0, 100),
     year: String(s.year ?? '').trim().slice(0, 20),

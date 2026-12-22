@@ -180,6 +180,32 @@ function safeDecode(value) {
   try { return decodeURIComponent(value) } catch { return value }
 }
 
+const MIME_TO_EXT = {
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/m4a': 'm4a',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/wave': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/webm': 'webm',
+}
+
+export function parseUploadMeta({ filename = 'song.mp3', mimeType = 'audio/mpeg', title = '', artist = '', startSec = 0 } = {}) {
+  const decodedName = safeDecode(filename)
+  const parsed = parseName(decodedName)
+  const cleanTitle = (safeDecode(title).trim() || parsed.title).slice(0, 120)
+  const cleanArtist = (safeDecode(artist).trim() || parsed.artist).slice(0, 100)
+  const rawMime = String(mimeType ?? '').split(';')[0].trim().toLowerCase()
+  const safeMime = /^audio\/[a-z0-9.+-]+$/i.test(rawMime) ? rawMime : 'audio/mpeg'
+  const extMatch = AUDIO_EXT.exec(decodedName)
+  const ext = extMatch ? extMatch[1].toLowerCase() : (MIME_TO_EXT[safeMime] ?? 'mp3')
+  const safeStart = Math.max(0, Math.min(600, Number(startSec) || 0))
+  return { title: cleanTitle, artist: cleanArtist, safeMime, ext, startSec: safeStart }
+}
+
 export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
   const uploads = new Map() // id -> { buffer, mimeType, meta }
   const itunesCache = new Map() // trackId -> previewUrl
@@ -235,24 +261,18 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
       if (oldestKey !== undefined) uploads.delete(oldestKey)
     }
     const id = `u${uploadSeq++}`
-    const decodedName = safeDecode(filename)
-    const parsed = parseName(decodedName)
-    const cleanTitle = safeDecode(title).trim() || parsed.title
-    const cleanArtist = safeDecode(artist).trim() || parsed.artist
-    const safeMime = /^audio\/[a-z0-9.+-]+$/i.test(String(mimeType ?? '').split(';')[0].trim())
-      ? String(mimeType).split(';')[0].trim()
-      : 'audio/mpeg'
+    const parsedMeta = parseUploadMeta({ filename, mimeType, title, artist, startSec })
     const meta = {
       id,
       kind: 'file',
       source: 'upload',
       uploaded: true,
-      title: cleanTitle.slice(0, 120),
-      artist: cleanArtist.slice(0, 100),
+      title: parsedMeta.title,
+      artist: parsedMeta.artist,
       year: '',
       category: String(category || 'Uploaded Audio').trim().slice(0, 60),
       hint: String(hint || '').trim().slice(0, 140),
-      startSec: Math.max(0, Math.min(600, Number(startSec) || 0)),
+      startSec: parsedMeta.startSec,
       continueStartSec: null,
       continueStopSec: null,
       beforeLine: '',
@@ -260,7 +280,7 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
       lyrics: [],
       audioUrl: `/api/song-audio/${id}`,
     }
-    uploads.set(id, { buffer, mimeType: safeMime, meta })
+    uploads.set(id, { buffer, mimeType: parsedMeta.safeMime, meta })
     return meta
   }
 

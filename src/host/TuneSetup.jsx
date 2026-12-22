@@ -36,6 +36,7 @@ const defaults = () => ({
 })
 
 const SOURCE_BADGE = {
+  r2: ['Cloud MP3', 'bg-bottle text-chalk'],
   itunes: ['iTunes 30s', 'bg-blue text-chalk'],
   upload: ['Upload', 'bg-mustard text-[#17100b]'],
   folder: ['public/songs', 'bg-mustard text-[#17100b]'],
@@ -85,6 +86,66 @@ const parsePastedLines = (text) => {
     out.push({ text: line, timeSec })
   }
   return out
+}
+
+const baseName = (filename) => String(filename ?? '').replace(/\.[^.]+$/, '').trim().toLowerCase()
+const normText = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+const wordCount = (s) => String(s ?? '').trim().split(/\s+/).filter(Boolean).length
+
+const pickFromTimedLines = (timedLines, title = '') => {
+  const timed = (Array.isArray(timedLines) ? timedLines : []).filter((x) => x?.text)
+  const clean = timed.map((x) => x.text)
+  if (clean.length < 2) {
+    return { beforeLine: '', blankLine: '', lyrics: clean.slice(0, 4), continueStartSec: null, continueStopSec: null }
+  }
+  const normTitle = normText(title)
+  const spoilerFree = (line) => !normTitle || normTitle.length < 4 || !normText(line).includes(normTitle)
+  const seen = new Set()
+  const picked = []
+  const tryAdd = (line) => {
+    const key = normText(line)
+    if (!key || seen.has(key) || picked.length >= 4) return
+    seen.add(key)
+    picked.push(line)
+  }
+  for (const line of clean) {
+    const wc = wordCount(line)
+    if (spoilerFree(line) && wc >= 3 && wc <= 14) tryAdd(line)
+  }
+  if (picked.length < 4) for (const line of clean) if (spoilerFree(line)) tryAdd(line)
+  if (picked.length < 4) for (const line of clean) tryAdd(line)
+
+  let beforeLine = ''
+  let blankLine = ''
+  let pickIdx = 0
+  const startIdx = clean.length >= 6 ? 2 : 0
+  for (let i = startIdx; i < clean.length - 1; i++) {
+    const wc = wordCount(clean[i + 1])
+    if (wc >= 3 && wc <= 10 && normText(clean[i]) !== normText(clean[i + 1])) {
+      beforeLine = clean[i]
+      blankLine = clean[i + 1]
+      pickIdx = i
+      break
+    }
+  }
+  if (!beforeLine) {
+    beforeLine = clean[0]
+    blankLine = clean[1]
+    pickIdx = 0
+  }
+  let continueStartSec = null
+  let continueStopSec = null
+  const tBefore = timed[pickIdx]?.timeSec
+  const tBlank = timed[pickIdx + 1]?.timeSec
+  if (tBefore != null && tBlank != null && tBlank > tBefore) {
+    const prevTime = timed[pickIdx - 1]?.timeSec
+    const leadSec = prevTime != null && prevTime < tBefore && (tBefore - prevTime) <= 8
+      ? prevTime
+      : Math.max(0, tBefore - 2.5)
+    continueStartSec = Math.round(leadSec * 10) / 10
+    continueStopSec = Math.max(continueStartSec + 1, Math.round((tBlank - 0.15) * 10) / 10)
+  }
+  return { beforeLine, blankLine, lyrics: picked, continueStartSec, continueStopSec }
 }
 
 function LyricsEditor({ song, onFetch, onSave, onClose }) {
@@ -389,6 +450,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const [diskSongs, setDiskSongs] = useState([]) // folder + session uploads
   const [savedSongs, setSavedSongs] = useState(readLocalSaved) // persistent (Firestore + localStorage)
   const [savedCloud, setSavedCloud] = useState(false)
+  const [cloudAudio, setCloudAudio] = useState({ enabled: false, bucket: null })
 
   // Search tab state
   const [query, setQuery] = useState('')
@@ -424,7 +486,10 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     const headers = { 'x-host-code': code }
     fetch('/api/songs', { headers })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setDiskSongs(Array.isArray(d?.songs) ? d.songs : []))
+      .then((d) => {
+        setDiskSongs(Array.isArray(d?.songs) ? d.songs : [])
+        if (d) setCloudAudio({ enabled: Boolean(d.cloudAudio), bucket: d.r2Bucket || null })
+      })
       .catch(() => {})
     fetch('/api/saved-songs', { headers })
       .then((r) => (r.ok ? r.json() : null))
@@ -557,12 +622,24 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   }
 
   const uploadFiles = async (fileList) => {
-    const files = [...(fileList ?? [])].filter((f) => f && f.size > 0)
-    if (!files.length || !code) return
+    const all = [...(fileList ?? [])].filter((f) => f && f.size > 0)
+    if (!all.length || !code) return
+    const lyricMap = new Map()
+    const audioFiles = []
+    for (const file of all) {
+      if (/\.(lrc|txt)$/i.test(file.name)) lyricMap.set(baseName(file.name), file)
+      else audioFiles.push(file)
+    }
+    if (!audioFiles.length) {
+      setUploadMsg('Drop an audio file (.mp3 / .m4a / .wav) along with your .lrc / .txt lyrics file (same filename).')
+      return
+    }
     setUploading(true)
     setUploadMsg('')
     let added = 0
-    for (const file of files) {
+    let paired = 0
+    let savedToR2 = 0
+    for (const file of audioFiles) {
       if (file.size > 15 * 1024 * 1024) {
         setUploadMsg(`Skipped ${file.name} (over 15 MB).`)
         continue
@@ -578,29 +655,69 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
           },
           body: await file.arrayBuffer(),
         })
-        if (res.ok) {
-          const data = await res.json()
-          if (data?.song) {
-            setDiskSongs((prev) => [...prev, data.song])
-            added++
-            // Auto-fetch lyrics in background for uploaded songs
-            fetchLyricsFor(data.song.title, data.song.artist).then((lyr) => {
-              if (!lyr?.found) return
-              updateSavedOrUpload({
-                ...data.song,
-                beforeLine: lyr.beforeLine,
-                blankLine: lyr.blankLine,
-                lyrics: lyr.lyrics,
-                continueStartSec: lyr.continueStartSec ?? null,
-                continueStopSec: lyr.continueStopSec ?? null,
-              })
-            })
+        if (!res.ok) {
+          const err = await res.json().catch(() => null)
+          setUploadMsg(err?.error || `Failed to upload ${file.name}.`)
+          continue
+        }
+        const data = await res.json()
+        if (!data?.song) continue
+        const isPersistent = Boolean(data.persistent)
+        added++
+        if (isPersistent) savedToR2++
+
+        const lyricFile = lyricMap.get(baseName(file.name))
+        if (lyricFile) {
+          const rawLyrics = await lyricFile.text().catch(() => '')
+          const timed = parsePastedLines(rawLyrics)
+          const picked = pickFromTimedLines(timed, data.song.title)
+          const merged = { ...data.song, ...picked }
+          paired++
+          if (isPersistent) {
+            await saveSongPersistent(merged)
+          } else {
+            setDiskSongs((prev) => [...prev, merged])
+            updateSavedOrUpload(merged)
           }
+        } else if (isPersistent) {
+          setSavedSongs((prev) => {
+            const next = [data.song, ...prev.filter((x) => x.id !== data.song.id)]
+            writeLocalSaved(next)
+            return next
+          })
+          fetchLyricsFor(data.song.title, data.song.artist).then((lyr) => {
+            if (!lyr?.found) return
+            saveSongPersistent({
+              ...data.song,
+              beforeLine: lyr.beforeLine,
+              blankLine: lyr.blankLine,
+              lyrics: lyr.lyrics,
+              continueStartSec: lyr.continueStartSec ?? null,
+              continueStopSec: lyr.continueStopSec ?? null,
+            })
+          })
+        } else {
+          setDiskSongs((prev) => [...prev, data.song])
+          fetchLyricsFor(data.song.title, data.song.artist).then((lyr) => {
+            if (!lyr?.found) return
+            updateSavedOrUpload({
+              ...data.song,
+              beforeLine: lyr.beforeLine,
+              blankLine: lyr.blankLine,
+              lyrics: lyr.lyrics,
+              continueStartSec: lyr.continueStartSec ?? null,
+              continueStopSec: lyr.continueStopSec ?? null,
+            })
+          })
         }
       } catch { /* continue */ }
     }
     setUploading(false)
-    if (added > 0) setUploadMsg(`Uploaded ${added} audio file${added > 1 ? 's' : ''}! Auto-fetching lyrics in the background.`)
+    if (added > 0) {
+      const dest = savedToR2 > 0 ? ' to Cloudflare R2 (permanent)' : ' (this session)'
+      const lyrNote = paired > 0 ? ` · ${paired} paired with .lrc/.txt lyrics!` : ' · auto-fetching lyrics in the background.'
+      setUploadMsg(`Uploaded ${added} audio file${added > 1 ? 's' : ''}${dest}${lyrNote}`)
+    }
   }
 
   const fetchYt = async () => {
@@ -840,6 +957,11 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
             {/* Tab 2: Drag & Drop Upload */}
             {tab === 'upload' && (
               <div className="mt-3 space-y-3">
+                <div className={`border-2 border-bark px-3 py-1.5 text-xs font-bold ${cloudAudio.enabled ? 'bg-bottle text-chalk' : 'bg-mustard/40 text-[#17100b]'}`}>
+                  {cloudAudio.enabled
+                    ? `Cloudflare R2 connected (${cloudAudio.bucket}) — uploaded MP3s stay saved permanently!`
+                    : 'Session-only uploads (clears on server restart). Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY on Render for permanent Cloudflare R2 storage.'}
+                </div>
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
                   onDragLeave={() => setDragOver(false)}
@@ -847,9 +969,9 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                   onClick={() => fileInput.current?.click()}
                   className={`flex cursor-pointer flex-col items-center justify-center border-4 border-dashed border-bark px-4 py-7 text-center transition-colors ${dragOver ? 'bg-mustard/50' : 'bg-chalk hover:bg-mustard/25'}`}
                 >
-                  <input ref={fileInput} type="file" accept="audio/*" multiple className="hidden" onChange={(e) => uploadFiles(e.target.files)} />
-                  <p className="text-lg font-extrabold">{uploading ? 'Uploading…' : 'Drop MP3 / M4A / WAV files here, or click to browse'}</p>
-                  <p className="mt-1 text-xs text-bark/75">Name files like <b>Artist - Song Title.mp3</b> for auto-labeling. Max 15 MB per file. Works with Reverse Clip!</p>
+                  <input ref={fileInput} type="file" accept="audio/*,.lrc,.txt" multiple className="hidden" onChange={(e) => uploadFiles(e.target.files)} />
+                  <p className="text-lg font-extrabold">{uploading ? 'Uploading…' : 'Drop MP3 / M4A / WAV (+ optional .lrc / .txt) files here'}</p>
+                  <p className="mt-1 text-xs text-bark/75">Name files like <b>Artist - Song Title.mp3</b> + matching <b>.lrc</b> for instant auto-aligned timestamps! Max 15 MB per file.</p>
                 </div>
                 <div className="flex items-center gap-3 text-sm font-bold">
                   <label>Default start second (skip intro):

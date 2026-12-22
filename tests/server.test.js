@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { createServer } from '../server/app.js'
 import { createHistoryStore, parseFirebaseCredentials } from '../server/historyStore.js'
+import { createR2Store, parseR2Config, r2KeyFromId, signR2Request } from '../server/r2Store.js'
 import { autoPickLyrics, cleanLyricLines, createSongLibrary, isSafeAppleAudioUrl, parseTimedLyrics, parseYoutubeId } from '../server/songs.js'
 import { createJudge, validItems } from '../server/judge.js'
 import { buzzCodeFor, resolveHostCode } from '../server/hostCode.js'
@@ -511,6 +512,121 @@ describe('custom songs library endpoint', () => {
       continueStartSec: 12.2,
       continueStopSec: 18.8,
     })
+
+    app.relay.close()
+    app.server.close()
+  })
+})
+
+describe('cloudflare r2 audio store & routes', () => {
+  const r2Config = {
+    accountId: 'acc123456',
+    accessKeyId: 'KEYID',
+    secretAccessKey: 'SECRETKEY',
+    bucket: 'block-party-songs',
+  }
+
+  it('parses env config, validates opaque r2 ids, and generates AWS SigV4 headers', () => {
+    expect(parseR2Config({})).toBe(null)
+    expect(parseR2Config({
+      R2_ACCOUNT_ID: 'acc123456',
+      R2_ACCESS_KEY_ID: 'KEYID',
+      R2_SECRET_ACCESS_KEY: 'SECRETKEY',
+    })).toEqual(r2Config)
+    expect(r2KeyFromId('r2-abc123def456-mp3')).toBe('abc123def456.mp3')
+    expect(r2KeyFromId('r2-../evil-mp3')).toBe(null)
+    expect(r2KeyFromId('f0')).toBe(null)
+
+    const signed = signR2Request({
+      method: 'PUT',
+      url: 'https://acc123456.r2.cloudflarestorage.com/block-party-songs/abc123def456.mp3',
+      headers: { 'content-type': 'audio/mpeg' },
+      payloadHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      accessKeyId: 'KEYID',
+      secretAccessKey: 'SECRETKEY',
+      now: new Date('2026-12-22T00:00:00.000Z'),
+    })
+    expect(signed['x-amz-date']).toBe('20261222T000000Z')
+    expect(signed['content-type']).toBe('audio/mpeg')
+    expect(signed.authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=KEYID\/20261222\/auto\/s3\/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/)
+  })
+
+  it('uploads to R2, saves metadata, streams 200/206 Range audio, and deletes from R2', async () => {
+    const objects = new Map()
+    const fetchImpl = vi.fn(async (url, opts = {}) => {
+      if (opts.method === 'PUT') {
+        objects.set(url, { body: Buffer.from(opts.body), contentType: opts.headers['content-type'] })
+        return { ok: true, status: 200 }
+      }
+      if (opts.method === 'DELETE') {
+        objects.delete(url)
+        return { ok: true, status: 204 }
+      }
+      const item = objects.get(url)
+      if (!item) return { ok: false, status: 404 }
+      const range = opts.headers?.range
+      if (range === 'bytes=0-3') {
+        const slice = item.body.subarray(0, 4)
+        return {
+          ok: true,
+          status: 206,
+          headers: new Headers({ 'content-type': item.contentType, 'content-range': `bytes 0-3/${item.body.length}` }),
+          arrayBuffer: async () => slice,
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': item.contentType }),
+        arrayBuffer: async () => item.body,
+      }
+    })
+
+    // Direct store smoke test
+    const direct = createR2Store({ config: r2Config, fetchImpl })
+    expect(direct.enabled).toBe(true)
+    expect((await direct.put('bad/key.mp3', Buffer.from('x'))).ok).toBe(false)
+
+    const app = createServer({ hostCode: 'GOOD22', r2Config, fetchImpl })
+    await new Promise((r) => app.server.listen(0, '127.0.0.1', r))
+    const base = `http://127.0.0.1:${app.server.address().port}`
+    const auth = { 'x-host-code': 'GOOD22' }
+
+    const info = await (await fetch(`${base}/api/info`, { headers: auth })).json()
+    expect(info.cloudAudio).toBe(true)
+    expect(info.r2Bucket).toBe('block-party-songs')
+
+    const songsList = await (await fetch(`${base}/api/songs`, { headers: auth })).json()
+    expect(songsList.cloudAudio).toBe(true)
+
+    const upRes = await fetch(`${base}/api/songs/upload`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'audio/mpeg', 'x-song-filename': encodeURIComponent('Eraserheads - Magasin.mp3'), 'x-song-start': '5' },
+      body: Buffer.from('r2-mp3-payload'),
+    })
+    expect(upRes.status).toBe(201)
+    const up = await upRes.json()
+    expect(up.persistent).toBe(true)
+    expect(up.song).toMatchObject({ source: 'r2', title: 'Magasin', artist: 'Eraserheads', startSec: 5 })
+    expect(up.song.id).toMatch(/^r2-[a-z0-9]+-mp3$/)
+    expect(objects.size).toBe(1)
+
+    const saved = await (await fetch(`${base}/api/saved-songs`, { headers: auth })).json()
+    expect(saved.songs.some((s) => s.id === up.song.id)).toBe(true)
+
+    const full = await fetch(`${base}${up.song.audioUrl}`)
+    expect(full.status).toBe(200)
+    expect(full.headers.get('accept-ranges')).toBe('bytes')
+    expect(await full.text()).toBe('r2-mp3-payload')
+
+    const partial = await fetch(`${base}${up.song.audioUrl}`, { headers: { range: 'bytes=0-3' } })
+    expect(partial.status).toBe(206)
+    expect(partial.headers.get('content-range')).toBe('bytes 0-3/14')
+    expect(await partial.text()).toBe('r2-m')
+
+    await fetch(`${base}/api/saved-songs/${up.song.id}`, { method: 'DELETE', headers: auth })
+    expect(objects.size).toBe(0)
+    expect((await fetch(`${base}${up.song.audioUrl}`)).status).toBe(404)
 
     app.relay.close()
     app.server.close()

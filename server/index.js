@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer, lanAddresses } from './app.js'
 import { parseFirebaseCredentials } from './historyStore.js'
+import { parseR2Config } from './r2Store.js'
 import { resolveHostCode } from './hostCode.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -22,6 +23,7 @@ try {
 }
 
 const firebaseCredentials = parseFirebaseCredentials(process.env)
+const r2Config = parseR2Config(process.env)
 
 const { app, server } = createServer({
   hostCode,
@@ -32,6 +34,7 @@ const { app, server } = createServer({
   soundsDir: path.join(root, 'public', 'sounds'),
   songsDir: path.join(root, 'public', 'songs'),
   firebaseCredentials,
+  r2Config,
 })
 
 if (dev) {
@@ -57,6 +60,7 @@ server.listen(port, () => {
   if (hosted) {
     console.log(`  Host: ${publicUrl}/host\n  TV:   ${publicUrl}/board`)
     console.log(`  Cloud history: ${firebaseCredentials ? `on (Firebase ${firebaseCredentials.projectId})` : 'off (local browser only)'}`)
+    console.log(`  Cloud audio (R2): ${r2Config ? `on (${r2Config.bucket})` : 'off (uploads stay in memory until restart)'}`)
     // A code the owner chose stays out of the logs.
     if (!process.env.HOST_CODE?.trim()) console.log(`  Temporary host code: ${hostCode} (set HOST_CODE to keep one)`)
     return
@@ -66,5 +70,6 @@ server.listen(port, () => {
   lanAddresses().forEach((ip) => console.log(`  TV on Wi-Fi: http://${ip}:${port}/board`))
   console.log(`  Host code for another device: ${hostCode}`)
   console.log(`  AI judging:    ${process.env.GROQ_API_KEY?.trim() ? 'on' : 'off (add GROQ_API_KEY to .env)'}`)
-  console.log(`  Cloud history: ${firebaseCredentials ? `on (Firebase ${firebaseCredentials.projectId})` : 'off (local browser only)'}\n`)
+  console.log(`  Cloud history: ${firebaseCredentials ? `on (Firebase ${firebaseCredentials.projectId})` : 'off (local browser only)'}`)
+  console.log(`  Cloud audio (R2): ${r2Config ? `on (${r2Config.bucket})` : 'off (uploads stay in memory until restart)'}\n`)
 })

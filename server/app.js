@@ -1,11 +1,13 @@
 import express from 'express'
+import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import { createJudge, validItems } from './judge.js'
 import { createHistoryStore, HISTORY_GAMES, validHistoryPatch, validSavedSong } from './historyStore.js'
+import { createR2Store, r2KeyFromId } from './r2Store.js'
 import { createRelay } from './relay.js'
-import { createSongLibrary, isSafeAppleAudioUrl } from './songs.js'
+import { createSongLibrary, isSafeAppleAudioUrl, parseUploadMeta } from './songs.js'
 import { buzzCodeFor, sameCode } from './hostCode.js'
 
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
@@ -30,12 +32,13 @@ function listCustomSounds(dir) {
   return files
 }
 
-export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, fetchImpl, timeoutMs, soundsDir, songsDir, songLibrary, firebaseCredentials, historyStore }) {
+export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, fetchImpl, timeoutMs, soundsDir, songsDir, songLibrary, firebaseCredentials, historyStore, r2Config, r2Store }) {
   const app = express()
   const server = http.createServer(app)
   const buzzCode = buzzCodeFor(hostCode)
   const judge = createJudge({ apiKey, model, fetchImpl, timeoutMs })
   const store = historyStore ?? createHistoryStore({ credentials: firebaseCredentials, fetchImpl })
+  const r2 = r2Store ?? createR2Store({ config: r2Config, fetchImpl })
   const songs = songLibrary ?? createSongLibrary(songsDir, { fetchImpl })
   const relay = createRelay(server, { hostCode, buzzCode })
   app.disable('x-powered-by')
@@ -67,6 +70,8 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
       buzzCode,
       cloudHistory: store.enabled,
       firebaseProject: store.enabled ? store.projectId : null,
+      cloudAudio: r2.enabled,
+      r2Bucket: r2.enabled ? r2.bucket : null,
       boards: sites.map((s) => `${s}/board`),
       buzzers: sites.map((s) => `${s}/buzz`),
     })
@@ -89,7 +94,7 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
     res.json(await judge(req.body.items))
   })
   app.get('/api/songs', hostOnly, (_req, res) => {
-    res.json({ songs: songs.list() })
+    res.json({ songs: songs.list(), cloudAudio: r2.enabled, r2Bucket: r2.enabled ? r2.bucket : null })
   })
   app.get('/api/songs/search', hostOnly, async (req, res) => {
     const q = String(req.query.q ?? '').trim()
@@ -111,7 +116,44 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
     if (!title) return res.status(400).json({ error: 'Song title is required.' })
     res.json(await songs.lookupLyrics({ title, artist }))
   })
-  app.post('/api/songs/upload', hostOnly, express.raw({ type: '*/*', limit: '15mb' }), (req, res) => {
+  app.post('/api/songs/upload', hostOnly, express.raw({ type: '*/*', limit: '15mb' }), async (req, res) => {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ error: 'Empty or invalid audio file.' })
+    }
+    if (r2.enabled) {
+      const meta = parseUploadMeta({
+        filename: req.get('x-song-filename') || 'song.mp3',
+        mimeType: req.get('content-type') || 'audio/mpeg',
+        title: req.get('x-song-title') || '',
+        artist: req.get('x-song-artist') || '',
+        startSec: req.get('x-song-start') || 0,
+      })
+      const token = `${Date.now().toString(36)}${randomBytes(4).toString('hex')}`
+      const id = `r2-${token}-${meta.ext}`
+      const r2Key = `${token}.${meta.ext}`
+      const putRes = await r2.put(r2Key, req.body, meta.safeMime)
+      if (!putRes.ok) return res.status(502).json({ error: 'Cloud audio upload failed.' })
+      const song = {
+        id,
+        kind: 'file',
+        source: 'r2',
+        r2Key,
+        title: meta.title,
+        artist: meta.artist,
+        year: '',
+        category: 'My MP3s',
+        hint: '',
+        startSec: meta.startSec,
+        continueStartSec: null,
+        continueStopSec: null,
+        beforeLine: '',
+        blankLine: '',
+        lyrics: [],
+        audioUrl: `/api/song-audio/${id}`,
+      }
+      const saved = await store.saveSong(song)
+      return res.status(201).json({ song: saved.song ?? song, persistent: true, cloud: saved.cloud })
+    }
     const song = songs.addUpload({
       filename: req.get('x-song-filename') || 'song.mp3',
       mimeType: req.get('content-type') || 'audio/mpeg',
@@ -121,7 +163,7 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
       startSec: req.get('x-song-start') || 0,
     })
     if (!song) return res.status(400).json({ error: 'Empty or invalid audio file.' })
-    res.status(201).json({ song })
+    res.status(201).json({ song, persistent: false })
   })
   app.patch('/api/songs/upload/:id', hostOnly, (req, res) => {
     const song = songs.updateUpload(req.params.id, req.body)
@@ -140,10 +182,23 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
     res.json(await store.saveSong(req.body))
   })
   app.delete('/api/saved-songs/:id', hostOnly, async (req, res) => {
+    const r2Key = r2KeyFromId(req.params.id)
+    if (r2Key && r2.enabled) await r2.remove(r2Key).catch(() => {})
     res.json(await store.deleteSong(req.params.id))
   })
   app.get('/api/song-audio/:id', async (req, res) => {
     const id = String(req.params.id)
+    const r2Key = r2KeyFromId(id)
+    if (r2Key) {
+      if (!r2.enabled) return res.status(404).end()
+      const out = await r2.get(r2Key, { range: req.headers.range })
+      if (!out.ok) return res.status(out.status === 404 ? 404 : 502).end()
+      res.set('Cache-Control', 'private, max-age=3600')
+      res.set('Content-Type', out.contentType)
+      res.set('Accept-Ranges', 'bytes')
+      if (out.contentRange) res.set('Content-Range', out.contentRange)
+      return res.status(out.status).send(out.buffer)
+    }
     if (/^u\d+$/.test(id)) {
       const up = songs.getUpload(id)
       if (!up) return res.status(404).end()
