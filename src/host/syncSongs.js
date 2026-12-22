@@ -1,7 +1,10 @@
 import { lyricCut } from '../game/lyricSync.js'
 
+export const hasLyrics = (song) => Boolean(song.beforeLine && song.blankLine) || (Array.isArray(song.lyrics) && song.lyrics.length >= 2)
+
 // Songs with sound that cannot yet stop by themselves before the missing line.
-export const needsSync = (song) => ['file', 'youtube'].includes(song.kind) && !lyricCut(song)
+// Songs without lyrics are meant for the other mini-games, so they are left alone.
+export const needsSync = (song) => ['file', 'youtube'].includes(song.kind) && hasLyrics(song) && !lyricCut(song)
 
 const WHY = {
   'no-key': 'Syncing Apple clips needs GROQ_API_KEY on the server.',

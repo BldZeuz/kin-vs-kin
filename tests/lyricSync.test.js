@@ -3,7 +3,7 @@ import { createClipSync } from '../server/clipSync.js'
 import { isEligibleForMode } from '../src/data/tuneSongs.js'
 import { initialState, reduce } from '../src/game/engine.js'
 import { lyricCut, pickMissingLine, syncClip } from '../src/game/lyricSync.js'
-import { syncSongs } from '../src/host/syncSongs.js'
+import { needsSync, syncSongs } from '../src/host/syncSongs.js'
 
 const run = (s, ...as) => as.reduce((acc, a) => reduce(acc, { now: 0, ...a }), s)
 
@@ -97,6 +97,15 @@ describe('Continue the Lyrics follows the music', () => {
     expect(await createClipSync({ fetchImpl })(ask)).toEqual({ ok: false, reason: 'no-key' })
     expect(await createClipSync({ apiKey: 'k', fetchImpl: async () => ({ ok: false, status: 429 }) })(ask)).toEqual({ ok: false, reason: 'limit' })
     expect(await createClipSync({ apiKey: 'k', fetchImpl })({ ...ask, lines: [] })).toEqual({ ok: false, reason: 'no-lyrics' })
+  })
+
+  it('only offers to sync songs that have lyrics', () => {
+    const apple = { ...song, source: 'itunes' }
+    expect(needsSync(apple)).toBe(true)
+    expect(needsSync({ ...apple, beforeLine: '', blankLine: '', lyrics: [] })).toBe(false)
+    expect(needsSync({ kind: 'youtube', title: 'Buzz-in only' })).toBe(false)
+    expect(needsSync({ ...apple, cutChecked: true })).toBe(false)
+    expect(needsSync(song)).toBe(false)
   })
 
   it('saves synced songs and lists the ones with no match', async () => {

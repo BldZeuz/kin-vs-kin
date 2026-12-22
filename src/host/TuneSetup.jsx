@@ -6,7 +6,7 @@ import { lyricCut, pickMissingLine } from '../game/lyricSync.js'
 import { getUsed, resetGameHistory, subscribeHistory } from './history.js'
 import { deleteSavedSong, extractYoutubeLinks, forgetMissing, loadSavedSongs, readLocalSaved, readMissing, restoreMissing, saveSong } from './savedSongs.js'
 import { SongIdeas } from './SongIdeas.jsx'
-import { needsSync, syncSongs } from './syncSongs.js'
+import { hasLyrics, needsSync, syncSongs } from './syncSongs.js'
 import { Btn, NumberField } from './ui.jsx'
 
 const COLORS = Object.keys(FAMILY_COLORS)
@@ -1112,14 +1112,13 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                 <ul className="max-h-96 divide-y-2 divide-bark/15 overflow-auto border-2 border-bark bg-chalk">
                   {mySongs.map((s) => {
                     const [badgeLabel, badgeCls] = SOURCE_BADGE[s.source] ?? SOURCE_BADGE[s.kind] ?? ['Song', 'bg-bark text-chalk']
-                    const hasLyrics = Boolean(s.beforeLine && s.blankLine) || (Array.isArray(s.lyrics) && s.lyrics.length >= 2)
                     return (
                       <li key={s.id} className="px-3 py-1.5 text-sm">
                         <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                           <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${badgeCls}`}>{badgeLabel}</span>
                           <span className="order-first min-w-0 basis-full truncate sm:order-none sm:flex-1 sm:basis-0"><b>{s.title}</b> — {s.artist}</span>
-                          <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold ${hasLyrics ? 'bg-bottle text-chalk' : 'bg-white text-bark/65'}`}>
-                            {hasLyrics ? '✓ Lyrics' : 'No lyrics'}
+                          <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold ${hasLyrics(s) ? 'bg-bottle text-chalk' : 'bg-white text-bark/65'}`}>
+                            {hasLyrics(s) ? '✓ Lyrics' : 'No lyrics'}
                           </span>
                           {lyricCut(s) && (
                             <span className="shrink-0 border border-bark bg-mustard/60 px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums">
