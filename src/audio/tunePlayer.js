@@ -43,7 +43,8 @@ function loadYouTubeApi() {
   return ytApiPromise
 }
 
-// The clip is timed from the moment it is heard, so loading does not eat into it.
+// YouTube may start a little before the second we asked for, so the clip ends when
+// the video reaches the right place, not after a fixed time.
 function onYouTubeState({ data, target }) {
   if (data !== 1) return
   if (ytClip?.token !== playToken) {
@@ -51,10 +52,23 @@ function onYouTubeState({ data, target }) {
     return
   }
   if (!ytClip.durationSec || ytStopTimer) return
-  ytStopTimer = setTimeout(() => {
+  const end = ytClip.startSec + ytClip.durationSec
+  const began = performance.now()
+  let seen = null // the last position YouTube reported, and when
+  const watch = () => {
+    const now = performance.now()
+    const at = target.getCurrentTime?.()
+    if (Number.isFinite(at) && at !== seen?.at && at > ytClip.startSec - 6 && at < end + 3) seen = { at, now }
+    const position = seen ? seen.at + (now - seen.now) / 1000 : ytClip.startSec + (now - began) / 1000
+    const left = (end - position) * 1000
+    if (left > 15) {
+      ytStopTimer = setTimeout(watch, Math.min(left, 100))
+      return
+    }
     ytClip = null
     target.pauseVideo()
-  }, Math.round(ytClip.durationSec * 1000))
+  }
+  watch()
 }
 
 function ensureYouTubePlayer() {
@@ -190,7 +204,7 @@ export async function playTune(playback) {
     try {
       const player = await ensureYouTubePlayer()
       if (myToken !== playToken) return
-      ytClip = { token: myToken, durationSec: playback.durationSec }
+      ytClip = { token: myToken, startSec: Math.max(0, Number(playback.startSec) || 0), durationSec: playback.durationSec }
       player.setVolume(100)
       player.loadVideoById({ videoId: playback.youtubeId, startSeconds: Math.max(0, Number(playback.startSec) || 0) })
     } catch { /* ignore YT embed failures */ }

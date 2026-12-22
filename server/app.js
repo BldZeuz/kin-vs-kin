@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
+import { createClipSync } from './clipSync.js'
 import { createJudge, validItems } from './judge.js'
 import { createHistoryStore, HISTORY_GAMES, validHistoryPatch, validSavedSong } from './historyStore.js'
 import { createR2Store, r2KeyFromId } from './r2Store.js'
@@ -37,6 +38,7 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
   const server = http.createServer(app)
   const buzzCode = buzzCodeFor(hostCode)
   const judge = createJudge({ apiKey, model, fetchImpl, timeoutMs })
+  const syncClip = createClipSync({ apiKey, fetchImpl })
   const store = historyStore ?? createHistoryStore({ credentials: firebaseCredentials, fetchImpl })
   const r2 = r2Store ?? createR2Store({ config: r2Config, fetchImpl })
   const songs = songLibrary ?? createSongLibrary(songsDir, { fetchImpl })
@@ -122,6 +124,16 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
     const artist = String(req.query.artist ?? '').trim()
     if (!title) return res.status(400).json({ error: 'Song title is required.' })
     res.json(await songs.lookupLyrics({ title, artist }))
+  })
+  app.post('/api/songs/sync', hostOnly, async (req, res) => {
+    const { id, title, artist = '' } = req.body ?? {}
+    const track = /^itunes-(\d{4,15})$/.exec(id)?.[1]
+    if (!track || typeof title !== 'string' || !title.trim() || typeof artist !== 'string') return res.status(400).json({ ok: false, reason: 'bad-request' })
+    if (!apiKey) return res.json({ ok: false, reason: 'no-key' })
+    const [url, lyrics] = await Promise.all([songs.resolveItunesAudio(track), songs.lookupLyrics({ title, artist })])
+    const clip = url && isSafeAppleAudioUrl(url) ? await (fetchImpl ?? fetch)(url).catch(() => null) : null
+    const audio = clip?.ok ? await clip.arrayBuffer().catch(() => null) : null
+    res.json(await syncClip({ audio, title, artist, lines: lyrics.timedLines }))
   })
   app.post('/api/songs/upload', hostOnly, express.raw({ type: '*/*', limit: '15mb' }), async (req, res) => {
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {

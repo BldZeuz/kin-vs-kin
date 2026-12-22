@@ -148,6 +148,7 @@ function cleanSavedSong(s) {
     startSec: Math.max(0, Math.min(3600, Math.round(Number(s.startSec) || 0))),
     continueStartSec: cleanCutSec(s.continueStartSec),
     continueStopSec: cleanCutSec(s.continueStopSec),
+    cutChecked: s.cutChecked === true,
     beforeLine: String(s.beforeLine ?? '').trim().slice(0, 200),
     blankLine: String(s.blankLine ?? '').trim().slice(0, 200),
     lyrics: Array.isArray(s.lyrics) ? s.lyrics.map((l) => String(l).trim().slice(0, 180)).filter(Boolean).slice(0, 12) : [],

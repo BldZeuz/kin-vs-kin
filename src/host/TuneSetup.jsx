@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Person } from '../art/Person.jsx'
 import { FAMILY_COLORS } from '../components/palette.js'
 import { BUILT_IN_SONGS, drawTuneDeck, freshSongs, songKey, TUNE_HISTORY, TUNE_MODES } from '../data/tuneSongs.js'
+import { lyricCut, pickMissingLine } from '../game/lyricSync.js'
 import { getUsed, resetGameHistory, subscribeHistory } from './history.js'
 import { deleteSavedSong, extractYoutubeLinks, forgetMissing, loadSavedSongs, readLocalSaved, readMissing, restoreMissing, saveSong } from './savedSongs.js'
 import { SongIdeas } from './SongIdeas.jsx'
+import { needsSync, syncSongs } from './syncSongs.js'
 import { Btn, NumberField } from './ui.jsx'
 
 const COLORS = Object.keys(FAMILY_COLORS)
@@ -106,37 +108,9 @@ const pickFromTimedLines = (timedLines, title = '') => {
   if (picked.length < 4) for (const line of clean) if (spoilerFree(line)) tryAdd(line)
   if (picked.length < 4) for (const line of clean) tryAdd(line)
 
-  let beforeLine = ''
-  let blankLine = ''
-  let pickIdx = 0
-  const startIdx = clean.length >= 6 ? 2 : 0
-  for (let i = startIdx; i < clean.length - 1; i++) {
-    const wc = wordCount(clean[i + 1])
-    if (wc >= 3 && wc <= 10 && normText(clean[i]) !== normText(clean[i + 1])) {
-      beforeLine = clean[i]
-      blankLine = clean[i + 1]
-      pickIdx = i
-      break
-    }
-  }
-  if (!beforeLine) {
-    beforeLine = clean[0]
-    blankLine = clean[1]
-    pickIdx = 0
-  }
-  let continueStartSec = null
-  let continueStopSec = null
-  const tBefore = timed[pickIdx]?.timeSec
-  const tBlank = timed[pickIdx + 1]?.timeSec
-  if (tBefore != null && tBlank != null && tBlank > tBefore) {
-    const prevTime = timed[pickIdx - 1]?.timeSec
-    const leadSec = prevTime != null && prevTime < tBefore && (tBefore - prevTime) <= 8
-      ? prevTime
-      : Math.max(0, tBefore - 2.5)
-    continueStartSec = Math.round(leadSec * 10) / 10
-    continueStopSec = Math.max(continueStartSec + 1, Math.round((tBlank - 0.15) * 10) / 10)
-  }
-  return { beforeLine, blankLine, lyrics: picked, continueStartSec, continueStopSec }
+  const missing = pickMissingLine(timed, title)
+    ?? { beforeLine: clean[0], blankLine: clean[1], continueStartSec: null, continueStopSec: null }
+  return { ...missing, lyrics: picked }
 }
 
 function LyricsEditor({ song, onFetch, onSave, onClose }) {
@@ -147,8 +121,8 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
   const [beforeLine, setBeforeLine] = useState(song.beforeLine || '')
   const [blankLine, setBlankLine] = useState(song.blankLine || '')
   const [guessLines, setGuessLines] = useState(Array.isArray(song.lyrics) ? song.lyrics : [])
-  const [cutStart, setCutStart] = useState(song.continueStartSec != null ? String(song.continueStartSec) : '')
-  const [cutStop, setCutStop] = useState(song.continueStopSec != null ? String(song.continueStopSec) : '')
+  const [cutStart, setCutStart] = useState(lyricCut(song) ? String(song.continueStartSec ?? 0) : '')
+  const [cutStop, setCutStop] = useState(lyricCut(song) ? String(song.continueStopSec) : '')
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -266,12 +240,12 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
     if (!guessLines.length) setGuessLines(data.lyrics ?? [])
     let note = ''
     if (cutStart === '' && cutStop === '' && data.continueStopSec != null) {
-      if (!isItunes || data.continueStopSec <= 29) {
+      if (!isItunes) {
         setCutStart(String(data.continueStartSec ?? 0))
         setCutStop(String(data.continueStopSec))
         note = ` Auto-cut: ${fmtSec(data.continueStartSec ?? 0)} → ${fmtSec(data.continueStopSec)}.`
       } else {
-        note = ' iTunes uses a 30s preview clip — tap Start/Stop on the preview below to align!'
+        note = ' Apple’s clip starts mid-song: play it below and press Stop where the missing line begins.'
       }
     }
     setMsg(`Found ${incoming.length} ${data.synced ? 'timestamped ' : ''}lines via ${data.source}.${note}`)
@@ -290,12 +264,12 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
         : Math.max(0, item.timeSec - 2.5)
       const s = Math.round(leadSec * 10) / 10
       const e = Math.max(s + 1, Math.round((next.timeSec - 0.15) * 10) / 10)
-      if (!isItunes || e <= 29) {
+      if (!isItunes) {
         setCutStart(String(s))
         setCutStop(String(e))
         setMsg(`Aligned to ${fmtSec(s)} → ${fmtSec(e)} (stops right before the blank line).`)
       } else {
-        setMsg(`Line is at ${fmtSec(item.timeSec)}, past the 30s iTunes preview. Use the preview scrubber below to set exact cut times.`)
+        setMsg('Line chosen. Now play the clip below and press Stop where the missing line begins.')
       }
     }
   }
@@ -318,6 +292,7 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
       lyrics: guessLines.map((l) => l.trim()).filter(Boolean),
       continueStartSec: parseCut(cutStart),
       continueStopSec: parseCut(cutStop),
+      cutChecked: parseCut(cutStop) != null,
     })
     onClose()
   }
@@ -494,6 +469,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   // Custom tab state
   const [draft, setDraft] = useState(blankCustom)
   const [saveErr, setSaveErr] = useState('')
+  const [sync, setSync] = useState(null) // { at, of } while working, then { done, failed, stopped }
 
   // Played songs, re-read whenever the history changes
   const [, setTick] = useState(0)
@@ -613,22 +589,22 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
           }),
         }).catch(() => {})
       }
-      return
+      return true
     }
-    saveSongPersistent(updated)
+    return saveSongPersistent(updated)
   }
 
   const withAppleLyrics = async (r) => {
     const lyr = await fetchLyricsFor(r.title, r.artist)
-    const fitsPreview = lyr?.continueStopSec != null && lyr.continueStopSec <= 29
     return lyr?.found
       ? {
         ...r,
         beforeLine: lyr.beforeLine,
         blankLine: lyr.blankLine,
         lyrics: lyr.lyrics,
-        continueStartSec: fitsPreview ? (lyr.continueStartSec ?? 0) : null,
-        continueStopSec: fitsPreview ? lyr.continueStopSec : null,
+        // Lyric times count from the start of the song, not of Apple's clip.
+        continueStartSec: null,
+        continueStopSec: null,
       }
       : r
   }
@@ -875,7 +851,11 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const removePlayer = (i) => { if (cfg.players.length > 2) patch({ players: cfg.players.filter((_, n) => n !== i) }) }
 
   // Dedupe added songs by id (disk + uploads + persistent saved)
-  const mySongs = [...diskSongs, ...savedSongs.filter((s) => !diskSongs.some((d) => d.id === s.id))]
+  // Edits to a song in the songs folder are kept as a saved copy, which wins.
+  const mySongs = [
+    ...diskSongs.map((d) => (d.uploaded ? d : { ...d, ...savedSongs.find((s) => s.id === d.id && songKey(s) === songKey(d)) })),
+    ...savedSongs.filter((s) => !diskSongs.some((d) => d.id === s.id)),
+  ]
   const savedIds = new Set(mySongs.map((s) => s.id))
 
   const basePool = cfg.source === 'mine' ? mySongs
@@ -884,6 +864,12 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const eligibleCount = freshSongs(basePool, cfg.mode, []).length
   const historyKey = TUNE_HISTORY[cfg.mode]
   const freshCount = freshSongs(basePool, cfg.mode, getUsed(historyKey)).length
+  const unsynced = cfg.mode === 'continue' && cfg.source !== 'builtin' ? mySongs.filter(needsSync) : []
+  const runSync = async () => {
+    setSync({ at: 0, of: unsynced.length })
+    const out = await syncSongs(code, unsynced, updateSavedOrUpload, (at, of) => setSync({ at, of }))
+    setSync({ ...out })
+  }
   const canStart = cfg.allowRepeats ? eligibleCount > 0 : freshCount > 0
   const modeName = TUNE_MODES.find((m) => m.id === cfg.mode)?.name
 
@@ -1135,7 +1121,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                           <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold ${hasLyrics ? 'bg-bottle text-chalk' : 'bg-white text-bark/65'}`}>
                             {hasLyrics ? '✓ Lyrics' : 'No lyrics'}
                           </span>
-                          {s.continueStopSec != null && (
+                          {lyricCut(s) && (
                             <span className="shrink-0 border border-bark bg-mustard/60 px-1.5 py-0.5 font-mono text-[10px] font-extrabold tabular-nums">
                               {fmtSec(s.continueStartSec ?? 0)}→{fmtSec(s.continueStopSec)}
                             </span>
@@ -1196,6 +1182,23 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
               </label>
               {freshCount < eligibleCount && <Btn onClick={() => resetGameHistory(historyKey)}>Start list over</Btn>}
             </div>
+            {cfg.mode === 'continue' && (unsynced.length > 0 || sync) && (
+              <div className="mt-3 border-2 border-bark bg-mustard/40 px-3 py-2 text-sm" role="status">
+                {sync?.of ? (
+                  <p className="font-bold">Syncing song {sync.at + 1} of {sync.of}. Keep this page open.</p>
+                ) : (
+                  <>
+                    {sync && <p className="font-bold">{sync.done} synced.{sync.failed.length > 0 && ` No clear match for ${sync.failed.slice(0, 6).join(', ')}${sync.failed.length > 6 ? ` and ${sync.failed.length - 6} more` : ''}. Use Edit to set those by ear.`}{sync.stopped && ` ${sync.stopped}`}</p>}
+                    {unsynced.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p className="mr-auto"><b>{unsynced.length} of your songs {unsynced.length === 1 ? 'does' : 'do'} not stop at the missing line yet.</b> Apple clips join this mini-game once synced.</p>
+                        <Btn look="main" onClick={runSync}>Sync {unsynced.length} {unsynced.length === 1 ? 'song' : 'songs'}</Btn>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <label className="text-sm font-bold">Rounds
                 <NumberField className="mt-1 w-full" min={1} max={30} value={cfg.rounds} onCommit={(rounds) => patch({ rounds })} />

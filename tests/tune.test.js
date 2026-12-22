@@ -126,7 +126,7 @@ describe('videoke showdown engine', () => {
     expect(c.tune.playback).toMatchObject({ playing: true, mode: 'normal', startSec: 42.3, durationSec: 7.4 })
 
     c = run(c, { type: 'T_REVEAL' }, { type: 'T_PLAY_CLIP', fromBlank: true })
-    expect(c.tune.playback).toMatchObject({ playing: true, mode: 'normal', startSec: 49.7, durationSec: 12 })
+    expect(c.tune.playback).toMatchObject({ playing: true, mode: 'normal', startSec: 49.7, durationSec: 20 })
 
     c = run(c, { type: 'T_PLAY_CLIP', full: true })
     expect(c.tune.playback).toMatchObject({ playing: true, mode: 'normal', startSec: null, durationSec: null })
