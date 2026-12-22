@@ -141,6 +141,106 @@ export const JEOPARDY_CATEGORIES_TL = {
       ['Sa alamat ng Pilipinas, sinong nilalang ang naninirahan sa puno ng balete?', 'Kapre'],
     ],
   },
+  c15: {
+    title: 'Mga Pagdiriwang ng Pinoy',
+    clues: [
+      ['Makulay na palamuting hugis bituin at may ilaw na isinasabit tuwing Pasko.', 'Parol'],
+      ['Siyam na misa sa madaling-araw bago ang Pasko.', 'Simbang Gabi'],
+      ['Malaking pista sa Cebu tuwing Enero para sa Santo Niño.', 'Sinulog'],
+      ['Pista ng mga bulaklak sa Baguio tuwing Pebrero.', 'Panagbenga'],
+      ['Pista sa Lucban, Quezon na pinapalamutian ng kiping ang mga bahay.', 'Pahiyas'],
+    ],
+  },
+  c16: {
+    title: 'OPM sa mga Nagdaang Taon',
+    clues: [
+      ['Girl group na “Nation’s Girl Group” at kumanta ng “Pantropiko”.', 'BINI'],
+      ['P-pop boy group na kumanta ng “Gento” at “MAPA”.', 'SB19'],
+      ['Ang mang-aawit na tinaguriang “Asia’s Songbird”.', 'Regine Velasquez'],
+      ['Sikat na awit ni Freddie Aguilar tungkol sa batang naligaw ng landas.', 'Anak'],
+      ['Mang-aawit ng “Christmas in Our Hearts” na bumabalik tuwing Setyembre.', 'Jose Mari Chan'],
+    ],
+  },
+  c17: {
+    title: 'Larong Pinoy',
+    clues: [
+      ['Laro kung saan tatawid sa mga linya nang hindi natataya ng bantay.', 'Patintero'],
+      ['Larong pagpapatumba ng lata gamit ang tsinelas.', 'Tumbang Preso'],
+      ['Larong may mga hukay sa kahoy na nilalagyan ng sigay o buto.', 'Sungka'],
+      ['Kahoy na laruang pinapaikot gamit ang tali.', 'Trumpo'],
+      ['Pag-akyat sa madulas na kawayan para makuha ang premyo.', 'Palosebo'],
+    ],
+  },
+  c18: {
+    title: 'Mga Superhero',
+    clues: [
+      ['Kinagat ng radioactive na gagamba at lumalambitin sa New York.', 'Spider-Man'],
+      ['Pinay na superhero na lumulunok ng bato at sumisigaw ng pangalan.', 'Darna'],
+      ['Nakamaskarang bayani ng Gotham City, si Bruce Wayne.', 'Batman'],
+      ['Prinsesang Amazona na may Lasso of Truth.', 'Wonder Woman'],
+      ['Kathang-isip na metal ng kalasag ni Captain America.', 'Vibranium'],
+    ],
+  },
+  c19: {
+    title: 'Mga Kabisera',
+    clues: [
+      ['Kabisera ng Japan.', 'Tokyo'],
+      ['Kabisera ng South Korea.', 'Seoul'],
+      ['Kabisera ng Egypt, malapit sa mga piramide ng Giza.', 'Cairo'],
+      ['Kabisera ng Vietnam.', 'Hanoi'],
+      ['Kabisera ng Brazil na itinayo mula sa wala noong 1950s.', 'Brasília'],
+    ],
+  },
+  c20: {
+    title: 'Mga Kuwento at Alamat',
+    clues: [
+      ['Naiwan niya ang sapatos na salamin sa sayawan sa palasyo.', 'Cinderella'],
+      ['Humahaba ang ilong niya tuwing nagsisinungaling.', 'Pinocchio'],
+      ['Sa kuwento ni Rizal, siya ang nakaisa sa matsing na kahati niya sa puno ng saging.', 'Si Pagong'],
+      ['Tamad na naghintay na mahulog ang bayabas sa kanyang bibig.', 'Juan Tamad'],
+      ['May-akda ng “The Little Mermaid” at “The Ugly Duckling”.', 'Hans Christian Andersen'],
+    ],
+  },
+  c21: {
+    title: 'Mga Numero',
+    clues: [
+      ['Ilang minuto ang isang oras?', '60'],
+      ['Ilang itlog ang isang dosena?', '12'],
+      ['Ilang taon ang isang siglo?', '100'],
+      ['Ilan ang bituin sa watawat ng Pilipinas?', '3'],
+      ['Ilan ang sinag ng araw sa watawat ng Pilipinas?', '8'],
+    ],
+  },
+  c22: {
+    title: 'Nasa Kusina',
+    clues: [
+      ['Gamit na nagsasaing at nagpapanatiling mainit ang kanin.', 'Rice cooker'],
+      ['Bilog at malalim na lutuan na pang-gisa.', 'Kawali'],
+      ['Lilang lamang-ugat na ginagawang ice cream at halaya.', 'Ube'],
+      ['Maliit na maasim na prutas na pinipiga sa pansit.', 'Kalamansi'],
+      ['Mga butong pampakulay sa kare-kare.', 'Atsuete'],
+    ],
+  },
+  c23: {
+    title: 'K-Drama at K-Pop',
+    clues: [
+      ['Girl group na may apat na miyembro at kumanta ng “DDU-DU DDU-DU”.', 'BLACKPINK'],
+      ['Hit ni PSY noong 2012 na may sayaw na parang nangangabayo.', 'Gangnam Style'],
+      ['Drama kung saan napadpad sa North Korea ang isang tagapagmana.', 'Crash Landing on You'],
+      ['K-drama ni Gong Yoo bilang imortal, na kilala bilang “Goblin”.', 'Goblin'],
+      ['Maanghang na binurong repolyo na laging nasa K-drama.', 'Kimchi'],
+    ],
+  },
+  c24: {
+    title: 'Panahon at Mundo',
+    clues: [
+      ['Malakas na tunog pagkatapos ng kidlat.', 'Kulog'],
+      ['Tawag sa Ingles sa bagyo sa panig natin ng Pacific, na hurricane naman sa Atlantic.', 'Typhoon'],
+      ['Tunaw na bato kapag lumabas na sa bulkan.', 'Lava'],
+      ['Higanteng alon na madalas dulot ng lindol sa ilalim ng dagat.', 'Tsunami'],
+      ['Hugis-horseshoe na sinturon ng mga bulkan sa paligid ng Pacific.', 'Ring of Fire'],
+    ],
+  },
 }
 
 export const FINAL_CLUES_TL = {
@@ -203,5 +303,45 @@ export const FINAL_CLUES_TL = {
     category: 'Teknolohiya',
     clue: 'Ang taon kung kailan unang inilunsad ang sikat na smartphone na iPhone.',
     answer: '2007',
+  },
+  f13: {
+    category: 'Heograpiya ng Pilipinas',
+    clue: 'Pinakamalaking lawa sa bansa, sa timog-silangan ng Metro Manila.',
+    answer: 'Laguna de Bay',
+  },
+  f14: {
+    category: 'Mga Bayani',
+    clue: 'Pinunong nakatalo kay Magellan sa Mactan noong 1521.',
+    answer: 'Lapulapu',
+  },
+  f15: {
+    category: 'Mga Hayop',
+    clue: 'Pambansang ibon ng Pilipinas, isa sa pinakamalaking agila sa mundo.',
+    answer: 'Philippine Eagle (Agila)',
+  },
+  f16: {
+    category: 'Pelikula',
+    clue: 'Pelikula noong 1997 tungkol sa lumubog na barko na nanalo ng 11 Oscar.',
+    answer: 'Titanic',
+  },
+  f17: {
+    category: 'Mga Tanyag na Lugar',
+    clue: 'Puting marmol na libingan sa Agra na ipinatayo ni Shah Jahan para sa asawa.',
+    answer: 'Taj Mahal',
+  },
+  f18: {
+    category: 'Mga Imbensyon',
+    clue: 'Makinang dinala ni Johannes Gutenberg sa Europa noong bandang 1440.',
+    answer: 'Printing press',
+  },
+  f19: {
+    category: 'Kalawakan',
+    clue: 'Unang artipisyal na satellite, inilunsad ng Soviet Union noong 1957.',
+    answer: 'Sputnik 1',
+  },
+  f20: {
+    category: 'Pera',
+    clue: 'Salaping ginagamit ng 20 o higit pang bansa sa European Union.',
+    answer: 'Euro',
   },
 }

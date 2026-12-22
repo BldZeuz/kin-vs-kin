@@ -72,9 +72,9 @@ const startGame = (overrides = {}) => reduce(initialState(), {
 })
 
 describe('jeopardy question bank', () => {
-  it('has 14 unique categories x 5 clues and 12 final clues aligned in English and Tagalog', () => {
-    expect(JEOPARDY_CATEGORIES).toHaveLength(14)
-    expect(FINAL_CLUES).toHaveLength(12)
+  it('has 24 unique categories x 5 clues and 20 final clues aligned in English and Tagalog', () => {
+    expect(JEOPARDY_CATEGORIES).toHaveLength(24)
+    expect(FINAL_CLUES).toHaveLength(20)
     const ids = new Set()
     const titles = new Set()
     for (const cat of JEOPARDY_CATEGORIES) {
@@ -117,9 +117,9 @@ describe('jeopardy question bank', () => {
 
   it('skips used categories and final clues, recycling oldest played first', () => {
     const usedCats = JEOPARDY_CATEGORIES.slice(0, 10).map((c) => c.id)
-    const fresh = drawJeopardyBoard({ rounds: 1, cols: 4, rows: 5, usedCategories: usedCats, usedFinal: FINAL_CLUES.slice(0, 11).map((f) => f.id) })
+    const fresh = drawJeopardyBoard({ rounds: 1, cols: 4, rows: 5, usedCategories: usedCats, usedFinal: FINAL_CLUES.slice(0, -1).map((f) => f.id) })
     expect(fresh.boards[0].categories.every((c) => !usedCats.includes(c.id))).toBe(true)
-    expect(fresh.finalClue.id).toBe(FINAL_CLUES[11].id)
+    expect(fresh.finalClue.id).toBe(FINAL_CLUES.at(-1).id)
 
     // When all categories are used, oldest-used returns first
     const allCats = JEOPARDY_CATEGORIES.map((c) => c.id)

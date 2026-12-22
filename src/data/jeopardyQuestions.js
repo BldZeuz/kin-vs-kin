@@ -1,5 +1,5 @@
-// Question bank for Block Trivia (Jeopardy!): 14 family-night categories x 5 clues
-// ordered easiest to hardest, plus 12 Final Block clues. Paired 1-to-1 with Tagalog.
+// Question bank for Block Trivia (Jeopardy!): 24 family-night categories x 5 clues
+// ordered easiest to hardest, plus 20 Final Block clues. Paired 1-to-1 with Tagalog.
 import { FINAL_CLUES_TL, JEOPARDY_CATEGORIES_TL } from './jeopardyQuestions.tl.js'
 
 const RAW_CATEGORIES = [
@@ -157,6 +157,116 @@ const RAW_CATEGORIES = [
       ['Tall Philippine folklore giant often said to live inside a balete tree.', 'Kapre'],
     ],
   },
+  {
+    id: 'c15',
+    title: 'Filipino Celebrations',
+    clues: [
+      ['Colorful star-shaped lantern hung outside Filipino homes at Christmas.', 'Parol'],
+      ['Nine early-morning Masses held before Christmas Day.', 'Simbang Gabi'],
+      ['Cebu’s grand January festival honoring the Santo Niño.', 'Sinulog'],
+      ['Baguio’s February festival of flowers and floats.', 'Panagbenga'],
+      ['Lucban, Quezon festival where houses are covered in colorful kiping.', 'Pahiyas'],
+    ],
+  },
+  {
+    id: 'c16',
+    title: 'OPM Through the Years',
+    clues: [
+      ['Girl group known as the “Nation’s Girl Group” behind “Pantropiko”.', 'BINI'],
+      ['P-pop boy group behind “Gento” and “MAPA”.', 'SB19'],
+      ['Singer called “Asia’s Songbird”.', 'Regine Velasquez'],
+      ['Freddie Aguilar’s world-famous song about a child who goes astray.', 'Anak'],
+      ['Singer whose “Christmas in Our Hearts” returns every September.', 'Jose Mari Chan'],
+    ],
+  },
+  {
+    id: 'c17',
+    title: 'Larong Pinoy',
+    clues: [
+      ['Game where runners cross lines without being tagged by the guards.', 'Patintero'],
+      ['Game of knocking down a can with a slipper.', 'Tumbang Preso'],
+      ['Folded-shell board game with seeds or cowries dropped into holes.', 'Sungka'],
+      ['Wooden top spun with a string.', 'Trumpo'],
+      ['Climbing a tall greased bamboo pole to reach the prize.', 'Palosebo'],
+    ],
+  },
+  {
+    id: 'c18',
+    title: 'Superheroes',
+    clues: [
+      ['Bitten by a radioactive spider, he swings across New York.', 'Spider-Man'],
+      ['Filipina heroine who swallows a stone and shouts her own name.', 'Darna'],
+      ['Gotham City’s masked hero, secretly Bruce Wayne.', 'Batman'],
+      ['Amazon princess with a Lasso of Truth.', 'Wonder Woman'],
+      ['The fictional metal in Captain America’s shield.', 'Vibranium'],
+    ],
+  },
+  {
+    id: 'c19',
+    title: 'Capital Cities',
+    clues: [
+      ['Capital of Japan.', 'Tokyo'],
+      ['Capital of South Korea.', 'Seoul'],
+      ['Capital of Egypt, close to the Giza pyramids.', 'Cairo'],
+      ['Capital of Vietnam.', 'Hanoi'],
+      ['Capital of Brazil, built from scratch in the 1950s.', 'Brasília'],
+    ],
+  },
+  {
+    id: 'c20',
+    title: 'Fairy Tales & Stories',
+    clues: [
+      ['She lost a glass slipper at the royal ball.', 'Cinderella'],
+      ['His nose grew every time he told a lie.', 'Pinocchio'],
+      ['In a fable Rizal retold, he outsmarts the monkey he shared a banana plant with.', 'The Turtle (Pagong)'],
+      ['Lazy man who waited under a tree for a guava to fall into his mouth.', 'Juan Tamad'],
+      ['Author of “The Little Mermaid” and “The Ugly Duckling”.', 'Hans Christian Andersen'],
+    ],
+  },
+  {
+    id: 'c21',
+    title: 'Numbers',
+    clues: [
+      ['How many minutes are in one hour?', '60'],
+      ['How many eggs are in a dozen?', '12'],
+      ['How many years are in a century?', '100'],
+      ['How many stars are on the Philippine flag?', '3'],
+      ['How many rays does the sun on the Philippine flag have?', '8'],
+    ],
+  },
+  {
+    id: 'c22',
+    title: 'Things in the Kitchen',
+    clues: [
+      ['Appliance that cooks rice and then keeps it warm.', 'Rice cooker'],
+      ['Round pan with sloping sides, used for stir-frying.', 'Wok (Kawali)'],
+      ['Purple yam used in ice cream and halaya.', 'Ube'],
+      ['Small green-yellow citrus squeezed on pancit.', 'Calamansi'],
+      ['Red-orange seeds that color kare-kare.', 'Annatto (Atsuete)'],
+    ],
+  },
+  {
+    id: 'c23',
+    title: 'K-Drama & K-Pop',
+    clues: [
+      ['Four-member girl group behind “DDU-DU DDU-DU”.', 'BLACKPINK'],
+      ['PSY’s horse-riding dance hit of 2012.', 'Gangnam Style'],
+      ['Drama where a South Korean heiress paraglides into North Korea.', 'Crash Landing on You'],
+      ['K-drama with Gong Yoo as an immortal, also titled “Goblin”.', 'Guardian: The Lonely and Great God (Goblin)'],
+      ['Korean dish of fermented spicy cabbage seen in almost every drama meal.', 'Kimchi'],
+    ],
+  },
+  {
+    id: 'c24',
+    title: 'Weather & Earth',
+    clues: [
+      ['Loud sound that follows a flash of lightning.', 'Thunder'],
+      ['A storm called a hurricane in the Atlantic gets this name in our part of the Pacific.', 'Typhoon'],
+      ['Melted rock after it flows out of a volcano.', 'Lava'],
+      ['Giant sea wave often caused by an undersea earthquake.', 'Tsunami'],
+      ['Horseshoe-shaped belt of volcanoes and earthquakes around the Pacific.', 'Ring of Fire'],
+    ],
+  },
 ]
 
 const RAW_FINAL = [
@@ -172,6 +282,14 @@ const RAW_FINAL = [
   { id: 'f10', category: 'Sports', clue: 'Country that hosted both the ancient Olympic Games and the first modern ones in 1896.', answer: 'Greece' },
   { id: 'f11', category: 'Philippines', clue: 'The longest river in the Philippines, flowing north through the Cagayan Valley.', answer: 'Cagayan River' },
   { id: 'f12', category: 'Technology', clue: 'The year Apple released the very first iPhone to the public.', answer: '2007' },
+  { id: 'f13', category: 'Philippine Geography', clue: 'The country’s largest lake, found just southeast of Metro Manila.', answer: 'Laguna de Bay' },
+  { id: 'f14', category: 'Philippine Heroes', clue: 'The chieftain whose warriors defeated Magellan at Mactan in 1521.', answer: 'Lapulapu' },
+  { id: 'f15', category: 'Animals', clue: 'The national bird of the Philippines, among the world’s largest eagles.', answer: 'Philippine Eagle' },
+  { id: 'f16', category: 'Movies', clue: 'This 1997 film about a doomed ship won 11 Academy Awards.', answer: 'Titanic' },
+  { id: 'f17', category: 'World Landmarks', clue: 'This white marble tomb in Agra was built by Shah Jahan for his wife.', answer: 'Taj Mahal' },
+  { id: 'f18', category: 'Inventions', clue: 'Johannes Gutenberg brought this machine to Europe around 1440.', answer: 'Printing press' },
+  { id: 'f19', category: 'Space', clue: 'The first artificial satellite, launched by the Soviet Union in 1957.', answer: 'Sputnik 1' },
+  { id: 'f20', category: 'Money', clue: 'The currency shared by 20 or more countries of the European Union.', answer: 'Euro' },
 ]
 
 export const JEOPARDY_CATEGORIES = RAW_CATEGORIES.map((cat) => {

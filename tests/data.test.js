@@ -5,10 +5,10 @@ import { pick } from '../src/data/pick.js'
 import { matchAnswer, normalize } from '../src/game/match.js'
 
 const all = [...surveys, ...quickQuestions]
-it('has 50 classic and 40 quick with unique ids and questions', () => {
-  expect([surveys.length, quickQuestions.length]).toEqual([50, 40])
-  expect(new Set(all.map((q) => q.id)).size).toBe(90)
-  expect(new Set(all.map((q) => q.question)).size).toBe(90)
+it('has 80 classic and 70 quick with unique ids and questions', () => {
+  expect([surveys.length, quickQuestions.length]).toEqual([80, 70])
+  expect(new Set(all.map((q) => q.id)).size).toBe(150)
+  expect(new Set(all.map((q) => q.question)).size).toBe(150)
 })
 describe.each(all)('$id $question', (q) => {
   it('is well formed', () => {

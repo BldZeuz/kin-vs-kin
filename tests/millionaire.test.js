@@ -88,10 +88,10 @@ describe('prize ladder math', () => {
 })
 
 describe('question bank', () => {
-  it('has 150 unique questions, 10 on each of 15 levels', () => {
-    expect(new Set(millionaireQuestions.map((q) => q.id)).size).toBe(150)
-    expect(new Set(millionaireQuestions.map((q) => q.question.toLowerCase())).size).toBe(150)
-    for (let level = 1; level <= 15; level++) expect(millionaireQuestions.filter((q) => q.level === level)).toHaveLength(10)
+  it('has 225 unique questions, 15 on each of 15 levels', () => {
+    expect(new Set(millionaireQuestions.map((q) => q.id)).size).toBe(225)
+    expect(new Set(millionaireQuestions.map((q) => q.question.toLowerCase())).size).toBe(225)
+    for (let level = 1; level <= 15; level++) expect(millionaireQuestions.filter((q) => q.level === level)).toHaveLength(15)
   })
 
   it('gives each question four different answers that fit the board', () => {
@@ -103,7 +103,7 @@ describe('question bank', () => {
       expect(q.question.length, q.question).toBeLessThanOrEqual(90)
       places[q.correct]++
     }
-    expect(places.every((n) => n >= 35)).toBe(true)
+    expect(places.every((n) => n >= 50)).toBe(true)
   })
 
   it('draws from easy to hard and skips what was used or seen', () => {
@@ -312,11 +312,11 @@ describe('millionaire game engine', () => {
 })
 
 describe('Tagalog question bank', () => {
-  it('mirrors all 150 English questions 1-to-1 with valid bounds and aligned correct indices', () => {
+  it('mirrors all 225 English questions 1-to-1 with valid bounds and aligned correct indices', () => {
     expect(CLIMB_QUESTIONS_TL).toHaveLength(15)
     const seenQ = new Set()
     CLIMB_QUESTIONS_TL.forEach((rows, l) => {
-      expect(rows).toHaveLength(10)
+      expect(rows).toHaveLength(15)
       rows.forEach((row, i) => {
         const [qText, right, w1, w2, w3] = row
         expect(qText.trim().length, `l${l + 1}-${i + 1}`).toBeGreaterThan(0)

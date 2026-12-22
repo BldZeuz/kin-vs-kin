@@ -297,6 +297,8 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
     if (typeof patch.artist === 'string' && patch.artist.trim()) m.artist = patch.artist.trim().slice(0, 100)
     if (typeof patch.category === 'string' && patch.category.trim()) m.category = patch.category.trim().slice(0, 60)
     if (typeof patch.hint === 'string') m.hint = patch.hint.trim().slice(0, 140)
+    if (/^(\d{4})?$/.test(patch.year ?? 'x')) m.year = patch.year
+    if (['opm', 'world', 'kpop'].includes(patch.origin)) m.origin = patch.origin
     if (patch.startSec !== undefined) m.startSec = Math.max(0, Math.min(600, Number(patch.startSec) || 0))
     if (patch.continueStartSec !== undefined) m.continueStartSec = cleanCutSec(patch.continueStartSec)
     if (patch.continueStopSec !== undefined) m.continueStopSec = cleanCutSec(patch.continueStopSec)

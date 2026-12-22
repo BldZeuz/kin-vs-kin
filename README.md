@@ -61,6 +61,7 @@ One to six players take turns picking a lucky briefcase, opening the rest, and n
 ### Videoke Showdown
 Five mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics and Guess by Lyrics.
 
+- **Which songs?** Pick groups that fit your players, such as OPM 80s to 90s, Modern OPM or Gen Z, for any mini-game. If you have few songs for a group, press Add to get more from Song Ideas. Songs with no year are listed there so you can fill it in. The groups are in `src/data/songGroups.js`.
 - **Song Ideas:** tick songs from ready-made groups (OPM, videoke belters, K-pop, Christmas and more) and press Add. The clip and lyrics are found for you. Edit the list in `src/data/songIdeas.js`.
 - **YouTube Links:** paste one or more YouTube links, or a public playlist (its first 15 songs). The title, artist and lyrics are filled in; press **Edit** to correct them or to set where the clip starts. YouTube songs need internet on the TV and do not work in Reverse Clip.
 - **Continue the Lyrics:** the song plays, stops right before the missing line, and carries on when you show or accept the answer. YouTube songs and full MP3s use timed lyrics. Apple’s 30-second clips start mid-song, so press **Sync** in setup once; this uses `GROQ_API_KEY`. If a song stops in the wrong place, use **Stop ½s earlier / later** during the game and it is remembered. YouTube blocks many music videos when the board is opened at a bare number address such as `192.168.x.x`; they work on `localhost` and on your Render address.
@@ -81,7 +82,7 @@ Run `npm test` after editing any of these:
 
 - `src/data/surveys.js` and `src/data/quickQuestions.js`. Points are invented for fun, not real poll results.
 - Tagalog and Bisaya translations live in `src/data/surveys.tl.js`, `surveys.ceb.js`, `quickQuestions.tl.js` and `quickQuestions.ceb.js` (same ids and answer order as English, no points). Pick the language on the setup screen; guesses match in all three languages.
-- `src/data/climbQuestions.js`: 150 questions for Top of the Block, 10 for each of 15 levels, easiest first. The right answer comes first in each row; the game shuffles the order. Questions already shown on the TV are avoided until the rest run out.
+- `src/data/climbQuestions.js`: 225 questions for Top of the Block, 15 for each of 15 levels, easiest first. The right answer comes first in each row; the game shuffles the order. Questions already shown on the TV are avoided until the rest run out.
 
 ## Custom sounds & soundboard
 All game-show sound effects (brass fanfares, bells, buzzers, applause, drumroll, tension music) are synthesized automatically with zero audio files required.

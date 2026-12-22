@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Person } from '../art/Person.jsx'
 import { FAMILY_COLORS } from '../components/palette.js'
+import { inSongGroups, SONG_GROUPS, songFacts } from '../data/songGroups.js'
+import { SONG_IDEAS } from '../data/songIdeas.js'
 import { BUILT_IN_SONGS, drawTuneDeck, freshSongs, songKey, TUNE_HISTORY, TUNE_MODES } from '../data/tuneSongs.js'
 import { lyricCut, pickMissingLine } from '../game/lyricSync.js'
 import { getUsed, resetGameHistory, subscribeHistory } from './history.js'
 import { deleteSavedSong, extractYoutubeLinks, forgetMissing, loadSavedSongs, readLocalSaved, readMissing, restoreMissing, saveSong } from './savedSongs.js'
+import { SongGroupPicker } from './SongGroupPicker.jsx'
 import { SongIdeas } from './SongIdeas.jsx'
 import { hasLyrics, needsSync, syncSongs } from './syncSongs.js'
 import { Btn, NumberField } from './ui.jsx'
@@ -469,6 +472,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   // Custom tab state
   const [draft, setDraft] = useState(blankCustom)
   const [saveErr, setSaveErr] = useState('')
+  const [adding, setAdding] = useState(null) // { busy, done, failed, of } for songs added from the group picker
   const [sync, setSync] = useState(null) // { at, of } while working, then { done, failed, stopped }
 
   // Played songs, re-read whenever the history changes
@@ -585,6 +589,8 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
             continueStopSec: updated.continueStopSec ?? null,
             title: updated.title,
             artist: updated.artist,
+            year: updated.year,
+            origin: updated.origin,
             startSec: updated.startSec,
           }),
         }).catch(() => {})
@@ -643,6 +649,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
           ...track,
           title: idea.title,
           artist: idea.artist,
+          year: String(idea.year ?? track.year ?? ''),
           category: idea.group,
           hint: `The artist starts with "${[...idea.artist][0].toUpperCase()}"`,
         })
@@ -858,13 +865,29 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   ]
   const savedIds = new Set(mySongs.map((s) => s.id))
 
-  const basePool = cfg.source === 'mine' ? mySongs
+  const groups = cfg.groups ?? []
+  const sourcePool = cfg.source === 'mine' ? mySongs
     : cfg.source === 'builtin' ? BUILT_IN_SONGS
       : [...mySongs, ...BUILT_IN_SONGS]
+  const basePool = sourcePool.filter((s) => inSongGroups(s, groups))
+  const playable = freshSongs(sourcePool, cfg.mode, [])
+  const groupCounts = Object.fromEntries(SONG_GROUPS.map((g) => [g.id, playable.filter((s) => inSongGroups(s, [g.id])).length]))
+  const owned = new Set(mySongs.map(songKey))
+  const moreIdeas = groups.length && cfg.source !== 'builtin'
+    ? SONG_IDEAS.flatMap((g) => g.songs.filter((s) => !owned.has(songKey(s)) && inSongGroups(s, groups)).map((s, at) => ({ ...s, group: g.name, at })))
+      .sort((a, b) => a.at - b.at) // takes turns between lists, so 40 songs are a mix
+    : []
+  const addGroupIdeas = async (ideas) => {
+    setAdding({ busy: true, done: 0, failed: 0, of: ideas.length })
+    await addIdeas(ideas, (_id, { state }) => {
+      if (state !== 'busy') setAdding((a) => ({ ...a, done: a.done + 1, failed: a.failed + (state === 'fail' ? 1 : 0) }))
+    })
+    setAdding((a) => ({ ...a, busy: false }))
+  }
   const eligibleCount = freshSongs(basePool, cfg.mode, []).length
   const historyKey = TUNE_HISTORY[cfg.mode]
   const freshCount = freshSongs(basePool, cfg.mode, getUsed(historyKey)).length
-  const unsynced = cfg.mode === 'continue' && cfg.source !== 'builtin' ? mySongs.filter(needsSync) : []
+  const unsynced = cfg.mode === 'continue' && cfg.source !== 'builtin' ? mySongs.filter((s) => needsSync(s) && inSongGroups(s, groups)) : []
   const runSync = async () => {
     setSync({ at: 0, of: unsynced.length })
     const out = await syncSongs(code, unsynced, updateSavedOrUpload, (at, of) => setSync({ at, of }))
@@ -878,12 +901,12 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     if (!canStart) return
     previewAudio.current?.pause()
     const deck = drawTuneDeck({
-      pool: cfg.source === 'builtin' ? BUILT_IN_SONGS : (cfg.source === 'mine' ? [] : BUILT_IN_SONGS),
+      pool: cfg.source === 'mine' ? [] : BUILT_IN_SONGS.filter((s) => inSongGroups(s, groups)),
       mode: cfg.mode,
       count: cfg.rounds,
       usedIds: getUsed(historyKey),
       allowRepeats: Boolean(cfg.allowRepeats),
-      customSongs: cfg.source === 'builtin' ? [] : mySongs,
+      customSongs: cfg.source === 'builtin' ? [] : mySongs.filter((s) => inSongGroups(s, groups)),
     })
     dispatch({
       type: 'START_TUNE',
@@ -1158,6 +1181,10 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
 
           {/* Source & Scoring */}
           <section className={panel}>
+            <SongGroupPicker chosen={groups} counts={groupCounts} total={playable.length}
+              onChange={(ids) => { patch({ groups: ids }); setAdding(null) }}
+              ideas={moreIdeas} adding={adding} onAddIdeas={addGroupIdeas}
+              noYear={mySongs.filter((s) => songFacts(s).year === null)} onSaveSong={updateSavedOrUpload} />
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Song source">
               <span className="mr-1 font-bold">Play from</span>
               {[
@@ -1173,7 +1200,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                 <b>{freshCount} of {eligibleCount} songs not played yet</b> in {modeName}.
                 {!cfg.allowRepeats && freshCount > 0 && freshCount < cfg.rounds && <> This game will have {freshCount} {freshCount === 1 ? 'round' : 'rounds'}.</>}
                 {!cfg.allowRepeats && freshCount === 0 && eligibleCount > 0 && <> Add songs, allow repeats, or start the list over.</>}
-                {eligibleCount === 0 && <> Add songs that work in this mini-game.</>}
+                {eligibleCount === 0 && (moreIdeas.length ? <> Press Add above to get some.</> : <> Add songs that work in this mini-game.</>)}
               </p>
               <label className="flex items-center gap-2 font-bold">
                 <input type="checkbox" className="h-5 w-5 accent-bottle" checked={Boolean(cfg.allowRepeats)} onChange={(e) => patch({ allowRepeats: e.target.checked })} />

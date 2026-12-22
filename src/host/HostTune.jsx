@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { paint } from '../components/palette.js'
+import { inSongGroups } from '../data/songGroups.js'
 import { BUILT_IN_SONGS, drawTuneDeck, songKey, TUNE_HISTORY, TUNE_MODES, tuneModeById } from '../data/tuneSongs.js'
 import { lyricCut } from '../game/lyricSync.js'
 import { currentSong, tuneChampions } from '../game/tune.js'
@@ -48,8 +49,8 @@ function ScoreStrip({ t }) {
 function upcomingFor(t, mode) {
   const from = t.phase === 'intro' ? t.round : t.round + 1
   const heard = new Set(t.songs.slice(0, from).map(songKey))
-  const isNew = (s) => !heard.has(songKey(s))
-  const { source = 'all', allowRepeats = false } = t.config ?? {}
+  const { source = 'all', allowRepeats = false, groups } = t.config ?? {}
+  const isNew = (s) => !heard.has(songKey(s)) && inSongGroups(s, groups)
   const own = [...t.songs.slice(from).filter((s) => s.kind !== 'synth'), ...readLocalSaved()]
   return drawTuneDeck({
     mode,

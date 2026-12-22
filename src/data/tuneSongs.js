@@ -237,7 +237,7 @@ export const TUNE_HISTORY = {
   lyrics: 'tuneLyrics',
 }
 
-const plain = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+export const plain = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
 // Names a song by title and artist, so the same song from YouTube and from a
 // file counts as one, and a restart that renumbers uploads changes nothing.

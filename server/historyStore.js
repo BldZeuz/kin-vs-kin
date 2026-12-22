@@ -132,7 +132,7 @@ const cleanCutSec = (v) => {
   return Math.min(3600, Math.round(n * 10) / 10)
 }
 
-function cleanSavedSong(s) {
+export function cleanSavedSong(s) {
   return {
     id: String(s.id).trim().slice(0, 64),
     kind: s.kind,
@@ -149,6 +149,7 @@ function cleanSavedSong(s) {
     continueStartSec: cleanCutSec(s.continueStartSec),
     continueStopSec: cleanCutSec(s.continueStopSec),
     cutChecked: s.cutChecked === true,
+    origin: ['opm', 'world', 'kpop'].includes(s.origin) ? s.origin : '',
     beforeLine: String(s.beforeLine ?? '').trim().slice(0, 200),
     blankLine: String(s.blankLine ?? '').trim().slice(0, 200),
     lyrics: Array.isArray(s.lyrics) ? s.lyrics.map((l) => String(l).trim().slice(0, 180)).filter(Boolean).slice(0, 12) : [],
