@@ -1,27 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Person } from '../art/Person.jsx'
 import { FAMILY_COLORS } from '../components/palette.js'
-import { BUILT_IN_SONGS, drawTuneDeck, isEligibleForMode, TUNE_MODES } from '../data/tuneSongs.js'
-import { getUsed, markUsedIds } from './history.js'
+import { BUILT_IN_SONGS, drawTuneDeck, freshSongs, songKey, TUNE_HISTORY, TUNE_MODES } from '../data/tuneSongs.js'
+import { getUsed, resetGameHistory, subscribeHistory } from './history.js'
+import { deleteSavedSong, extractYoutubeLinks, forgetMissing, loadSavedSongs, readLocalSaved, readMissing, restoreMissing, saveSong } from './savedSongs.js'
+import { SongIdeas } from './SongIdeas.jsx'
 import { Btn, NumberField } from './ui.jsx'
 
 const COLORS = Object.keys(FAMILY_COLORS)
-const SAVED_KEY = 'kvk-saved-songs'
 const small = 'border-2 border-bark bg-white px-2 py-1 text-base font-bold'
 const panel = 'min-w-0 border-4 border-bark bg-white p-5'
 const newPlayer = (i) => ({ name: '', color: COLORS[i % COLORS.length], seed: i + 1 })
 const blankCustom = { title: '', artist: '', category: '', hint: '', beforeLine: '', blankLine: '', lyricsText: '' }
-const blankYt = { url: '', youtubeId: '', title: '', artist: '', category: '', hint: '', startSec: 0, beforeLine: '', blankLine: '' }
-
-const readLocalSaved = () => {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SAVED_KEY))
-    return Array.isArray(raw) ? raw : []
-  } catch { return [] }
-}
-const writeLocalSaved = (list) => {
-  try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)) } catch { /* ignore */ }
-}
 
 const defaults = () => ({
   players: [newPlayer(0), newPlayer(1), newPlayer(2)],
@@ -33,6 +23,7 @@ const defaults = () => ({
   clipSec: 15,
   turnSec: 12,
   bidMax: 10,
+  allowRepeats: false,
 })
 
 const SOURCE_BADGE = {
@@ -149,6 +140,9 @@ const pickFromTimedLines = (timedLines, title = '') => {
 }
 
 function LyricsEditor({ song, onFetch, onSave, onClose }) {
+  const [title, setTitle] = useState(song.title)
+  const [artist, setArtist] = useState(song.artist)
+  const [startSec, setStartSec] = useState(song.startSec ?? 0)
   const [timedLines, setTimedLines] = useState([])
   const [beforeLine, setBeforeLine] = useState(song.beforeLine || '')
   const [blankLine, setBlankLine] = useState(song.blankLine || '')
@@ -256,7 +250,7 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
   const runFetch = async () => {
     setBusy(true)
     setMsg('')
-    const data = await onFetch(song.title, song.artist)
+    const data = await onFetch(title, artist)
     setBusy(false)
     if (!data?.found) {
       setMsg('No lyrics found automatically. Paste the lyrics below to use the 1-click picker!')
@@ -316,6 +310,9 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
     audioRef.current?.pause()
     onSave({
       ...song,
+      title: title.trim() || song.title,
+      artist: artist.trim() || song.artist,
+      startSec,
       beforeLine: beforeLine.trim(),
       blankLine: blankLine.trim(),
       lyrics: guessLines.map((l) => l.trim()).filter(Boolean),
@@ -333,7 +330,7 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
     <div className="mt-2 space-y-3 border-4 border-bark bg-white p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm font-extrabold">
-          Lyrics Picker: <span className="text-[#145c63]">{song.title}</span>
+          Edit song: <span className="text-[#145c63]">{song.title}</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Btn look="main" disabled={busy} onClick={runFetch}>{busy ? 'Fetching…' : 'Auto-fetch lyrics'}</Btn>
@@ -341,6 +338,23 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
           <button type="button" className="px-2 text-xs font-bold underline" onClick={() => { audioRef.current?.pause(); onClose() }}>Close</button>
         </div>
       </div>
+
+      <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <label className="text-xs font-bold">Song title (the answer)
+          <input className={`${small} mt-0.5 w-full text-sm`} maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="text-xs font-bold">Artist
+          <input className={`${small} mt-0.5 w-full text-sm`} maxLength={100} value={artist} onChange={(e) => setArtist(e.target.value)} />
+        </label>
+        <label className="text-xs font-bold">Clip starts at (s)
+          <NumberField className="mt-0.5 block w-24 text-sm" min={0} max={song.uploaded ? 600 : 3600} value={startSec} onCommit={setStartSec} />
+        </label>
+      </div>
+      {song.kind === 'youtube' && (
+        <p className="text-xs">
+          Long intro? <a className="font-bold underline" target="_blank" rel="noreferrer" href={`https://www.youtube.com/watch?v=${song.youtubeId}&t=${startSec}s`}>Listen on YouTube</a>, then type the second where the clip should start.
+        </p>
+      )}
 
       {msg && <p className="text-xs font-bold text-bottle">{msg}</p>}
 
@@ -434,7 +448,7 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Btn look="yes" onClick={save}>Save lyrics</Btn>
+        <Btn look="yes" onClick={save}>Save song</Btn>
         {(cutStart !== '' || cutStop !== '') && (
           <Btn onClick={() => { setCutStart(''); setCutStop('') }}>Clear cut</Btn>
         )}
@@ -446,10 +460,12 @@ function LyricsEditor({ song, onFetch, onSave, onClose }) {
 
 export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const [cfg, setCfg] = useState(() => (Array.isArray(initialConfig?.players) ? initialConfig : defaults()))
-  const [tab, setTab] = useState('search')
+  const [tab, setTab] = useState('ideas')
   const [diskSongs, setDiskSongs] = useState([]) // folder + session uploads
-  const [savedSongs, setSavedSongs] = useState(readLocalSaved) // persistent (Firestore + localStorage)
+  const [savedSongs, setSavedSongs] = useState(readLocalSaved) // kept in this browser, and in Firebase when it is set up
   const [savedCloud, setSavedCloud] = useState(false)
+  const [missing, setMissing] = useState(readMissing)
+  const [restoring, setRestoring] = useState(false)
   const [cloudAudio, setCloudAudio] = useState({ enabled: false, bucket: null })
 
   // Search tab state
@@ -470,12 +486,18 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const fileInput = useRef(null)
 
   // YouTube tab state
-  const [yt, setYt] = useState(blankYt)
+  const [ytText, setYtText] = useState('')
+  const [ytLog, setYtLog] = useState([]) // { key, label, state: 'busy' | 'done' | 'skip' | 'fail', note }
   const [ytBusy, setYtBusy] = useState(false)
   const [ytErr, setYtErr] = useState('')
 
   // Custom tab state
   const [draft, setDraft] = useState(blankCustom)
+  const [saveErr, setSaveErr] = useState('')
+
+  // Played songs, re-read whenever the history changes
+  const [, setTick] = useState(0)
+  useEffect(() => subscribeHistory(() => setTick((n) => n + 1)), [])
 
   const patch = (p) => setCfg((c) => ({ ...c, ...p }))
 
@@ -491,34 +513,28 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
         if (d) setCloudAudio({ enabled: Boolean(d.cloudAudio), bucket: d.r2Bucket || null })
       })
       .catch(() => {})
-    fetch('/api/saved-songs', { headers })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d) return
-        setSavedCloud(Boolean(d.cloud))
-        if (Array.isArray(d.songs) && d.songs.length) {
-          setSavedSongs(d.songs)
-          writeLocalSaved(d.songs)
-        }
-      })
-      .catch(() => {})
+    loadSavedSongs(code).then(({ songs, cloud }) => {
+      setSavedSongs(songs)
+      setSavedCloud(cloud)
+      setMissing(readMissing())
+    })
   }, [code])
 
   const saveSongPersistent = async (song) => {
-    const clean = { ...song }
-    delete clean.previewUrl
-    setSavedSongs((prev) => {
-      const next = [clean, ...prev.filter((x) => x.id !== clean.id)]
-      writeLocalSaved(next)
-      return next
-    })
-    if (code) {
-      fetch('/api/saved-songs', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-host-code': code },
-        body: JSON.stringify(clean),
-      }).catch(() => {})
-    }
+    const saving = saveSong(code, song)
+    setSavedSongs(readLocalSaved())
+    const { full } = await saving
+    setSavedSongs(readLocalSaved())
+    setSaveErr(full ? 'Your song list is full (300). Remove some songs first.' : '')
+    return !full
+  }
+
+  const putBack = async () => {
+    setRestoring(true)
+    setSavedSongs(await restoreMissing(code))
+    setMissing(readMissing())
+    setSaveErr(readMissing().length ? 'Your song list is full (300). Remove some songs first.' : '')
+    setRestoring(false)
   }
 
   const removeSong = (song) => {
@@ -527,12 +543,8 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
       if (code) fetch(`/api/songs/upload/${encodeURIComponent(song.id)}`, { method: 'DELETE', headers: { 'x-host-code': code } }).catch(() => {})
       return
     }
-    setSavedSongs((prev) => {
-      const next = prev.filter((x) => x.id !== song.id)
-      writeLocalSaved(next)
-      return next
-    })
-    if (code) fetch(`/api/saved-songs/${encodeURIComponent(song.id)}`, { method: 'DELETE', headers: { 'x-host-code': code } }).catch(() => {})
+    deleteSavedSong(code, song.id)
+    setSavedSongs(readLocalSaved())
   }
 
   const togglePreview = (song) => {
@@ -595,6 +607,9 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
             lyrics: updated.lyrics,
             continueStartSec: updated.continueStartSec ?? null,
             continueStopSec: updated.continueStopSec ?? null,
+            title: updated.title,
+            artist: updated.artist,
+            startSec: updated.startSec,
           }),
         }).catch(() => {})
       }
@@ -603,11 +618,10 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     saveSongPersistent(updated)
   }
 
-  const addItunesSong = async (r) => {
-    setAddingId(r.id)
+  const withAppleLyrics = async (r) => {
     const lyr = await fetchLyricsFor(r.title, r.artist)
     const fitsPreview = lyr?.continueStopSec != null && lyr.continueStopSec <= 29
-    const withLyrics = lyr?.found
+    return lyr?.found
       ? {
         ...r,
         beforeLine: lyr.beforeLine,
@@ -617,8 +631,52 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
         continueStopSec: fitsPreview ? lyr.continueStopSec : null,
       }
       : r
-    await saveSongPersistent(withLyrics)
+  }
+
+  const addItunesSong = async (r) => {
+    setAddingId(r.id)
+    await saveSongPersistent(await withAppleLyrics(r))
     setAddingId(null)
+  }
+
+  const askSongs = async (path) => {
+    const res = await fetch(path, { headers: { 'x-host-code': code } }).catch(() => null)
+    return res?.ok ? (await res.json()).songs ?? [] : null
+  }
+
+  // Songs ticked in the Song Ideas list. Apple may retire a track number, so a
+  // missing one is searched for by name.
+  const addIdeas = async (ideas, report) => {
+    ideas.forEach((s) => report(s.trackId, { state: 'busy', note: 'Finding the song' }))
+    const found = new Map()
+    for (let i = 0; i < ideas.length; i += 100) {
+      const songs = await askSongs(`/api/songs/lookup?ids=${ideas.slice(i, i + 100).map((s) => s.trackId).join(',')}`)
+      songs?.forEach((s) => found.set(s.trackId, s))
+    }
+    const waiting = [...ideas]
+    const worker = async () => {
+      while (waiting.length) {
+        const idea = waiting.shift()
+        const track = found.get(idea.trackId)
+          ?? (await askSongs(`/api/songs/search?q=${encodeURIComponent(`${idea.title} ${idea.artist}`)}`))?.find((s) => songKey(s) === songKey(idea))
+        if (!track) {
+          report(idea.trackId, { state: 'fail', note: 'Apple did not answer or no longer has it. Try again, or use a YouTube link.' })
+          continue
+        }
+        const song = await withAppleLyrics({
+          ...track,
+          title: idea.title,
+          artist: idea.artist,
+          category: idea.group,
+          hint: `The artist starts with "${[...idea.artist][0].toUpperCase()}"`,
+        })
+        const ok = await saveSongPersistent(song)
+        report(idea.trackId, ok
+          ? { state: 'done', note: song.lyrics?.length ? 'Added, with lyrics' : 'Added, no lyrics found' }
+          : { state: 'fail', note: 'Your song list is full' })
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()])
   }
 
   const uploadFiles = async (fileList) => {
@@ -680,11 +738,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
             updateSavedOrUpload(merged)
           }
         } else if (isPersistent) {
-          setSavedSongs((prev) => {
-            const next = [data.song, ...prev.filter((x) => x.id !== data.song.id)]
-            writeLocalSaved(next)
-            return next
-          })
+          await saveSongPersistent(data.song)
           fetchLyricsFor(data.song.title, data.song.artist).then((lyr) => {
             if (!lyr?.found) return
             saveSongPersistent({
@@ -720,63 +774,79 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     }
   }
 
-  const fetchYt = async () => {
-    if (!yt.url.trim() || !code) return
+  // One paste adds everything: each link is looked up, named, and given lyrics.
+  const addYoutube = async (text) => {
+    const links = extractYoutubeLinks(text)
+    if (!code || ytBusy) return
+    setYtLog([])
+    setYtErr(links.length ? '' : 'No YouTube link found. Copy the link from the address bar or the Share button.')
+    if (!links.length) return
     setYtBusy(true)
-    setYtErr('')
-    try {
-      const res = await fetch(`/api/songs/youtube?url=${encodeURIComponent(yt.url.trim())}`, { headers: { 'x-host-code': code } })
-      const data = await res.json()
-      if (!res.ok) setYtErr(data?.error || 'Invalid YouTube link.')
-      else setYt((prev) => ({ ...prev, youtubeId: data.youtubeId, title: data.title || prev.title, artist: data.artist || prev.artist }))
-    } catch {
-      setYtErr('Could not look up that YouTube link.')
-    } finally {
-      setYtBusy(false)
-    }
-  }
-
-  const addYt = async () => {
-    if (!yt.youtubeId || !yt.title.trim()) return
-    let beforeLine = yt.beforeLine.trim()
-    let blankLine = yt.blankLine.trim()
-    let lyrics = []
-    let continueStartSec = null
-    let continueStopSec = null
-    if (!beforeLine || !blankLine) {
-      setYtBusy(true)
-      const lyr = await fetchLyricsFor(yt.title, yt.artist)
-      setYtBusy(false)
-      if (lyr?.found) {
-        beforeLine = beforeLine || lyr.beforeLine
-        blankLine = blankLine || lyr.blankLine
-        lyrics = lyr.lyrics
-        if (lyr.continueStopSec != null) {
-          continueStartSec = lyr.continueStartSec ?? 0
-          continueStopSec = lyr.continueStopSec
-        }
+    const log = (key, row) => setYtLog((prev) => (prev.some((x) => x.key === key) ? prev.map((x) => (x.key === key ? { ...x, ...row } : x)) : [...prev, { key, ...row }]))
+    const lookup = async (url) => {
+      try {
+        const res = await fetch(`/api/songs/youtube?url=${encodeURIComponent(url)}`, { headers: { 'x-host-code': code } })
+        const data = await res.json()
+        return res.ok ? data : { error: 'bad-link' }
+      } catch {
+        return { error: 'busy' }
       }
     }
-    saveSongPersistent({
-      id: `yt-${yt.youtubeId}`,
-      kind: 'youtube',
-      source: 'youtube',
-      youtubeId: yt.youtubeId,
-      title: yt.title.trim(),
-      artist: yt.artist.trim() || 'Unknown Artist',
-      year: '',
-      category: yt.category.trim() || 'YouTube Pick',
-      hint: yt.hint.trim(),
-      startSec: Math.max(0, Number(yt.startSec) || 0),
-      continueStartSec,
-      continueStopSec,
-      beforeLine,
-      blankLine,
-      lyrics,
-      audioUrl: '',
-    })
-    setYt(blankYt)
-    setYtErr('')
+    const WHY = {
+      unavailable: 'Private, deleted, or blocked from playing outside YouTube. Try another upload of the song.',
+      busy: 'YouTube did not answer. Try again in a moment.',
+      'bad-link': 'Not a video or playlist link. Mixes and channels do not work.',
+      'no-playlist': 'Playlist not found. It must be public or unlisted.',
+    }
+
+    const videos = new Map() // id -> known info, or null when it still needs a lookup
+    for (const link of links) {
+      const info = await lookup(link)
+      if (info.videos?.length) info.videos.forEach((v) => { if (!videos.has(v.youtubeId)) videos.set(v.youtubeId, null) })
+      else if (info.error) log(link, { label: info.title || link, state: 'fail', note: WHY[info.error] })
+      else videos.set(info.youtubeId, info)
+    }
+
+    const have = new Set(readLocalSaved().map((s) => s.id))
+    const known = new Set([...readLocalSaved(), ...diskSongs].map(songKey))
+    const addOne = async ([id, info]) => {
+      const songId = `yt-${id}`
+      if (have.has(songId)) return log(id, { label: readLocalSaved().find((s) => s.id === songId)?.title ?? id, state: 'skip', note: 'Already in your songs' })
+      log(id, { label: info?.title || 'Looking up the video', state: 'busy', note: '' })
+      const v = info ?? await lookup(id)
+      if (v.error || !v.title) return log(id, { label: v.title || `youtu.be/${id}`, state: 'fail', note: WHY[v.error] ?? WHY.busy })
+      const label = `${v.title} — ${v.artist || 'Unknown Artist'}`
+      if (known.has(songKey(v))) return log(id, { label, state: 'skip', note: 'You already have this song' })
+      known.add(songKey(v))
+      log(id, { label, note: 'Finding lyrics' })
+      const lyr = await fetchLyricsFor(v.title, v.artist)
+      const ok = await saveSongPersistent({
+        id: songId,
+        kind: 'youtube',
+        source: 'youtube',
+        youtubeId: id,
+        title: v.title,
+        artist: v.artist || 'Unknown Artist',
+        year: '',
+        category: 'YouTube Pick',
+        hint: v.artist ? `The artist starts with "${[...v.artist][0].toUpperCase()}"` : '',
+        startSec: v.startSec || 0,
+        continueStartSec: lyr?.found ? lyr.continueStartSec ?? null : null,
+        continueStopSec: lyr?.found ? lyr.continueStopSec ?? null : null,
+        beforeLine: lyr?.found ? lyr.beforeLine : '',
+        blankLine: lyr?.found ? lyr.blankLine : '',
+        lyrics: lyr?.found ? lyr.lyrics : [],
+        audioUrl: '',
+      })
+      log(id, ok
+        ? { state: 'done', note: lyr?.found ? 'Added, with lyrics' : 'Added. No lyrics found, so not for the two lyrics games' }
+        : { state: 'fail', note: 'Your song list is full' })
+    }
+    const waiting = [...videos]
+    const worker = async () => { while (waiting.length) await addOne(waiting.shift()) }
+    await Promise.all([worker(), worker(), worker()])
+    setYtText('')
+    setYtBusy(false)
   }
 
   const addCustom = () => {
@@ -811,8 +881,11 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const basePool = cfg.source === 'mine' ? mySongs
     : cfg.source === 'builtin' ? BUILT_IN_SONGS
       : [...mySongs, ...BUILT_IN_SONGS]
-  const eligibleCount = basePool.filter((s) => isEligibleForMode(s, cfg.mode)).length
-  const canStart = eligibleCount > 0
+  const eligibleCount = freshSongs(basePool, cfg.mode, []).length
+  const historyKey = TUNE_HISTORY[cfg.mode]
+  const freshCount = freshSongs(basePool, cfg.mode, getUsed(historyKey)).length
+  const canStart = cfg.allowRepeats ? eligibleCount > 0 : freshCount > 0
+  const modeName = TUNE_MODES.find((m) => m.id === cfg.mode)?.name
 
   const start = (e) => {
     e.preventDefault()
@@ -822,11 +895,10 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
       pool: cfg.source === 'builtin' ? BUILT_IN_SONGS : (cfg.source === 'mine' ? [] : BUILT_IN_SONGS),
       mode: cfg.mode,
       count: cfg.rounds,
-      usedIds: getUsed('tune'),
+      usedIds: getUsed(historyKey),
+      allowRepeats: Boolean(cfg.allowRepeats),
       customSongs: cfg.source === 'builtin' ? [] : mySongs,
     })
-    const builtInIds = deck.map((s) => s.id).filter((id) => BUILT_IN_SONGS.some((b) => b.id === id))
-    if (builtInIds.length) markUsedIds('tune', builtInIds)
     dispatch({
       type: 'START_TUNE',
       players: cfg.players,
@@ -844,7 +916,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   return (
     <form onSubmit={start}>
       <h1 className="mb-6 font-sign text-5xl text-[#145c63]">Videoke Showdown</h1>
-      <div className="grid items-start gap-6 lg:grid-cols-[360px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
         {/* Players */}
         <section className={panel}>
           <h2 className="font-sign text-3xl">Who&rsquo;s playing?</h2>
@@ -905,11 +977,22 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
               </span>
             </div>
 
+            {missing.length > 0 && (
+              <div className="mt-3 border-2 border-bark bg-mustard/40 p-3 text-sm" role="alert">
+                <p><b>{missing.length} {missing.length === 1 ? 'song' : 'songs'} from this device {missing.length === 1 ? 'is' : 'are'} missing from Firebase:</b> {missing.slice(0, 5).map((s) => s.title).join(', ')}{missing.length > 5 && ` and ${missing.length - 5} more`}. If you removed them on another device, delete them here too.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Btn look="main" disabled={restoring} onClick={putBack}>{restoring ? 'Putting back…' : 'Put them back'}</Btn>
+                  <Btn disabled={restoring} onClick={() => { forgetMissing(); setMissing([]) }}>Delete them here too</Btn>
+                </div>
+              </div>
+            )}
+
             <div className="mt-3 flex flex-wrap gap-1.5 border-b-2 border-bark/20 pb-3" role="tablist">
               {[
+                ['ideas', 'Song Ideas'],
+                ['youtube', 'YouTube Links'],
                 ['search', 'Search Songs (Free)'],
                 ['upload', 'Upload Audio'],
-                ['youtube', 'YouTube Link'],
                 ['custom', 'Custom / Lyrics'],
               ].map(([id, label]) => (
                 <Btn key={id} look={tab === id ? 'yes' : 'plain'} aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -917,6 +1000,10 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                 </Btn>
               ))}
             </div>
+
+            {tab === 'ideas' && (
+              <SongIdeas owned={new Set(mySongs.map(songKey))} previewId={previewId} onPreview={togglePreview} onAdd={addIdeas} />
+            )}
 
             {/* Tab 1: iTunes Search */}
             {tab === 'search' && (
@@ -985,27 +1072,31 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
             {/* Tab 3: YouTube Link */}
             {tab === 'youtube' && (
               <div className="mt-3 space-y-3">
-                <div className="flex gap-2">
-                  <input className={`${small} flex-1`} placeholder="Paste YouTube link (youtube.com/watch?v=… or youtu.be/…)"
-                    value={yt.url} onChange={(e) => setYt({ ...yt, url: e.target.value })} />
-                  <Btn look="main" disabled={ytBusy || !yt.url.trim()} onClick={fetchYt}>{ytBusy ? 'Loading…' : 'Fetch info'}</Btn>
+                <label className="block font-bold" htmlFor="yt-links">Paste YouTube links. Songs are added right away.</label>
+                <textarea id="yt-links" className={`${small} w-full`} rows={3} disabled={ytBusy}
+                  placeholder="One link, many links, or a public playlist"
+                  value={ytText} onChange={(e) => setYtText(e.target.value)}
+                  onPaste={(e) => {
+                    const text = e.clipboardData.getData('text')
+                    if (!extractYoutubeLinks(text).length) return
+                    e.preventDefault()
+                    setYtText(text)
+                    addYoutube(text)
+                  }} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Btn look="main" disabled={ytBusy || !ytText.trim()} onClick={() => addYoutube(ytText)}>{ytBusy ? 'Adding…' : 'Add songs'}</Btn>
+                  <span className="text-xs text-bark/75">The title, artist and lyrics are filled in for you. A playlist adds its first 15 songs. Not for Reverse Clip.</span>
                 </div>
-                {ytErr && <p className="text-sm font-bold text-tomato">{ytErr}</p>}
-                {yt.youtubeId && (
-                  <div className="grid gap-2 border-2 border-bark bg-chalk p-3 sm:grid-cols-2">
-                    <input className={small} placeholder="Song title *" value={yt.title} onChange={(e) => setYt({ ...yt, title: e.target.value })} />
-                    <input className={small} placeholder="Artist" value={yt.artist} onChange={(e) => setYt({ ...yt, artist: e.target.value })} />
-                    <input className={small} placeholder="Category / era" value={yt.category} onChange={(e) => setYt({ ...yt, category: e.target.value })} />
-                    <label className="flex items-center gap-2 text-sm font-bold">Start sec:
-                      <NumberField className="w-20" min={0} max={3600} value={yt.startSec} onCommit={(startSec) => setYt({ ...yt, startSec })} />
-                    </label>
-                    <input className={small} placeholder="Before line (optional)" value={yt.beforeLine} onChange={(e) => setYt({ ...yt, beforeLine: e.target.value })} />
-                    <input className={small} placeholder="Missing words (optional)" value={yt.blankLine} onChange={(e) => setYt({ ...yt, blankLine: e.target.value })} />
-                    <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
-                      <Btn look="yes" disabled={!yt.title.trim()} onClick={addYt}>+ Save YouTube Song</Btn>
-                      <span className="text-xs text-bark/75">Works with Classic Buzz-In &amp; Bid-a-Note (use Search or Upload for Reverse Clip).</span>
-                    </div>
-                  </div>
+                {ytErr && <p className="text-sm font-bold text-tomato" role="alert">{ytErr}</p>}
+                {ytLog.length > 0 && (
+                  <ul className="max-h-64 divide-y-2 divide-bark/15 overflow-auto border-2 border-bark bg-chalk text-sm" aria-live="polite">
+                    {ytLog.map((x) => (
+                      <li key={x.key} className="px-3 py-1.5">
+                        <b className="block truncate">{x.label}</b>
+                        <span className={x.state === 'fail' ? 'font-bold text-tomato' : x.state === 'done' ? 'font-bold text-bottle' : 'text-bark/75'}>{x.note || 'Looking it up'}</span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
             )}
@@ -1026,6 +1117,8 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
               </div>
             )}
 
+            {saveErr && <p className="mt-3 text-sm font-bold text-tomato" role="alert">{saveErr}</p>}
+
             {/* Your Added Songs List */}
             {mySongs.length > 0 && (
               <div className="mt-4 border-t-2 border-bark/20 pt-3">
@@ -1036,9 +1129,9 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                     const hasLyrics = Boolean(s.beforeLine && s.blankLine) || (Array.isArray(s.lyrics) && s.lyrics.length >= 2)
                     return (
                       <li key={s.id} className="px-3 py-1.5 text-sm">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                           <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${badgeCls}`}>{badgeLabel}</span>
-                          <span className="min-w-0 flex-1 truncate"><b>{s.title}</b> — {s.artist}</span>
+                          <span className="order-first min-w-0 basis-full truncate sm:order-none sm:flex-1 sm:basis-0"><b>{s.title}</b> — {s.artist}</span>
                           <span className={`shrink-0 border border-bark px-1.5 py-0.5 text-[10px] font-extrabold ${hasLyrics ? 'bg-bottle text-chalk' : 'bg-white text-bark/65'}`}>
                             {hasLyrics ? '✓ Lyrics' : 'No lyrics'}
                           </span>
@@ -1055,7 +1148,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                           {s.source !== 'folder' && (
                             <button type="button" onClick={() => setEditingSongId(editingSongId === s.id ? null : s.id)}
                               className="border border-bark bg-white px-2 py-0.5 text-xs font-bold">
-                              Lyrics
+                              Edit
                             </button>
                           )}
                           {s.source !== 'folder' && (
@@ -1090,9 +1183,19 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
                 <Btn key={id} look={cfg.source === id ? 'yes' : 'plain'} onClick={() => patch({ source: id })}>{label}</Btn>
               ))}
             </div>
-            <p className="mt-2 text-sm font-bold text-bark/80">
-              {eligibleCount} eligible song{eligibleCount === 1 ? '' : 's'} for <b>{TUNE_MODES.find((m) => m.id === cfg.mode)?.name}</b>.
-            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-2 border-bark bg-chalk px-3 py-2 text-sm">
+              <p className="mr-auto" role="status">
+                <b>{freshCount} of {eligibleCount} songs not played yet</b> in {modeName}.
+                {!cfg.allowRepeats && freshCount > 0 && freshCount < cfg.rounds && <> This game will have {freshCount} {freshCount === 1 ? 'round' : 'rounds'}.</>}
+                {!cfg.allowRepeats && freshCount === 0 && eligibleCount > 0 && <> Add songs, allow repeats, or start the list over.</>}
+                {eligibleCount === 0 && <> Add songs that work in this mini-game.</>}
+              </p>
+              <label className="flex items-center gap-2 font-bold">
+                <input type="checkbox" className="h-5 w-5 accent-bottle" checked={Boolean(cfg.allowRepeats)} onChange={(e) => patch({ allowRepeats: e.target.checked })} />
+                Allow repeats
+              </label>
+              {freshCount < eligibleCount && <Btn onClick={() => resetGameHistory(historyKey)}>Start list over</Btn>}
+            </div>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <label className="text-sm font-bold">Rounds
                 <NumberField className="mt-1 w-full" min={1} max={30} value={cfg.rounds} onCommit={(rounds) => patch({ rounds })} />

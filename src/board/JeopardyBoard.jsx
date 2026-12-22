@@ -73,7 +73,7 @@ function GridBoard({ view: v }) {
   )
 }
 
-function RoundIntro({ v }) {
+function RoundIntro({ view: v }) {
   return (
     <div className="flex h-full animate-drop flex-col items-center justify-center border-[8px] border-[#17100b] bg-[#1b4670] text-center shadow-[12px_14px_0_#09131f]">
       <div className="font-sign text-[138px] leading-[1.06] text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">

@@ -9,10 +9,33 @@ const STORAGE_KEYS = {
   climb: 'kvk-used-climb',
   jeopardyCats: 'kvk-used-jeopardy-cats',
   jeopardyFinal: 'kvk-used-jeopardy-final',
-  tune: 'kvk-used-tune',
+  tuneClassic: 'kvk-used-tune-classic',
+  tuneBid: 'kvk-used-tune-bid',
+  tuneReverse: 'kvk-used-tune-reverse',
+  tuneContinue: 'kvk-used-tune-continue',
+  tuneLyrics: 'kvk-used-tune-lyrics',
 }
 
 export const HISTORY_KEYS = Object.keys(STORAGE_KEYS)
+
+// Games whose list here matches the cloud. For these the cloud wins on the next
+// visit, so a reset on one device is not undone by another device's old list.
+const SYNCED_KEY = 'kvk-history-synced'
+const readSynced = () => {
+  try { return new Set(JSON.parse(localStorage.getItem(SYNCED_KEY)) ?? []) } catch { return new Set() }
+}
+const setSynced = (game, synced) => {
+  const next = readSynced()
+  if (synced) next.add(game)
+  else next.delete(game)
+  try { localStorage.setItem(SYNCED_KEY, JSON.stringify([...next])) } catch { /* ignore storage errors */ }
+}
+const changes = {} // game -> how many times it changed, to spot answers that are out of date
+const changed = (game) => {
+  setSynced(game, false)
+  changes[game] = (changes[game] ?? 0) + 1
+  return changes[game]
+}
 
 let activeHostCode = null
 const listeners = new Set()
@@ -86,8 +109,12 @@ export function markUsedIds(game, ids, { replace = false } = {}) {
   if (!replace && !clean.length) return
   const next = replace ? clean : mergeOrdered(getUsed(game), clean)
   setUsedLocal(game, next)
+  const mine = changed(game)
   sendJson('/api/history', { game, ids: clean, replace }).then((res) => {
-    if (res?.history?.[game]) setUsedLocal(game, res.history[game])
+    // Without the cloud, the server's list may be shorter than ours after a restart.
+    if (!res?.cloud || changes[game] !== mine) return
+    setSynced(game, true)
+    if (!replace) setUsedLocal(game, mergeOrdered(res.history?.[game], getUsed(game)))
   })
 }
 
@@ -111,47 +138,40 @@ export async function syncHistoryFromServer(code) {
     const res = await fetch('/api/history', { headers: { 'x-host-code': code } })
     if (!res.ok) return { cloud: false, projectId: null, history: getAllUsed() }
     const data = await res.json()
-    const cloudHistory = data?.history ?? {}
-    const localHistory = getAllUsed()
-
-    let localHasExtras = false
-    const merged = {}
+    const cloud = Boolean(data.cloud)
+    const synced = readSynced()
+    const unsent = {}
     for (const g of HISTORY_KEYS) {
-      const cloudArr = dedupeOrder(cloudHistory[g] ?? [])
-      const localArr = dedupeOrder(localHistory[g] ?? [])
-      const cloudSet = new Set(cloudArr)
-      if (localArr.some((id) => !cloudSet.has(id))) localHasExtras = true
-      merged[g] = mergeOrdered(cloudArr, localArr)
-      setUsedLocal(g, merged[g])
-    }
-
-    if (localHasExtras) {
-      const pushed = await sendJson('/api/history', { merge: merged })
-      if (pushed) {
-        if (pushed.history) {
-          for (const g of HISTORY_KEYS) {
-            if (Array.isArray(pushed.history[g])) setUsedLocal(g, pushed.history[g])
-          }
-        }
-        return { cloud: Boolean(pushed.cloud), projectId: pushed.projectId ?? null, history: getAllUsed() }
+      const theirs = dedupeOrder(data.history?.[g])
+      if (cloud && synced.has(g)) {
+        setUsedLocal(g, theirs)
+        continue
       }
+      const ours = getUsed(g)
+      setUsedLocal(g, mergeOrdered(theirs, ours))
+      if (ours.some((id) => !theirs.includes(id))) unsent[g] = getUsed(g)
+      else if (cloud) setSynced(g, true)
     }
-    return { cloud: Boolean(data.cloud), projectId: data.projectId ?? null, history: getAllUsed() }
+    if (!Object.keys(unsent).length) return { cloud, projectId: data.projectId ?? null, error: data.error, history: getAllUsed() }
+    const pushed = await sendJson('/api/history', { merge: unsent })
+    if (pushed?.cloud) Object.keys(unsent).forEach((g) => setSynced(g, true))
+    return { cloud: cloud && Boolean(pushed?.cloud), projectId: data.projectId ?? null, error: data.error, history: getAllUsed() }
   } catch {
     return { cloud: false, projectId: null, history: getAllUsed() }
   }
 }
 
 export async function resetGameHistory(game = 'all') {
-  const targets = game === 'all' ? HISTORY_KEYS : (Array.isArray(game) ? game : [game])
-  targets.forEach((g) => {
-    if (STORAGE_KEYS[g]) setUsedLocal(g, [])
+  const targets = (game === 'all' ? HISTORY_KEYS : [game].flat()).filter((g) => STORAGE_KEYS[g])
+  const marks = targets.map((g) => {
+    setUsedLocal(g, [])
+    return changed(g)
   })
+  const settle = (res, g, i) => { if (res?.cloud && changes[g] === marks[i]) setSynced(g, true) }
   if (game === 'all') {
-    await sendJson('/api/history/reset', { game: 'all' })
+    const res = await sendJson('/api/history/reset', { game: 'all' })
+    targets.forEach((g, i) => settle(res, g, i))
   } else {
-    for (const g of targets) {
-      if (STORAGE_KEYS[g]) await sendJson('/api/history/reset', { game: g })
-    }
+    for (const [i, g] of targets.entries()) settle(await sendJson('/api/history/reset', { game: g }), g, i)
   }
 }

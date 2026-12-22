@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUILT_IN_SONGS, drawTuneDeck, isEligibleForMode, TUNE_MODES } from '../src/data/tuneSongs.js'
+import { BUILT_IN_SONGS, drawTuneDeck, isEligibleForMode, songKey, TUNE_MODES } from '../src/data/tuneSongs.js'
 import { initialState, reduce } from '../src/game/engine.js'
 import { blankMask, currentSong, tuneChampions } from '../src/game/tune.js'
 
@@ -55,7 +55,7 @@ describe('tune song bank', () => {
     expect(contDeck.every((s) => isEligibleForMode(s, 'continue'))).toBe(true)
 
     const used = BUILT_IN_SONGS.slice(0, 18).map((s) => s.id)
-    const fresh = drawTuneDeck({ mode: 'classic', count: 4, usedIds: used })
+    const fresh = drawTuneDeck({ mode: 'classic', count: 4, usedIds: BUILT_IN_SONGS.slice(0, 18).map(songKey) })
     expect(fresh.every((s) => !used.includes(s.id))).toBe(true)
 
     // YouTube tracks work in classic/bid but are excluded from Reverse Clip

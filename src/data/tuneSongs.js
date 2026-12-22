@@ -225,20 +225,54 @@ export function isEligibleForMode(song, mode) {
   return song.kind === 'file' || song.kind === 'synth' || song.kind === 'youtube' || song.kind === 'external'
 }
 
+// Each mini-game remembers its own played songs.
+export const TUNE_HISTORY = {
+  classic: 'tuneClassic',
+  bid: 'tuneBid',
+  reverse: 'tuneReverse',
+  continue: 'tuneContinue',
+  lyrics: 'tuneLyrics',
+}
+
+const plain = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+// Names a song by title and artist, so the same song from YouTube and from a
+// file counts as one, and a restart that renumbers uploads changes nothing.
+export const songKey = (song) => (plain(song.title) ? `${plain(song.title).slice(0, 40)}|${plain(song.artist).slice(0, 20)}` : song.id)
+
+function eligibleOnce(songs, mode) {
+  const seen = new Set()
+  return songs.filter((s) => {
+    if (!isEligibleForMode(s, mode) || seen.has(songKey(s))) return false
+    seen.add(songKey(s))
+    return true
+  })
+}
+
+export function freshSongs(songs, mode, usedIds) {
+  const used = new Set(usedIds)
+  return eligibleOnce(songs, mode).filter((s) => !used.has(songKey(s)))
+}
+
+// New songs only, the host's own first. Repeats come back only when allowed,
+// starting with the one played longest ago.
 export function drawTuneDeck({
   pool = BUILT_IN_SONGS,
   mode = 'classic',
   count = 8,
   usedIds = [],
   customSongs = [],
+  allowRepeats = false,
   random = Math.random,
 } = {}) {
-  const eligibleCustom = customSongs.filter((s) => isEligibleForMode(s, mode))
-  const eligiblePool = pool.filter((s) => isEligibleForMode(s, mode))
-  const usedSet = new Set(usedIds)
-  const fresh = shuffle(eligiblePool.filter((s) => !usedSet.has(s.id)), random)
-  const old = [...eligiblePool.filter((s) => usedSet.has(s.id))]
-    .sort((a, b) => usedIds.lastIndexOf(a.id) - usedIds.lastIndexOf(b.id))
-  const combined = [...shuffle(eligibleCustom, random), ...fresh, ...old]
-  return combined.slice(0, Math.min(count, combined.length))
+  const all = eligibleOnce([...customSongs, ...pool], mode)
+  const own = new Set(customSongs)
+  const fresh = freshSongs(all, mode, usedIds)
+  const played = all.filter((s) => !fresh.includes(s))
+    .sort((a, b) => usedIds.lastIndexOf(songKey(a)) - usedIds.lastIndexOf(songKey(b)))
+  return [
+    ...shuffle(fresh.filter((s) => own.has(s)), random),
+    ...shuffle(fresh.filter((s) => !own.has(s)), random),
+    ...(allowRepeats ? played : []),
+  ].slice(0, count)
 }

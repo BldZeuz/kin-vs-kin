@@ -250,7 +250,7 @@ describe('firebase history store & endpoints', () => {
     expect(await store.load()).toEqual({
       cloud: true,
       projectId: 'famfued',
-      history: { classic: [], quick: [], climb: [], jeopardyCats: [], jeopardyFinal: [], tune: [] },
+      history: { classic: [], quick: [], climb: [], jeopardyCats: [], jeopardyFinal: [], tuneClassic: [], tuneBid: [], tuneReverse: [], tuneContinue: [], tuneLyrics: [] },
     })
 
     await store.update('classic', ['m01', 'm02'])
@@ -376,7 +376,7 @@ describe('custom songs library endpoint', () => {
 
     // YouTube oEmbed strips " - Topic"
     const yt = await (await fetch(`${base}/api/songs/youtube?url=${encodeURIComponent('https://youtu.be/dQw4w9WgXcQ')}`, { headers: auth })).json()
-    expect(yt).toEqual({ youtubeId: 'dQw4w9WgXcQ', title: 'Huling El Bimbo', artist: 'Eraserheads' })
+    expect(yt).toEqual({ youtubeId: 'dQw4w9WgXcQ', title: 'Huling El Bimbo', artist: 'Eraserheads', startSec: 0 })
 
     // Session upload + stream + delete
     const up = await fetch(`${base}/api/songs/upload`, {

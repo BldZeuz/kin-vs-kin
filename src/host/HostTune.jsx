@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { paint } from '../components/palette.js'
-import { TUNE_MODES, tuneModeById } from '../data/tuneSongs.js'
+import { BUILT_IN_SONGS, drawTuneDeck, songKey, TUNE_HISTORY, TUNE_MODES, tuneModeById } from '../data/tuneSongs.js'
 import { currentSong, tuneChampions } from '../game/tune.js'
+import { getUsed, markUsedIds } from './history.js'
+import { readLocalSaved } from './savedSongs.js'
 import { TvPreview } from './TvPreview.jsx'
 import { Btn, HostClock, NumberField } from './ui.jsx'
 
@@ -41,7 +43,25 @@ function ScoreStrip({ t }) {
   )
 }
 
+// Songs for the rest of this game that the other mini-game can use.
+function upcomingFor(t, mode) {
+  const from = t.phase === 'intro' ? t.round : t.round + 1
+  const heard = new Set(t.songs.slice(0, from).map(songKey))
+  const isNew = (s) => !heard.has(songKey(s))
+  const { source = 'all', allowRepeats = false } = t.config ?? {}
+  const own = [...t.songs.slice(from).filter((s) => s.kind !== 'synth'), ...readLocalSaved()]
+  return drawTuneDeck({
+    mode,
+    count: t.songs.length - from,
+    customSongs: source === 'builtin' ? [] : own.filter(isNew),
+    pool: source === 'mine' ? [] : BUILT_IN_SONGS.filter(isNew),
+    usedIds: getUsed(TUNE_HISTORY[mode]),
+    allowRepeats,
+  })
+}
+
 function Corrections({ t, song, dispatch }) {
+  const [noSongs, setNoSongs] = useState(null)
   const [title, setTitle] = useState('')
   const [artist, setArtist] = useState('')
   const [hint, setHint] = useState('')
@@ -69,11 +89,18 @@ function Corrections({ t, song, dispatch }) {
           <h3 className="mb-2 text-lg font-bold">Switch mini-game mode</h3>
           <div className="flex flex-wrap gap-2">
             {TUNE_MODES.map((m) => (
-              <Btn key={m.id} look={t.mode === m.id ? 'yes' : 'plain'} onClick={() => dispatch({ type: 'T_SET_MODE', mode: m.id })}>
+              <Btn key={m.id} look={t.mode === m.id ? 'yes' : 'plain'} onClick={() => {
+                if (m.id === t.mode) return
+                const songs = upcomingFor(t, m.id)
+                const needed = t.phase === 'intro' || t.round + 1 < t.songs.length
+                setNoSongs(needed && !songs.length ? m.name : null)
+                if (!needed || songs.length) dispatch({ type: 'T_SET_MODE', mode: m.id, songs })
+              }}>
                 {m.short}
               </Btn>
             ))}
           </div>
+          {noSongs && <p className="mt-2 font-bold text-tomato" role="alert">No new songs left for {noSongs}. Press History to start its list over.</p>}
         </div>
 
         {song && (
@@ -107,6 +134,10 @@ export function HostTune({ state, buzzers, dispatch, onReplay }) {
   const canAudio = Boolean(song && song.kind !== 'external')
   const hasCut = Boolean(song && song.continueStopSec != null && Number(song.continueStopSec) > (Number(song.continueStartSec) || 0))
   const champs = tuneChampions(t)
+
+  // A song counts as played once its round starts, for this mini-game only.
+  const heard = song && !['intro', 'over'].includes(t.phase) ? songKey(song) : null
+  useEffect(() => { if (heard) markUsedIds(TUNE_HISTORY[t.mode], [heard]) }, [heard, t.mode])
 
   useEffect(() => {
     const onKey = (e) => {

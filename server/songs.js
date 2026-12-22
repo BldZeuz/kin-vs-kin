@@ -10,30 +10,61 @@ const AUDIO_EXT = /\.(mp3|wav|ogg|m4a|webm)$/i
 const MAX_UPLOADS = 30
 const YT_ID_RE = /^[a-zA-Z0-9_-]{11}$/
 
-export function parseYoutubeId(input) {
+const YT_LIST_RE = /^[a-zA-Z0-9_-]{10,64}$/
+
+function parseStart(value) {
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(String(value ?? '').trim())
+  return m ? Math.min(3600, (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0)) : 0
+}
+
+// A link to a video ({ videoId, startSec }) or to a whole playlist ({ playlistId }).
+export function parseYoutubeLink(input) {
   const raw = String(input ?? '').trim()
   if (!raw) return null
-  if (YT_ID_RE.test(raw)) return raw
+  if (YT_ID_RE.test(raw)) return { videoId: raw, startSec: 0 }
   try {
-    const url = new URL(raw)
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
     const host = url.hostname.toLowerCase().replace(/^www\./, '')
-    if (host === 'youtu.be') {
-      const id = url.pathname.split('/').filter(Boolean)[0] ?? ''
-      return YT_ID_RE.test(id) ? id : null
-    }
-    if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'm.youtube.com') {
-      const v = url.searchParams.get('v') ?? ''
-      if (YT_ID_RE.test(v)) return v
-      const parts = url.pathname.split('/').filter(Boolean)
-      if (['shorts', 'embed', 'live'].includes(parts[0]) && YT_ID_RE.test(parts[1] ?? '')) {
-        return parts[1]
-      }
-    }
-  } catch {
-    return null
-  }
+    const parts = url.pathname.split('/').filter(Boolean)
+    const video = (id) => (YT_ID_RE.test(id ?? '') ? { videoId: id, startSec: parseStart(url.searchParams.get('t') ?? url.searchParams.get('start')) } : null)
+    if (host === 'youtu.be') return video(parts[0])
+    if (!['youtube.com', 'music.youtube.com', 'm.youtube.com'].includes(host)) return null
+    if (url.searchParams.get('v')) return video(url.searchParams.get('v'))
+    if (['shorts', 'embed', 'live'].includes(parts[0])) return video(parts[1])
+    const list = url.searchParams.get('list') ?? ''
+    if (parts[0] === 'playlist' && YT_LIST_RE.test(list)) return { playlistId: list }
+  } catch { /* not a link */ }
   return null
 }
+
+export const parseYoutubeId = (input) => parseYoutubeLink(input)?.videoId ?? null
+
+const EXTRAS = /\b(official|video|videoclip|lyrics?|audio|visuali[sz]er|karaoke|remaster(ed)?|performance|live|mv|m\/v|hd|hq|4k)\b/i
+
+// "Band - Song (Official Video) ft. Someone" -> { title: 'Song', artist: 'Band' }
+export function cleanYoutubeTitle(rawTitle, rawChannel = '') {
+  const channel = String(rawChannel).replace(/\s*-\s*Topic$/i, '').replace(/\s*VEVO$/i, '').replace(/\s+Official$/i, '').trim()
+  const whole = String(rawTitle ?? '').replace(/\s+/g, ' ').trim()
+  const segments = whole.split(/\s*[|｜]\s*/).filter(Boolean)
+  let text = segments.find((s) => !EXTRAS.test(s.replace(/[([][^)\]]*[)\]]/g, ''))) ?? segments[0] ?? ''
+  text = text.replace(/\s*[([]([^)\]]*)[)\]]/g, (all, inside) => (EXTRAS.test(inside) || /^(ft|feat)\b/i.test(inside.trim()) ? '' : all))
+    .replace(/\s+(official\s+)?(music|lyrics?)\s+video$/i, '')
+  const tidy = (s) => (s.replace(/\s+(ft|feat|featuring)\b\.?\s.*$/i, '').trim().replace(/^["“'](.*)["”']$/, '$1').trim() || s.trim())
+  // K-pop style: BTS 'Dynamite' Official MV
+  const quoted = /^(.+?)\s+[‘“'"]([^’”"]{3,}?)[’”'"](?=\s|$)/.exec(text)
+  if (quoted && !/\s[-–—]\s/.test(quoted[1])) return { title: tidy(quoted[2].split(/\s+[-–—]\s+/)[0]), artist: tidy(quoted[1]) }
+  const [first, ...rest] = text.split(/\s+[-–—]\s+/)
+  if (!rest.length) return { title: tidy(first) || whole, artist: channel }
+  const last = rest.join(' - ')
+  // "Song - Band" uploads are spotted by the channel's own name.
+  const names = (part) => normText(channel).length > 2 && normText(part).includes(normText(channel))
+  return names(last) && !names(first) ? { title: tidy(first), artist: tidy(last) } : { title: tidy(last), artist: tidy(first) }
+}
+
+const XML = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+const unescapeXml = (s) => s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (all, dec, hex, name) => (
+  dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : XML[name] ?? all
+))
 
 // Strict allowlist for proxied iTunes audio URLs to prevent SSRF.
 export function isSafeAppleAudioUrl(rawUrl) {
@@ -377,6 +408,19 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
     const res = await fetchImpl(url)
     if (!res.ok) throw new Error(`iTunes search failed (${res.status})`)
     const data = await res.json()
+    return readItunes(data)
+  }
+
+  // Many known songs in one request, so adding a whole group stays quick.
+  async function lookupItunes(ids) {
+    const wanted = [...new Set(ids)].filter((id) => /^\d{4,15}$/.test(id)).slice(0, 100)
+    if (!wanted.length) return []
+    const res = await fetchImpl(`https://itunes.apple.com/lookup?id=${wanted.join(',')}&country=PH`)
+    if (!res.ok) throw new Error(`iTunes lookup failed (${res.status})`)
+    return readItunes(await res.json())
+  }
+
+  function readItunes(data) {
     const items = Array.isArray(data?.results) ? data.results : []
     const out = []
     for (const item of items) {
@@ -424,19 +468,35 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
     }
   }
 
+  // YouTube's public feed lists the first 15 videos of a playlist, no key needed.
+  async function lookupPlaylist(playlistId) {
+    const res = await fetchImpl(`https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(playlistId)}`)
+    if (!res.ok) return { videos: [], error: res.status === 404 ? 'no-playlist' : 'busy' }
+    const videos = []
+    for (const [, entry] of (await res.text()).matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+      const read = (tag) => unescapeXml(entry.match(new RegExp(`<${tag}>([^<]*)</${tag}>`))?.[1] ?? '')
+      const youtubeId = read('yt:videoId')
+      if (YT_ID_RE.test(youtubeId)) videos.push({ youtubeId, ...cleanYoutubeTitle(read('title'), read('name')), startSec: 0 })
+    }
+    return { videos, ...(!videos.length && { error: 'no-playlist' }) }
+  }
+
   async function lookupYoutube(input) {
-    const videoId = parseYoutubeId(input)
-    if (!videoId) return null
+    const link = parseYoutubeLink(input)
+    if (!link) return null
+    if (link.playlistId) return lookupPlaylist(link.playlistId).catch(() => ({ videos: [], error: 'busy' }))
+    const found = { youtubeId: link.videoId, title: '', artist: '', startSec: link.startSec }
     try {
-      const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`
+      const url = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${link.videoId}`)}&format=json`
       const res = await fetchImpl(url)
-      if (!res.ok) return { youtubeId: videoId, title: '', artist: '' }
+      // Private, deleted, or not allowed to play outside YouTube.
+      if ([400, 401, 403, 404].includes(res.status)) return { ...found, error: 'unavailable' }
+      if (!res.ok) return { ...found, error: 'busy' }
       const data = await res.json()
-      const title = String(data?.title ?? '').trim().slice(0, 120)
-      const artist = String(data?.author_name ?? '').replace(/\s*-\s*Topic$/i, '').trim().slice(0, 100)
-      return { youtubeId: videoId, title, artist }
+      const { title, artist } = cleanYoutubeTitle(data?.title, data?.author_name)
+      return { ...found, title: title.slice(0, 120), artist: artist.slice(0, 100) }
     } catch {
-      return { youtubeId: videoId, title: '', artist: '' }
+      return { ...found, error: 'busy' }
     }
   }
 
@@ -448,6 +508,7 @@ export function createSongLibrary(songsDir, { fetchImpl = fetch } = {}) {
     removeUpload,
     updateUpload,
     searchItunes,
+    lookupItunes,
     resolveItunesAudio,
     lookupYoutube,
     lookupLyrics,
