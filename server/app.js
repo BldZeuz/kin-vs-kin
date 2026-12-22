@@ -107,7 +107,7 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
   })
   app.get('/api/songs/youtube', hostOnly, async (req, res) => {
     const info = await songs.lookupYoutube(req.query.url)
-    if (!info) return res.status(400).json({ error: 'Paste a valid YouTube link or 11-character video ID.' })
+    if (!info) return res.status(400).json({ error: 'That is not a link to a YouTube video or playlist.' })
     res.json(info)
   })
   app.get('/api/songs/lyrics', hostOnly, async (req, res) => {

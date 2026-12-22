@@ -3,21 +3,14 @@
 // the Render server reads/writes Firestore; TV boards and phones never touch it.
 import { createSign } from 'node:crypto'
 
-export const HISTORY_GAMES = ['classic', 'quick', 'climb', 'jeopardyCats', 'jeopardyFinal', 'tune']
+export const HISTORY_GAMES = ['classic', 'quick', 'climb', 'jeopardyCats', 'jeopardyFinal', 'tuneClassic', 'tuneBid', 'tuneReverse', 'tuneContinue', 'tuneLyrics']
 const MAX_IDS = 500
 const MAX_ID_LEN = 64
 const DEFAULT_PROJECT = 'famfued'
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const SCOPE = 'https://www.googleapis.com/auth/datastore'
 
-export const emptyHistory = () => ({
-  classic: [],
-  quick: [],
-  climb: [],
-  jeopardyCats: [],
-  jeopardyFinal: [],
-  tune: [],
-})
+export const emptyHistory = () => Object.fromEntries(HISTORY_GAMES.map((g) => [g, []]))
 
 const clone = (h) => Object.fromEntries(HISTORY_GAMES.map((g) => [g, [...(h[g] ?? [])]]))
 
@@ -120,7 +113,7 @@ export function validHistoryPatch(body) {
   return true
 }
 
-const MAX_SAVED_SONGS = 120
+export const MAX_SAVED_SONGS = 300
 const SAVED_KINDS = new Set(['file', 'youtube', 'external'])
 
 export function validSavedSong(song) {
@@ -174,6 +167,28 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
   let songsCache = []
   let tokenState = null
 
+  // The cloud copy must be read before anything is written over it, or a fresh
+  // server would replace it with its own empty lists. `dirty` marks changes the
+  // cloud has not accepted yet; they are merged into the next successful read.
+  let historyLoaded = false
+  let historyDirty = false
+  let songsLoaded = false
+  let songsDirty = false
+
+  // One operation at a time, so a slow read cannot undo a newer write.
+  let queue = Promise.resolve()
+  const inOrder = (fn) => (...args) => {
+    const result = queue.then(() => fn(...args))
+    queue = result.catch(() => {})
+    return result
+  }
+
+  // Firestore answers 404 for an empty document and for a missing database.
+  async function noDatabase(res) {
+    const body = await res.json().catch(() => null)
+    return /database .*does not exist/i.test(body?.error?.message ?? '')
+  }
+
   async function getToken() {
     if (tokenState && now() < tokenState.expiresAt) return tokenState.token
     const assertion = signJwt(credentials, now())
@@ -192,6 +207,8 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
 
   async function persist() {
     if (!enabled) return false
+    historyDirty = true
+    if (!historyLoaded) return (await load()).cloud
     try {
       const token = await getToken()
       const res = await fetchImpl(patchUrl, {
@@ -202,6 +219,7 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
         },
         body: JSON.stringify({ fields: toFirestoreFields(cache) }),
       })
+      if (res.ok) historyDirty = false
       return res.ok
     } catch {
       return false
@@ -213,10 +231,15 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
     try {
       const token = await getToken()
       const res = await fetchImpl(docUrl, { headers: { authorization: `Bearer ${token}` } })
-      if (res.status === 404) return { cloud: true, projectId, history: clone(cache) }
-      if (!res.ok) return { cloud: false, projectId, error: 'unavailable', history: clone(cache) }
-      cache = fromFirestoreDoc(await res.json())
-      return { cloud: true, projectId, history: clone(cache) }
+      if (res.status === 404 && await noDatabase(res)) return { cloud: false, projectId, error: 'no-database', history: clone(cache) }
+      if (!res.ok && res.status !== 404) return { cloud: false, projectId, error: 'unavailable', history: clone(cache) }
+      const remote = res.ok ? fromFirestoreDoc(await res.json()) : emptyHistory()
+      cache = historyDirty
+        ? Object.fromEntries(HISTORY_GAMES.map((g) => [g, mergeOrdered(remote[g], cache[g])]))
+        : remote
+      historyLoaded = true
+      const cloud = historyDirty ? await persist() : true
+      return { cloud, projectId, history: clone(cache) }
     } catch {
       return { cloud: false, projectId, error: 'unavailable', history: clone(cache) }
     }
@@ -225,13 +248,15 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
   async function update(game, ids, { replace = false } = {}) {
     if (!HISTORY_GAMES.includes(game)) return { cloud: false, projectId, history: clone(cache) }
     const cleaned = cleanIds(ids)
+    if (!historyLoaded) await load()
     cache[game] = replace ? cleaned : mergeOrdered(cache[game], cleaned)
     const cloud = await persist()
     return { cloud, projectId, history: clone(cache) }
   }
 
   async function mergeAll(incoming) {
-    let changed = false
+    if (!historyLoaded) await load()
+    let changed = historyDirty
     for (const g of HISTORY_GAMES) {
       if (!Array.isArray(incoming?.[g])) continue
       const next = mergeOrdered(cache[g], incoming[g])
@@ -245,6 +270,7 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
   }
 
   async function reset(game = 'all') {
+    if (!historyLoaded) await load()
     if (game === 'all') {
       cache = emptyHistory()
     } else if (HISTORY_GAMES.includes(game)) {
@@ -258,6 +284,8 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
 
   async function persistSongs() {
     if (!enabled) return false
+    songsDirty = true
+    if (!songsLoaded) return (await loadSongs()).cloud
     try {
       const token = await getToken()
       const res = await fetchImpl(songsPatchUrl, {
@@ -270,6 +298,7 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
           fields: { itemsJson: { stringValue: JSON.stringify(songsCache) } },
         }),
       })
+      if (res.ok) songsDirty = false
       return res.ok
     } catch {
       return false
@@ -281,13 +310,18 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
     try {
       const token = await getToken()
       const res = await fetchImpl(songsDocUrl, { headers: { authorization: `Bearer ${token}` } })
-      if (res.status === 404) return { cloud: true, projectId, songs: songsCache.map((s) => ({ ...s })) }
-      if (!res.ok) return { cloud: false, projectId, error: 'unavailable', songs: songsCache.map((s) => ({ ...s })) }
-      const doc = await res.json()
+      if (res.status === 404 && await noDatabase(res)) return { cloud: false, projectId, error: 'no-database', songs: songsCache.map((s) => ({ ...s })) }
+      if (!res.ok && res.status !== 404) return { cloud: false, projectId, error: 'unavailable', songs: songsCache.map((s) => ({ ...s })) }
+      const doc = res.ok ? await res.json() : null
       const raw = doc?.fields?.itemsJson?.stringValue
       const parsed = raw ? JSON.parse(raw) : []
-      if (Array.isArray(parsed)) songsCache = parsed.filter(validSavedSong).map(cleanSavedSong).slice(0, MAX_SAVED_SONGS)
-      return { cloud: true, projectId, songs: songsCache.map((s) => ({ ...s })) }
+      if (!Array.isArray(parsed)) throw new Error('Unreadable song list')
+      const remote = parsed.filter(validSavedSong).map(cleanSavedSong)
+      const waiting = songsDirty ? songsCache : []
+      songsCache = [...waiting, ...remote.filter((s) => !waiting.some((w) => w.id === s.id))].slice(0, MAX_SAVED_SONGS)
+      songsLoaded = true
+      const cloud = songsDirty ? await persistSongs() : true
+      return { cloud, projectId, songs: songsCache.map((s) => ({ ...s })) }
     } catch {
       return { cloud: false, projectId, error: 'unavailable', songs: songsCache.map((s) => ({ ...s })) }
     }
@@ -295,17 +329,31 @@ export function createHistoryStore({ credentials = null, fetchImpl = fetch, now 
 
   async function saveSong(rawSong) {
     if (!validSavedSong(rawSong)) return { cloud: false, projectId, songs: songsCache.map((s) => ({ ...s })) }
+    if (!songsLoaded) await loadSongs()
     const song = cleanSavedSong(rawSong)
-    songsCache = [song, ...songsCache.filter((x) => x.id !== song.id)].slice(0, MAX_SAVED_SONGS)
+    const others = songsCache.filter((x) => x.id !== song.id)
+    if (others.length >= MAX_SAVED_SONGS) return { cloud: false, full: true, projectId, songs: songsCache.map((s) => ({ ...s })) }
+    songsCache = [song, ...others]
     const cloud = await persistSongs()
     return { cloud, projectId, song, songs: songsCache.map((s) => ({ ...s })) }
   }
 
   async function deleteSong(id) {
+    if (!songsLoaded) await loadSongs()
     songsCache = songsCache.filter((s) => s.id !== String(id))
     const cloud = await persistSongs()
     return { cloud, projectId, songs: songsCache.map((s) => ({ ...s })) }
   }
 
-  return { enabled, projectId, load, update, mergeAll, reset, loadSongs, saveSong, deleteSong }
+  return {
+    enabled,
+    projectId,
+    load: inOrder(load),
+    update: inOrder(update),
+    mergeAll: inOrder(mergeAll),
+    reset: inOrder(reset),
+    loadSongs: inOrder(loadSongs),
+    saveSong: inOrder(saveSong),
+    deleteSong: inOrder(deleteSong),
+  }
 }

@@ -290,7 +290,11 @@ export function tuneStep(t, a, now) {
     }
     case 'T_SET_MODE': {
       if (!TUNE_MODE_IDS.includes(a.mode)) return null
-      return [{ ...t, mode: a.mode }, null]
+      if (!Array.isArray(a.songs)) return [{ ...t, mode: a.mode }, null]
+      // Upcoming songs are swapped for ones the new mini-game can use.
+      const from = t.phase === 'intro' ? t.round : t.round + 1
+      if (t.phase === 'intro' && !a.songs.length) return null
+      return [{ ...t, mode: a.mode, songs: [...t.songs.slice(0, from), ...a.songs] }, null]
     }
     case 'T_EDIT_SONG': {
       if (!song) return null

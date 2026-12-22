@@ -316,7 +316,7 @@ export function reduce(s, a) {
   const key = s.screen
   if (key === 'menu' || !s[key] || !STEPPERS[key]) return s
   const result = STEPPERS[key](s[key], a, now)
-  if (!result) return s
+  if (!Array.isArray(result)) return s
   const [next, fx] = result
   const past = isUndoable(a.type)
     ? [...s.past, { classic: s.classic, quick: s.quick, millionaire: s.millionaire, deal: s.deal, jeopardy: s.jeopardy, tune: s.tune }].slice(-MAX_UNDO)

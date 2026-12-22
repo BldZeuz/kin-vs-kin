@@ -434,7 +434,7 @@ export function dealStep(d, a) {
       if (d.phase !== 'pick_open') return null
       const maxOpen = Math.max(0, othersUnopened(d).length - 1)
       const toOpen = Math.max(0, Math.min(maxOpen, d.toOpen + Math.round(Number(a.delta) || 0)))
-      return toOpen === d.toOpen ? d : [{ ...d, toOpen }, null]
+      return toOpen === d.toOpen ? null : [{ ...d, toOpen }, null]
     }
     case 'D_SET_CASE_STATE': {
       const c = findCase(d, a.num)

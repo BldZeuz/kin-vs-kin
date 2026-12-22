@@ -4,7 +4,7 @@ import { FINAL_CLUES, JEOPARDY_CATEGORIES } from '../data/jeopardyQuestions.js'
 import { millionaireQuestions } from '../data/millionaireQuestions.js'
 import { quickQuestions } from '../data/quickQuestions.js'
 import { surveys } from '../data/surveys.js'
-import { BUILT_IN_SONGS } from '../data/tuneSongs.js'
+import { BUILT_IN_SONGS, freshSongs, TUNE_HISTORY, TUNE_MODES } from '../data/tuneSongs.js'
 import { gameById, SITE } from '../games.js'
 import { useGame, useHostCode, useHostSync } from '../sync/useHost.js'
 import { BuzzerSetup } from './BuzzerSetup.jsx'
@@ -16,6 +16,7 @@ import { HostMillionaire } from './HostMillionaire.jsx'
 import { HostQuick } from './HostQuick.jsx'
 import { HostTune } from './HostTune.jsx'
 import { Menu } from './Menu.jsx'
+import { readLocalSaved } from './savedSongs.js'
 import { Btn } from './ui.jsx'
 
 function CodeForm({ onCode, wrong }) {
@@ -76,7 +77,7 @@ function Soundboard({ state, dispatch, customCount }) {
   )
 }
 
-function HistoryPopover({ historyStatus }) {
+function HistoryPopover({ historyStatus, cloudSetUp }) {
   const [open, setOpen] = useState(false)
   const [confirmAll, setConfirmAll] = useState(false)
   const [tick, setTick] = useState(0)
@@ -99,12 +100,17 @@ function HistoryPopover({ historyStatus }) {
 
   // Re-read counts whenever subscribeHistory ticks
   void tick
+  const songs = open ? [...readLocalSaved(), ...BUILT_IN_SONGS] : []
   const rows = [
     { label: 'Kin vs. Kin', detail: `${freshCount(surveys, 'classic')} / ${surveys.length} fresh`, keys: 'classic' },
     { label: 'Quick Five', detail: `${freshCount(quickQuestions, 'quick')} / ${quickQuestions.length} fresh`, keys: 'quick' },
     { label: 'Top of the Block', detail: `${freshCount(millionaireQuestions, 'climb')} / ${millionaireQuestions.length} fresh`, keys: 'climb' },
     { label: 'Block Trivia', detail: `${freshCount(JEOPARDY_CATEGORIES, 'jeopardyCats')} / ${JEOPARDY_CATEGORIES.length} cats · ${freshCount(FINAL_CLUES, 'jeopardyFinal')} / ${FINAL_CLUES.length} final`, keys: ['jeopardyCats', 'jeopardyFinal'] },
-    { label: 'Videoke Showdown', detail: `${freshCount(BUILT_IN_SONGS, 'tune')} / ${BUILT_IN_SONGS.length} built-in fresh`, keys: 'tune' },
+    ...TUNE_MODES.map((m) => ({
+      label: `Videoke: ${m.name}`,
+      detail: `${freshSongs(songs, m.id, getUsed(TUNE_HISTORY[m.id])).length} / ${freshSongs(songs, m.id, []).length} songs fresh`,
+      keys: TUNE_HISTORY[m.id],
+    })),
   ]
 
   return (
@@ -119,9 +125,11 @@ function HistoryPopover({ historyStatus }) {
           <div className={`mb-3 border-2 border-bark px-2.5 py-1.5 text-xs font-bold ${historyStatus.cloud ? 'bg-bottle text-chalk' : 'bg-white text-bark'}`}>
             {historyStatus.cloud
               ? `Cloud sync: Firebase (${historyStatus.projectId || 'famfued'})`
-              : 'Local browser only. Set FIREBASE_SERVICE_ACCOUNT on Render to sync across devices.'}
+              : !cloudSetUp ? 'Saved in this browser only. Set FIREBASE_SERVICE_ACCOUNT on Render to sync across devices.'
+                : historyStatus.error === 'no-database' ? 'Firebase is connected, but it has no Firestore database yet. Create one in the Firebase console. Saved in this browser until then.'
+                  : 'Firebase is set up but not answering. Check FIREBASE_SERVICE_ACCOUNT. Saved in this browser until then.'}
           </div>
-          <ul className="divide-y-2 divide-bark/15">
+          <ul className="max-h-[50vh] divide-y-2 divide-bark/15 overflow-auto pr-1">
             {rows.map((row) => (
               <li key={row.label} className="flex items-center justify-between gap-2 py-2">
                 <div className="min-w-0">
@@ -164,7 +172,7 @@ function TopBar({ state, dispatch, status, info, game, customSounds, historyStat
           <BuzzerSetup info={info} counts={status.buzzers} families={state.screen === 'jeopardy' ? state.jeopardy?.players : state.screen === 'tune' ? state.tune?.players : state.classic?.families} />
         )}
         {playing && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
-        <HistoryPopover historyStatus={historyStatus} />
+        <HistoryPopover historyStatus={historyStatus} cloudSetUp={Boolean(info?.cloudHistory)} />
         <Soundboard state={state} dispatch={dispatch} customCount={customSounds} />
         <Btn aria-pressed={state.muted} onClick={() => dispatch({ type: 'MUTE' })}>{state.muted ? 'Sound is off' : 'Sound is on'}</Btn>
         {playing && !leaving && <Btn onClick={() => setLeaving(true)}>Quit game</Btn>}
@@ -201,7 +209,7 @@ export default function HostApp() {
   useEffect(() => {
     if (!code) return
     fetch('/api/info', { headers: { 'x-host-code': code } }).then((r) => (r.ok ? r.json() : null)).then(setInfo).catch(() => {})
-    syncHistoryFromServer(code).then((res) => setHistoryStatus({ cloud: Boolean(res?.cloud), projectId: res?.projectId ?? null }))
+    syncHistoryFromServer(code).then((res) => setHistoryStatus({ cloud: Boolean(res?.cloud), projectId: res?.projectId ?? null, error: res?.error }))
   }, [code])
 
   if (needed) return <CodeForm onCode={save} wrong={wrong} />

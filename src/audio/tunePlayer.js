@@ -12,8 +12,9 @@ const bufferCache = new Map()
 
 // Hidden YouTube IFrame state
 let ytApiPromise = null
+let ytPlayerPromise = null
 let ytPlayer = null
-let ytReady = false
+let ytClip = null // { token, durationSec } of the clip that was asked for
 let ytStopTimer = null
 
 function ensureCtx() {
@@ -26,7 +27,7 @@ function ensureCtx() {
 
 function loadYouTubeApi() {
   if (ytApiPromise) return ytApiPromise
-  ytApiPromise = new Promise((resolve) => {
+  ytApiPromise = new Promise((resolve, reject) => {
     if (window.YT?.Player) return resolve(window.YT)
     const prev = window.onYouTubeIframeAPIReady
     window.onYouTubeIframeAPIReady = () => {
@@ -36,32 +37,44 @@ function loadYouTubeApi() {
     const s = document.createElement('script')
     s.src = 'https://www.youtube.com/iframe_api'
     s.async = true
+    s.onerror = () => { ytApiPromise = null; reject(new Error('YouTube did not load')) }
     document.head.appendChild(s)
   })
   return ytApiPromise
 }
 
-async function ensureYouTubePlayer(videoId, startSec) {
-  const YT = await loadYouTubeApi()
-  if (ytPlayer && ytReady) return ytPlayer
-  return new Promise((resolve) => {
-    let el = document.getElementById('kvk-yt-audio')
-    if (!el) {
-      el = document.createElement('div')
-      el.id = 'kvk-yt-audio'
-      el.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;'
-      document.body.appendChild(el)
-    }
-    ytPlayer = new YT.Player(el, {
-      height: '1',
-      width: '1',
-      videoId,
-      playerVars: { autoplay: 1, controls: 0, start: Math.max(0, Math.floor(startSec || 0)), playsinline: 1 },
+// The clip is timed from the moment it is heard, so loading does not eat into it.
+function onYouTubeState({ data, target }) {
+  if (data !== 1) return
+  if (ytClip?.token !== playToken) {
+    target.pauseVideo()
+    return
+  }
+  if (!ytClip.durationSec || ytStopTimer) return
+  ytStopTimer = setTimeout(() => {
+    ytClip = null
+    target.pauseVideo()
+  }, Math.round(ytClip.durationSec * 1000))
+}
+
+function ensureYouTubePlayer() {
+  ytPlayerPromise ??= loadYouTubeApi().then((YT) => new Promise((resolve) => {
+    const el = document.createElement('div')
+    const box = document.createElement('div')
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;width:200px;height:200px;pointer-events:none;'
+    document.body.appendChild(box)
+    box.appendChild(el)
+    const player = new YT.Player(el, {
+      height: '200',
+      width: '200',
+      playerVars: { autoplay: 0, controls: 0, playsinline: 1 },
       events: {
-        onReady: () => { ytReady = true; resolve(ytPlayer) },
+        onReady: () => { ytPlayer = player; resolve(player) },
+        onStateChange: onYouTubeState,
       },
     })
-  })
+  })).catch((err) => { ytPlayerPromise = null; throw err })
+  return ytPlayerPromise
 }
 
 export function stopTune() {
@@ -78,7 +91,8 @@ export function stopTune() {
     clearTimeout(ytStopTimer)
     ytStopTimer = null
   }
-  if (ytPlayer && ytReady) {
+  ytClip = null
+  if (ytPlayer) {
     try { ytPlayer.pauseVideo() } catch { /* ignore */ }
   }
 }
@@ -174,18 +188,11 @@ export async function playTune(playback) {
 
   if (playback.kind === 'youtube' && playback.youtubeId) {
     try {
-      const player = await ensureYouTubePlayer(playback.youtubeId, playback.startSec || 0)
+      const player = await ensureYouTubePlayer()
       if (myToken !== playToken) return
+      ytClip = { token: myToken, durationSec: playback.durationSec }
+      player.setVolume(100)
       player.loadVideoById({ videoId: playback.youtubeId, startSeconds: Math.max(0, Number(playback.startSec) || 0) })
-      player.setVolume?.(100)
-      player.playVideo?.()
-      if (playback.durationSec) {
-        ytStopTimer = setTimeout(() => {
-          if (myToken === playToken) {
-            try { player.pauseVideo?.() } catch { /* ignore */ }
-          }
-        }, Math.round(playback.durationSec * 1000))
-      }
     } catch { /* ignore YT embed failures */ }
     return
   }

@@ -58,6 +58,15 @@ One to six players take turns picking a lucky briefcase, opening the rest, and n
 - Host **Peek** toggle reveals unopened case contents privately so you can play the Banker with lowball, fair, generous, custom, or swap offers.
 - **Fix something & Banker tricks** supports secret swaps between unopened cases, live prize edits, round adjustments, and sound cues.
 
+### Videoke Showdown
+Five mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics and Guess by Lyrics.
+
+- **Add songs:** on the setup screen, paste one or more YouTube links, or a public playlist (its first 15 songs). The title, artist and lyrics are filled in; press **Edit** to correct them or to set where the clip starts. YouTube songs need internet on the TV and do not work in Reverse Clip.
+- **No repeats:** each mini-game remembers the songs it has played. When it runs out, add songs, tick **Allow repeats**, or press **Start list over**.
+
+## Played history and saved songs
+The **History** button shows what is still fresh in each game and resets it. History and added songs stay in the host's browser. To share them between devices, set `FIREBASE_SERVICE_ACCOUNT` and create a Firestore database in that Firebase project. The History window says whether it is working.
+
 ## AI judging (optional)
 1. Create a key at https://console.groq.com/keys
 2. Copy `.env.example` to `.env` and paste the key after `GROQ_API_KEY=`
