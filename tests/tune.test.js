@@ -106,6 +106,12 @@ describe('videoke showdown engine', () => {
     expect(s.tune.players[1].score).toBe(200)
   })
 
+  it('lets the host correct a bid that was set too low', () => {
+    const s = run(startGame('bid'), { type: 'T_START_ROUND' }, { type: 'T_BID', player: 1, sec: 2 }, { type: 'T_BID', player: 0, sec: 4 })
+    expect(s.tune.bid).toMatchObject({ bidder: 0, sec: 4 })
+    expect(run(s, { type: 'T_BID', player: 0, sec: 99 }).tune.bid.sec).toBe(10)
+  })
+
   it('plays Reverse Clip backwards and allows forward replay on reveal', () => {
     let s = run(startGame('reverse'), { type: 'T_START_ROUND' })
     expect(s.tune.playback.mode).toBe('reverse')

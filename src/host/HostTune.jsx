@@ -4,6 +4,7 @@ import { inSongGroups } from '../data/songGroups.js'
 import { BUILT_IN_SONGS, drawTuneDeck, songKey, TUNE_HISTORY, TUNE_MODES, tuneModeById } from '../data/tuneSongs.js'
 import { lyricCut } from '../game/lyricSync.js'
 import { currentSong, tuneChampions } from '../game/tune.js'
+import { BidAnswerControls, BiddingControls } from './BidControls.jsx'
 import { getUsed, markUsedIds } from './history.js'
 import { readLocalSaved, saveSong } from './savedSongs.js'
 import { TvPreview } from './TvPreview.jsx'
@@ -35,7 +36,7 @@ function ScoreStrip({ t }) {
             style={{ background: hex, color: ink }}>
             <div className="min-w-0">
               <div className="truncate text-lg font-extrabold">{p.name}</div>
-              <div className="text-xs font-bold">{isAns ? 'Answering!' : isBid ? `Bid: ${t.bid.sec}s` : isTried ? 'Tried' : `Key ${i + 1}`}</div>
+              <div className="text-xs font-bold">{isAns ? 'Answering!' : isBid ? `Lowest bid: ${t.bid.sec}s` : isTried ? 'Tried' : `Key ${i + 1}`}</div>
             </div>
             <div className="font-sign text-3xl leading-none tabular-nums">{p.score}</div>
           </div>
@@ -157,6 +158,8 @@ export function HostTune({ state, buzzers, code, dispatch, onReplay }) {
       if (t.phase === 'play' && ['1', '2', '3', '4'].includes(k)) {
         const idx = Number(k) - 1
         if (idx < t.players.length) dispatch({ type: 'T_BUZZ', player: idx })
+      } else if (t.phase === 'bidding' && ['1', '2', '3', '4'].includes(k)) {
+        dispatch({ type: 'T_BID', player: Number(k) - 1, sec: t.bid.sec })
       } else if ((t.phase === 'answer' || t.phase === 'bid_play') && !onControl()) {
         if (k === 'r') dispatch({ type: 'T_JUDGE', correct: true })
         else if (k === 'w') dispatch({ type: 'T_JUDGE', correct: false })
@@ -197,42 +200,15 @@ export function HostTune({ state, buzzers, code, dispatch, onReplay }) {
               <div className="space-y-4">
                 <h2 className="text-2xl font-extrabold">Ready for Song {t.round + 1}?</h2>
                 <Btn autoFocus look="main" big onClick={() => dispatch({ type: 'T_START_ROUND' })}>
-                  {t.mode === 'bid' ? 'Open Bid-a-Note' : t.mode === 'reverse' ? 'Play Backwards Clip!' : t.mode === 'continue' ? (cut ? 'Play up to the missing line' : 'Show Lyric Blank') : t.mode === 'lyrics' ? 'Show First Lyric Line' : 'Play Clip & Start'}
+                  {t.mode === 'bid' ? 'Start the bidding' : t.mode === 'reverse' ? 'Play Backwards Clip!' : t.mode === 'continue' ? (cut ? 'Play up to the missing line' : 'Show Lyric Blank') : t.mode === 'lyrics' ? 'Show First Lyric Line' : 'Play Clip & Start'}
                 </Btn>
               </div>
             )}
 
-            {t.phase === 'bidding' && (
-              <div className="space-y-4">
-                <p className="text-xl font-extrabold">Current bid: <b>{t.players[t.bid.bidder]?.name}</b> at <b>{t.bid.sec}s</b></p>
-                <div className="flex flex-wrap gap-2">
-                  {[10, 8, 7, 6, 5, 4, 3, 2, 1].filter((s) => s <= t.bidMax).map((s) => (
-                    <Btn key={s} look={t.bid.sec === s ? 'yes' : 'plain'} disabled={s > t.bid.sec}
-                      onClick={() => dispatch({ type: 'T_BID', player: t.bid.bidder, sec: s })}>
-                      {s}s
-                    </Btn>
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {t.players.map((p, i) => (
-                    <button key={i} type="button" onClick={() => dispatch({ type: 'T_BID', player: i, sec: Math.max(1, t.bid.sec - (i === t.bid.bidder ? 0 : 1)) })}
-                      style={{ background: paint(p.color).hex, color: paint(p.color).ink }}
-                      className={`border-4 border-bark px-2 py-2 font-extrabold ${t.bid.bidder === i ? 'ring-4 ring-mustard' : ''}`}>
-                      {p.name} bids lower
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <Btn autoFocus look="main" big onClick={() => dispatch({ type: 'T_LOCK_BID' })}>
-                    Name That Tune! (Play {t.bid.sec}s)
-                  </Btn>
-                  <Btn onClick={() => dispatch({ type: 'T_HINT' })} disabled={t.hintsShown >= 3}>Reveal Hint ({t.hintsShown}/3)</Btn>
-                  <Btn onClick={() => dispatch({ type: 'T_REVEAL' })}>Give up &amp; reveal</Btn>
-                </div>
-              </div>
-            )}
+            {t.phase === 'bidding' && <BiddingControls t={t} dispatch={dispatch} canAudio={canAudio} />}
+            {t.phase === 'bid_play' && <BidAnswerControls t={t} dispatch={dispatch} canAudio={canAudio} onExpire={expire} />}
 
-            {(t.phase === 'play' || t.phase === 'bid_play' || t.phase === 'answer') && (
+            {(t.phase === 'play' || t.phase === 'answer') && (
               <div className="space-y-4">
                 {t.clock && (
                   <div className="flex flex-wrap items-center gap-3">
@@ -300,7 +276,7 @@ export function HostTune({ state, buzzers, code, dispatch, onReplay }) {
                   </div>
                 )}
 
-                {(t.phase === 'answer' || t.phase === 'bid_play') && t.answering !== null && (
+                {t.phase === 'answer' && t.answering !== null && (
                   <div className="space-y-3 border-t-2 border-bark/20 pt-3">
                     <h2 className="text-2xl font-extrabold">{t.players[t.answering]?.name} is guessing:</h2>
                     <div className="flex flex-wrap gap-3">

@@ -3,7 +3,7 @@ import { Person } from '../art/Person.jsx'
 import { FAMILY_COLORS } from '../components/palette.js'
 import { inSongGroups, SONG_GROUPS, songFacts } from '../data/songGroups.js'
 import { SONG_IDEAS } from '../data/songIdeas.js'
-import { BUILT_IN_SONGS, drawTuneDeck, freshSongs, songKey, TUNE_HISTORY, TUNE_MODES } from '../data/tuneSongs.js'
+import { BUILT_IN_SONGS, drawTuneDeck, freshSongs, plain, songKey, TUNE_HISTORY, TUNE_MODES } from '../data/tuneSongs.js'
 import { lyricCut, pickMissingLine } from '../game/lyricSync.js'
 import { getUsed, resetGameHistory, subscribeHistory } from './history.js'
 import { deleteSavedSong, extractYoutubeLinks, forgetMissing, loadSavedSongs, readLocalSaved, readMissing, restoreMissing, saveSong } from './savedSongs.js'
@@ -447,6 +447,7 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
   const [cloudAudio, setCloudAudio] = useState({ enabled: false, bucket: null })
 
   // Search tab state
+  const [listFind, setListFind] = useState('') // search in Your Added Songs
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
@@ -864,6 +865,8 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
     ...savedSongs.filter((s) => !diskSongs.some((d) => d.id === s.id)),
   ]
   const savedIds = new Set(mySongs.map((s) => s.id))
+  const findWords = listFind.split(/\s+/).map(plain).filter(Boolean)
+  const shownSongs = mySongs.filter((s) => findWords.every((w) => plain(`${s.title} ${s.artist}`).includes(w)))
 
   const groups = cfg.groups ?? []
   const sourcePool = cfg.source === 'mine' ? mySongs
@@ -1131,9 +1134,17 @@ export function TuneSetup({ dispatch, initialConfig, code, back }) {
             {/* Your Added Songs List */}
             {mySongs.length > 0 && (
               <div className="mt-4 border-t-2 border-bark/20 pt-3">
-                <h3 className="mb-2 text-sm font-extrabold uppercase">Your Added Songs ({mySongs.length})</h3>
-                <ul className="max-h-96 divide-y-2 divide-bark/15 overflow-auto border-2 border-bark bg-chalk">
-                  {mySongs.map((s) => {
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-extrabold uppercase">
+                    Your Added Songs ({findWords.length ? `${shownSongs.length} of ${mySongs.length}` : mySongs.length})
+                  </h3>
+                  <input type="search" className={`${small} w-full sm:w-72`} placeholder="Search title or artist" aria-label="Search your added songs"
+                    value={listFind} onChange={(e) => setListFind(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} />
+                </div>
+                {!shownSongs.length && <p className="border-2 border-bark bg-chalk px-3 py-3 text-sm font-bold" role="status">None of your songs match “{listFind.trim()}”.</p>}
+                <ul className="max-h-96 divide-y-2 divide-bark/15 overflow-auto border-2 border-bark bg-chalk empty:hidden">
+                  {shownSongs.map((s) => {
                     const [badgeLabel, badgeCls] = SOURCE_BADGE[s.source] ?? SOURCE_BADGE[s.kind] ?? ['Song', 'bg-bark text-chalk']
                     return (
                       <li key={s.id} className="px-3 py-1.5 text-sm">
