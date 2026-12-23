@@ -1,5 +1,11 @@
-// Asks Groq whether a spoken answer means the same as one on the board.
-const URL = 'https://api.groq.com/openai/v1/chat/completions'
+// Asks a free AI model whether a spoken answer means the same as one on the board.
+// Order: the chosen Groq model, a second Groq model (its limit is separate), then
+// Cloudflare if it is set up.
+import { cloudflareUrl, createFallback } from './fallback.js'
+
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
+const GROQ_BACKUP = 'openai/gpt-oss-120b'
+const CLOUDFLARE_MODEL = '@cf/openai/gpt-oss-20b'
 const text = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max
 
 export function validItems(items) {
@@ -27,48 +33,73 @@ const schema = {
   },
 }
 
-export function createJudge({ apiKey, model = 'openai/gpt-oss-20b', fetchImpl = fetch, timeoutMs = 2500 }) {
+const SHAPE = 'Reply with JSON only, in this shape: {"results":[{"item":0,"answer":null}]}'
+
+function readRows(body) {
+  const content = String(body.choices[0].message.content)
+  const { results } = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1))
+  if (!Array.isArray(results)) throw new Error('No results')
+  return results
+}
+
+export function createJudge({ apiKey, model = 'openai/gpt-oss-20b', cloudflare, fetchImpl = fetch, timeoutMs = 2500, warn }) {
   const cache = new Map()
+  const ask = createFallback({ timeoutMs, warn })
+
+  const chat = (url, key, body) => (signal) => fetchImpl(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    signal,
+    body: JSON.stringify(body),
+  })
 
   return async function judge(items) {
-    if (!apiKey) return { ok: false, reason: 'no-key' }
     const key = JSON.stringify(items).toLowerCase()
     if (cache.has(key)) return { ok: true, results: cache.get(key) }
-    try {
-      const res = await fetchImpl(URL, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(timeoutMs),
-        body: JSON.stringify({
-          model,
+    const user = { role: 'user', content: JSON.stringify(items.map((it, i) => ({
+      item: i, question: it.question, guess: it.guess,
+      board: it.answers.map((a, n) => ({ number: n, answer: a })),
+    }))) }
+    const models = []
+    if (apiKey) {
+      for (const id of new Set([model, GROQ_BACKUP])) {
+        models.push({
+          name: `Groq ${id}`,
+          provider: 'groq',
+          read: readRows,
+          call: chat(GROQ_URL, apiKey, {
+            model: id,
+            temperature: 0,
+            max_completion_tokens: 1000,
+            ...(id.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
+            response_format: { type: 'json_schema', json_schema: { name: 'rulings', strict: true, schema } },
+            messages: [{ role: 'system', content: SYSTEM }, user],
+          }),
+        })
+      }
+    }
+    if (cloudflare) {
+      models.push({
+        name: `Cloudflare ${CLOUDFLARE_MODEL}`,
+        provider: 'cloudflare',
+        read: readRows,
+        call: chat(`${cloudflareUrl(cloudflare)}/v1/chat/completions`, cloudflare.token, {
+          model: CLOUDFLARE_MODEL,
           temperature: 0,
-          max_completion_tokens: 1000,
-          ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
-          response_format: { type: 'json_schema', json_schema: { name: 'rulings', strict: true, schema } },
-          messages: [
-            { role: 'system', content: SYSTEM },
-            { role: 'user', content: JSON.stringify(items.map((it, i) => ({
-              item: i, question: it.question, guess: it.guess,
-              board: it.answers.map((a, n) => ({ number: n, answer: a })),
-            }))) },
-          ],
+          max_tokens: 1000,
+          messages: [{ role: 'system', content: `${SYSTEM}\n${SHAPE}` }, user],
         }),
       })
-      if (!res.ok) {
-        const reason = res.status === 429 ? 'limit' : res.status === 401 || res.status === 403 ? 'bad-key' : 'error'
-        return { ok: false, reason }
-      }
-      const body = await res.json()
-      const rows = JSON.parse(body.choices[0].message.content).results
-      const results = items.map((it, i) => {
-        const n = rows.find((r) => r.item === i)?.answer
-        return Number.isInteger(n) && n >= 0 && n < it.answers.length ? n : null
-      })
-      if (cache.size > 500) cache.clear()
-      cache.set(key, results)
-      return { ok: true, results }
-    } catch (err) {
-      return { ok: false, reason: err.name === 'TimeoutError' || err.name === 'AbortError' ? 'timeout' : 'error' }
     }
+
+    const res = await ask(models)
+    if (!res.ok) return res
+    const results = items.map((it, i) => {
+      const n = res.value.find((r) => r?.item === i)?.answer
+      return Number.isInteger(n) && n >= 0 && n < it.answers.length ? n : null
+    })
+    if (cache.size > 500) cache.clear()
+    cache.set(key, results)
+    return { ok: true, results }
   }
 }

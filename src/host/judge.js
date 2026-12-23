@@ -8,7 +8,7 @@ export function askJudge(items, code) {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-host-code': code },
       body: JSON.stringify({ items }),
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(6000),
     }).then((r) => r.json()).catch(() => ({ ok: false, reason: 'error' })).then((r) => {
       if (!r.ok) asked.delete(key)
       return r
@@ -19,9 +19,9 @@ export function askJudge(items, code) {
 
 export const WHY = {
   'no-key': 'AI judging is off.',
-  limit: 'Groq limit reached, so this used offline matching.',
+  limit: 'The free AI limit was reached, so this used offline matching.',
   timeout: 'AI took too long, so this used offline matching.',
-  'bad-key': 'Groq rejected the key. Check .env.',
+  'bad-key': 'The AI key was refused. Check GROQ_API_KEY on the server.',
   error: 'AI is unavailable, so this used offline matching.',
 }
 

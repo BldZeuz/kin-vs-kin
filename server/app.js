@@ -33,12 +33,12 @@ function listCustomSounds(dir) {
   return files
 }
 
-export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, fetchImpl, timeoutMs, soundsDir, songsDir, songLibrary, firebaseCredentials, historyStore, r2Config, r2Store }) {
+export function createServer({ hostCode, hosted = false, publicUrl, apiKey, model, cloudflare, fetchImpl, timeoutMs, soundsDir, songsDir, songLibrary, firebaseCredentials, historyStore, r2Config, r2Store }) {
   const app = express()
   const server = http.createServer(app)
   const buzzCode = buzzCodeFor(hostCode)
-  const judge = createJudge({ apiKey, model, fetchImpl, timeoutMs })
-  const syncClip = createClipSync({ apiKey, fetchImpl })
+  const judge = createJudge({ apiKey, model, cloudflare, fetchImpl, timeoutMs })
+  const syncClip = createClipSync({ apiKey, cloudflare, fetchImpl })
   const store = historyStore ?? createHistoryStore({ credentials: firebaseCredentials, fetchImpl })
   const r2 = r2Store ?? createR2Store({ config: r2Config, fetchImpl })
   const songs = songLibrary ?? createSongLibrary(songsDir, { fetchImpl })
@@ -129,7 +129,7 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
     const { id, title, artist = '' } = req.body ?? {}
     const track = /^itunes-(\d{4,15})$/.exec(id)?.[1]
     if (!track || typeof title !== 'string' || !title.trim() || typeof artist !== 'string') return res.status(400).json({ ok: false, reason: 'bad-request' })
-    if (!apiKey) return res.json({ ok: false, reason: 'no-key' })
+    if (!apiKey && !cloudflare) return res.json({ ok: false, reason: 'no-key' })
     const [url, lyrics] = await Promise.all([songs.resolveItunesAudio(track), songs.lookupLyrics({ title, artist })])
     const clip = url && isSafeAppleAudioUrl(url) ? await (fetchImpl ?? fetch)(url).catch(() => null) : null
     const audio = clip?.ok ? await clip.arrayBuffer().catch(() => null) : null

@@ -99,6 +99,26 @@ describe('Continue the Lyrics follows the music', () => {
     expect(await createClipSync({ apiKey: 'k', fetchImpl })({ ...ask, lines: [] })).toEqual({ ok: false, reason: 'no-lyrics' })
   })
 
+  it('moves to the next Whisper when one is at its limit, then to Cloudflare', async () => {
+    const audio = new Uint8Array([1, 2, 3]).buffer
+    const ask = { audio, title: 'Lantern Street', artist: 'A', lines: LINES }
+    const limited = { ok: false, status: 429 }
+    const warn = () => {}
+    const turbo = vi.fn(async (_u, { body }) => (body.get('model') === 'whisper-large-v3' ? limited : { ok: true, json: async () => ({ duration: 30, words: hear(51.3) }) }))
+    expect(await createClipSync({ apiKey: 'k', fetchImpl: turbo, warn })(ask)).toMatchObject({ ok: true })
+    expect(turbo).toHaveBeenCalledTimes(2)
+
+    const cloudflare = { accountId: 'acc', token: 'cf' }
+    const cf = vi.fn(async (url) => (url.includes('groq') ? limited : {
+      ok: true, json: async () => ({ result: { transcription_info: { duration: 30 }, segments: [{ words: hear(51.3) }] } }),
+    }))
+    expect(await createClipSync({ apiKey: 'k', cloudflare, fetchImpl: cf, warn })(ask)).toMatchObject({ ok: true, blankLine: 'You and me on lantern street' })
+    const [url, req] = cf.mock.calls[2]
+    expect(url).toBe('https://api.cloudflare.com/client/v4/accounts/acc/ai/run/@cf/openai/whisper-large-v3-turbo')
+    expect(JSON.parse(req.body).audio).toBe('AQID')
+    expect(req.headers.authorization).toBe('Bearer cf')
+  })
+
   it('only offers to sync songs that have lyrics', () => {
     const apple = { ...song, source: 'itunes' }
     expect(needsSync(apple)).toBe(true)

@@ -25,12 +25,20 @@ try {
 const firebaseCredentials = parseFirebaseCredentials(process.env)
 const r2Config = parseR2Config(process.env)
 
+// Backup for when Groq's free limit is reached. R2 may already have the account ID.
+const cloudflareAccount = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || process.env.R2_ACCOUNT_ID?.trim()
+const cloudflareToken = process.env.CLOUDFLARE_AI_TOKEN?.trim()
+const cloudflare = cloudflareAccount && cloudflareToken ? { accountId: cloudflareAccount, token: cloudflareToken } : null
+const aiNames = [process.env.GROQ_API_KEY?.trim() && 'Groq', cloudflare && 'Cloudflare'].filter(Boolean)
+const aiStatus = aiNames.length ? `on (${aiNames.join(', then ')})` : 'off (add GROQ_API_KEY)'
+
 const { app, server } = createServer({
   hostCode,
   hosted,
   publicUrl,
   apiKey: process.env.GROQ_API_KEY?.trim(),
   model: process.env.GROQ_MODEL?.trim() || undefined,
+  cloudflare,
   soundsDir: path.join(root, 'public', 'sounds'),
   songsDir: path.join(root, 'public', 'songs'),
   firebaseCredentials,
@@ -58,6 +66,7 @@ server.on('error', (err) => {
 server.listen(port, () => {
   console.log(`\n  Block Party is running`)
   if (hosted) {
+    console.log(`  AI judging: ${aiStatus}`)
     console.log(`  Host: ${publicUrl}/host\n  TV:   ${publicUrl}/board`)
     console.log(`  Cloud history: ${firebaseCredentials ? `on (Firebase ${firebaseCredentials.projectId})` : 'off (local browser only)'}`)
     console.log(`  Cloud audio (R2): ${r2Config ? `on (${r2Config.bucket})` : 'off (uploads stay in memory until restart)'}`)
@@ -69,7 +78,7 @@ server.listen(port, () => {
   console.log(`  TV board:    http://localhost:${port}/board`)
   lanAddresses().forEach((ip) => console.log(`  TV on Wi-Fi: http://${ip}:${port}/board`))
   console.log(`  Host code for another device: ${hostCode}`)
-  console.log(`  AI judging:    ${process.env.GROQ_API_KEY?.trim() ? 'on' : 'off (add GROQ_API_KEY to .env)'}`)
+  console.log(`  AI judging:    ${aiStatus}`)
   console.log(`  Cloud history: ${firebaseCredentials ? `on (Firebase ${firebaseCredentials.projectId})` : 'off (local browser only)'}`)
   console.log(`  Cloud audio (R2): ${r2Config ? `on (${r2Config.bucket})` : 'off (uploads stay in memory until restart)'}\n`)
 })

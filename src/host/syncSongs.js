@@ -14,7 +14,7 @@ const WHY = {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Finds the stop point for each song. `save(song)` stores it. Groq's free plan
-// allows 20 clips a minute, hence the pause between them.
+// allows 10 clips a minute on each of its two models, hence the pause between them.
 export async function syncSongs(code, songs, save, onProgress, pauseMs = 3100) {
   const ask = async (path, body) => {
     const res = await fetch(path, {

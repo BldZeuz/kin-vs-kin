@@ -36,6 +36,30 @@ describe('judge', () => {
     expect((await groq(hang)(items)).reason).toBe('timeout')
     expect((await createJudge({})(items)).reason).toBe('no-key')
   })
+  it('moves to a second Groq model at the limit, and lets the first one rest', async () => {
+    const asked = []
+    const fetchImpl = vi.fn(async (_u, { body }) => {
+      asked.push(JSON.parse(body).model)
+      return asked.at(-1).endsWith('-20b') ? { ...reply('', 429), headers: new Headers({ 'retry-after': '30' }) } : reply('{"results":[{"item":0,"answer":0}]}')
+    })
+    const judge = createJudge({ apiKey: 'k', fetchImpl, warn: () => {} })
+    expect(await judge(items)).toEqual({ ok: true, results: [0] })
+    expect(await judge([{ ...items[0], guess: 'sedan' }])).toEqual({ ok: true, results: [0] })
+    expect(asked).toEqual(['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b'])
+  })
+  it('uses Cloudflare when Groq is used up, refused or missing', async () => {
+    const cloudflare = { accountId: 'acc', token: 'cf' }
+    const viaCloudflare = (status) => vi.fn(async (url) => (url.includes('groq') ? reply('', status) : reply('Here: {"results":[{"item":0,"answer":0}]}')))
+    for (const [status, calls] of [[429, 3], [401, 2]]) {
+      const fetchImpl = viaCloudflare(status)
+      expect(await createJudge({ apiKey: 'k', cloudflare, fetchImpl, warn: () => {} })(items)).toEqual({ ok: true, results: [0] })
+      expect(fetchImpl).toHaveBeenCalledTimes(calls)
+      expect(fetchImpl.mock.calls.at(-1)[1].headers.authorization).toBe('Bearer cf')
+    }
+    expect((await createJudge({ cloudflare, fetchImpl: viaCloudflare(500) })(items)).ok).toBe(true)
+    const none = await createJudge({ apiKey: 'k', cloudflare, fetchImpl: async () => reply('', 429), warn: () => {} })(items)
+    expect(none).toEqual({ ok: false, reason: 'limit' })
+  })
   it('validates input', () => {
     expect(validItems(items)).toBe(true)
     expect(validItems([{ ...items[0], guess: 'x'.repeat(81) }])).toBe(false)

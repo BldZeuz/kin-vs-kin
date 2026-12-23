@@ -75,7 +75,12 @@ The **History** button shows what is still fresh in each game and resets it. His
 2. Copy `.env.example` to `.env` and paste the key after `GROQ_API_KEY=`
 3. Restart the game.
 
-The key stays on the server. Offline matching runs first; Groq is asked only when it finds nothing. At a limit or without internet, the game carries on with offline matching.
+The key stays on the server. Offline matching runs first; the AI is asked only when it finds nothing.
+
+**When a free limit is reached**, the judge and **Sync** move to the next model by themselves:
+1. Groq's main model, then a second Groq model. Groq counts each model's limit separately, so this needs no extra key.
+2. Cloudflare Workers AI, if you add it. In the Cloudflare dashboard open **Workers AI**, choose **Use REST API**, then **Create a Workers AI API Token**. Put the token in `CLOUDFLARE_AI_TOKEN` and the account ID in `CLOUDFLARE_ACCOUNT_ID` (not needed if `R2_ACCOUNT_ID` is set), in `.env` or in Render under **Environment**.
+3. If everything is used up or there is no internet, answers use offline matching, and Sync stops and tells you to try again later.
 
 ## Questions
 Run `npm test` after editing any of these:
