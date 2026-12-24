@@ -2,6 +2,7 @@ import { Person } from '../art/Person.jsx'
 import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
 import { paint } from '../components/palette.js'
 import { formatRung } from '../game/ladder.js'
+import { RankGrid } from './Crowd.jsx'
 
 const fit = (text, steps) => steps.find(([max]) => (text?.length ?? 0) <= max)[1]
 const isPrize = (p) => p && (p.amount > 0 || Boolean(p.label))
@@ -280,7 +281,12 @@ function Standings({ v }) {
       <h1 className="text-center font-sign leading-tight text-[#ffd36b] [text-shadow:5px_5px_0_#17100b]" style={{ fontSize: fit(title, [[16, 72], [24, 56], [999, 44]]) }}>
         {title}
       </h1>
-      <ol className="mt-3 flex flex-1 flex-col justify-center gap-2">
+      {order.length > 6 ? (
+        <RankGrid className="mt-2" perColumn={10} items={order.map((i) => ({
+          key: i, name: v.contestants[i].name, color: v.contestants[i].color, best: champions.includes(i), dim: !results[i],
+          value: results[i] ? formatRung(results[i].payout, v.currency) : i === v.turn + 1 ? 'Up next' : 'Waiting',
+        }))} />
+      ) : <ol className="mt-3 flex flex-1 flex-col justify-center gap-2">
         {order.map((i) => {
           const x = results[i]
           const best = champions.includes(i)
@@ -297,7 +303,7 @@ function Standings({ v }) {
             </li>
           )
         })}
-      </ol>
+      </ol>}
     </div>
   )
 }

@@ -21,7 +21,7 @@ export const GAMES = [
     ],
   },
   {
-    id: 'millionaire', name: 'Top of the Block', players: '1 to 6 players', tagline: 'One right answer lifts you one floor. The top prize is on the roof.',
+    id: 'millionaire', name: 'Top of the Block', players: '1 to 30 players', tagline: 'One right answer lifts you one floor. The top prize is on the roof.',
     bg: '#1f4d3a', ink: '#fbf5e6', accent: '#ffd36b',
     rules: [
       ['Climbing', 'Each question has four answers and is worth more than the last. Lock in the final answer, then reveal it.'],
@@ -30,7 +30,7 @@ export const GAMES = [
     ],
   },
   {
-    id: 'deal', name: 'Briefcase Negotiation', players: '1 to 6 players', tagline: 'Pick a case, open the rest, and decide when to take the Banker’s offer.',
+    id: 'deal', name: 'Briefcase Negotiation', players: '1 to 30 players', tagline: 'Pick a case, open the rest, and decide when to take the Banker’s offer.',
     bg: '#70355a', ink: '#fbf5e6', accent: '#ffd36b',
     rules: [
       ['Opening cases', 'Pick one lucky briefcase to keep. Each round, open cases to knock prizes off the board.'],
@@ -39,21 +39,21 @@ export const GAMES = [
     ],
   },
   {
-    id: 'jeopardy', name: 'Block Trivia', players: '2 to 4 players', tagline: 'Pick a category, buzz in first, and risk it all on Daily Doubles and the Final clue.',
+    id: 'jeopardy', name: 'Block Trivia', players: '2 to 30 players', tagline: 'Pick a category, buzz in first, and risk it all on Daily Doubles and the Final clue.',
     bg: '#2b5c8a', ink: '#fbf5e6', accent: '#ffd36b',
     rules: [
       ['The board', 'Pick a category and value. Higher values are harder clues. Clear the board to reach Double Block, where every value doubles.'],
-      ['Buzzing & Daily Doubles', 'Use phone buzzers or press keys 1–4 when the buzzers open. Right answers add points and give you the board; Daily Doubles let you wager.'],
+      ['Buzzing & Daily Doubles', 'Use phone buzzers or press keys 1–9 when the buzzers open. Right answers add points and give you the board; Daily Doubles let you wager.'],
       ['Final Block', 'Everyone secretly wagers on the last category, then reveals their answer. Highest score wins — and the host can adjust scores or clues anytime.'],
     ],
   },
   {
-    id: 'tune', name: 'Videoke Showdown', players: '2 to 4 players', tagline: 'Five music mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics, and Guess by Lyrics.',
+    id: 'tune', name: 'Videoke Showdown', players: '2 to 30 players', tagline: 'Five music mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics, and Guess by Lyrics.',
     bg: '#145c63', ink: '#fbf5e6', accent: '#ffd36b',
     rules: [
       ['Five modes', 'Pick one mode per match: Classic Buzz-In, Bid-a-Note (bid down seconds), Reverse Clip (backwards audio), Continue the Lyrics, or Guess by Lyrics.'],
       ['Audio & lyrics', 'Drop your own MP3s in public/songs/, use the built-in synth melodies & folk/classic lyrics, or play songs from Spotify/YouTube on your own speaker.'],
-      ['Buzzing & scoring', 'Use phone buzzers or keys 1–4. Wrong answers rebound to the other players; award Artist Bonus points when they name both title and singer.'],
+      ['Buzzing & scoring', 'Use phone buzzers or keys 1–9. Wrong answers rebound to the other players; award Artist Bonus points when they name both title and singer.'],
     ],
   },
   {

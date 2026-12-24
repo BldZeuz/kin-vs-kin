@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { paint } from '../components/palette.js'
 import { inSongGroups } from '../data/songGroups.js'
 import { BUILT_IN_SONGS, drawTuneDeck, songKey, TUNE_HISTORY, TUNE_MODES, tuneModeById } from '../data/tuneSongs.js'
 import { lyricCut } from '../game/lyricSync.js'
@@ -7,6 +6,8 @@ import { currentSong, tuneChampions } from '../game/tune.js'
 import { BidAnswerControls, BiddingControls } from './BidControls.jsx'
 import { getUsed, markUsedIds } from './history.js'
 import { readLocalSaved, saveSong } from './savedSongs.js'
+import { BuzzButtons, PlayerStrip } from './PlayerButtons.jsx'
+import { keyRange, playerForKey } from './playerKeys.js'
 import { TvPreview } from './TvPreview.jsx'
 import { Btn, HostClock, NumberField } from './ui.jsx'
 
@@ -25,24 +26,15 @@ const fmtSec = (sec) => {
 
 function ScoreStrip({ t }) {
   return (
-    <div className="grid grid-cols-2 gap-0 border-4 border-bark bg-white sm:flex">
-      {t.players.map((p, i) => {
-        const { hex, ink } = paint(p.color)
-        const isAns = (t.phase === 'answer' || t.phase === 'bid_play') && t.answering === i
-        const isBid = t.phase === 'bidding' && t.bid.bidder === i
-        const isTried = t.phase === 'play' && t.tried.includes(i)
-        return (
-          <div key={i} className={`flex min-w-0 flex-1 items-center justify-between gap-2 border-bark px-4 py-2 ${i > 0 ? 'sm:border-l-4' : ''} ${isTried ? 'opacity-50' : ''}`}
-            style={{ background: hex, color: ink }}>
-            <div className="min-w-0">
-              <div className="truncate text-lg font-extrabold">{p.name}</div>
-              <div className="text-xs font-bold">{isAns ? 'Answering!' : isBid ? `Lowest bid: ${t.bid.sec}s` : isTried ? 'Tried' : `Key ${i + 1}`}</div>
-            </div>
-            <div className="font-sign text-3xl leading-none tabular-nums">{p.score}</div>
-          </div>
-        )
-      })}
-    </div>
+    <PlayerStrip players={t.players.map((p, i) => {
+      const answering = (t.phase === 'answer' || t.phase === 'bid_play') && t.answering === i
+      const bidding = t.phase === 'bidding' && t.bid.bidder === i
+      const tried = t.phase === 'play' && t.tried.includes(i)
+      return {
+        name: p.name, color: p.color, score: p.score, on: answering || bidding, dim: tried,
+        tag: answering ? 'Answering!' : bidding ? `Lowest bid: ${t.bid.sec}s` : tried ? 'Tried' : null,
+      }
+    })} />
   )
 }
 
@@ -155,11 +147,11 @@ export function HostTune({ state, buzzers, code, dispatch, onReplay }) {
     const onKey = (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing() || document.querySelector('dialog[open]')) return
       const k = e.key.toLowerCase()
-      if (t.phase === 'play' && ['1', '2', '3', '4'].includes(k)) {
-        const idx = Number(k) - 1
-        if (idx < t.players.length) dispatch({ type: 'T_BUZZ', player: idx })
-      } else if (t.phase === 'bidding' && ['1', '2', '3', '4'].includes(k)) {
-        dispatch({ type: 'T_BID', player: Number(k) - 1, sec: t.bid.sec })
+      const numbered = playerForKey(k, t.players.length)
+      if (t.phase === 'play' && numbered !== null) {
+        dispatch({ type: 'T_BUZZ', player: numbered })
+      } else if (t.phase === 'bidding' && numbered !== null) {
+        dispatch({ type: 'T_BID', player: numbered, sec: t.bid.sec })
       } else if ((t.phase === 'answer' || t.phase === 'bid_play') && !onControl()) {
         if (k === 'r') dispatch({ type: 'T_JUDGE', correct: true })
         else if (k === 'w') dispatch({ type: 'T_JUDGE', correct: false })
@@ -257,22 +249,10 @@ export function HostTune({ state, buzzers, code, dispatch, onReplay }) {
                   <div>
                     {buzzers.some(Boolean) && (
                       <p className="mb-2 text-sm font-bold text-bark/80">
-                        Phone buzzers live ({buzzers.filter(Boolean).length} of {t.players.length} connected). Keys 1–{t.players.length} also buzz!
+                        Phone buzzers live ({buzzers.filter(Boolean).length} of {t.players.length} connected). Keys {keyRange(t.players.length)} also buzz!
                       </p>
                     )}
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {t.players.map((p, i) => {
-                        const tried = t.tried.includes(i)
-                        return (
-                          <button key={i} type="button" disabled={tried} onClick={() => dispatch({ type: 'T_BUZZ', player: i })}
-                            style={{ background: tried ? '#ccc' : paint(p.color).hex, color: tried ? '#555' : paint(p.color).ink }}
-                            className="border-4 border-bark px-3 py-3 text-center font-extrabold shadow-[4px_4px_0_#2e1d14] active:translate-1 active:shadow-none disabled:opacity-50 disabled:shadow-none">
-                            <div className="truncate text-xl">{p.name}</div>
-                            <div className="text-xs">{tried ? 'Already tried' : `Buzz (Key ${i + 1})`}</div>
-                          </button>
-                        )
-                      })}
-                    </div>
+                    <BuzzButtons players={t.players} tried={t.tried} onBuzz={(player) => dispatch({ type: 'T_BUZZ', player })} />
                   </div>
                 )}
 
@@ -327,7 +307,7 @@ export function HostTune({ state, buzzers, code, dispatch, onReplay }) {
             {t.phase === 'over' && (
               <div className="py-4">
                 <h1 className="font-sign text-4xl text-[#145c63]">
-                  {champs.length > 1 ? `${champs.map((i) => t.players[i].name).join(' & ')} tie!` : `${t.players[champs[0]]?.name} wins!`}
+                  {champs.length > 3 ? `${champs.length}-way tie!` : champs.length > 1 ? `${champs.map((i) => t.players[i].name).join(' & ')} tie!` : `${t.players[champs[0]]?.name} wins!`}
                 </h1>
                 <div className="mt-5 flex flex-wrap gap-3">
                   <Btn autoFocus look="main" big onClick={() => onReplay(t.config)}>Play again</Btn>

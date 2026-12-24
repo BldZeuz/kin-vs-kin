@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { paint } from '../components/palette.js'
 import {
   activeClueObj,
   boardRemaining,
@@ -14,6 +13,8 @@ import {
   jeopardyChampions,
 } from '../game/jeopardy.js'
 import { markUsedIds } from './history.js'
+import { BuzzButtons, PlayerStrip } from './PlayerButtons.jsx'
+import { keyRange, playerForKey } from './playerKeys.js'
 import { TvPreview } from './TvPreview.jsx'
 import { Btn, HostClock, NumberField } from './ui.jsx'
 
@@ -23,33 +24,18 @@ const small = 'border-2 border-bark bg-white px-2 py-1 text-base font-bold'
 
 function ScoreStrip({ j, dispatch }) {
   return (
-    <div className="grid grid-cols-2 gap-0 border-4 border-bark bg-white sm:flex">
-      {j.players.map((p, i) => {
-        const { hex, ink } = paint(p.color)
-        const isPicker = j.picker === i && ['board', 'dd_wager'].includes(j.phase)
-        const isAns = j.answering === i && ['clue_answer', 'dd_clue'].includes(j.phase)
-        const isTried = j.phase === 'clue_buzz' && j.tried.includes(i)
-        return (
-          <div key={i} className={`flex min-w-0 flex-1 items-center justify-between gap-2 border-bark px-4 py-2 ${i > 0 ? 'sm:border-l-4' : ''} ${isTried ? 'opacity-50' : ''}`}
-            style={{ background: hex, color: ink }}>
-            <div className="min-w-0">
-              <div className="truncate text-lg font-extrabold">{p.name}</div>
-              <div className="text-xs font-bold">
-                {isAns ? 'Answering!' : isPicker ? 'Picking' : isTried ? 'Tried' : `Key ${i + 1}`}
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="font-sign text-3xl leading-none tabular-nums">{formatScore(p.score, j.currency)}</div>
-              {j.phase === 'board' && j.picker !== i && (
-                <button type="button" className="text-xs font-bold underline" onClick={() => dispatch({ type: 'J_SET_PICKER', player: i })}>
-                  Give board
-                </button>
-              )}
-            </div>
-          </div>
-        )
-      })}
-    </div>
+    <PlayerStrip players={j.players.map((p, i) => {
+      const picking = j.picker === i && ['board', 'dd_wager'].includes(j.phase)
+      const answering = j.answering === i && ['clue_answer', 'dd_clue'].includes(j.phase)
+      const tried = j.phase === 'clue_buzz' && j.tried.includes(i)
+      return {
+        name: p.name, color: p.color, score: formatScore(p.score, j.currency), on: picking || answering, dim: tried,
+        tag: answering ? 'Answering!' : picking ? 'Picking' : tried ? 'Tried' : null,
+        action: j.phase === 'board' && j.picker !== i && (
+          <button type="button" className="text-xs font-bold underline" aria-label={`Give the board to ${p.name}`} onClick={() => dispatch({ type: 'J_SET_PICKER', player: i })}>Give board</button>
+        ),
+      }
+    })} />
   )
 }
 
@@ -162,7 +148,7 @@ function ActiveCluePanel({ j, lang, buzzers, dispatch, expire }) {
         <div className="space-y-3">
           {buzzers.some(Boolean) && (
             <p className="text-sm font-bold text-bark/80" role="status">
-              Phone buzzers live ({buzzers.filter(Boolean).length} of {j.players.length} connected). You can also tap a player or press keys 1–{j.players.length}.
+              Phone buzzers live ({buzzers.filter(Boolean).length} of {j.players.length} connected). You can also tap a player or press keys {keyRange(j.players.length)}.
             </p>
           )}
           <div className="flex flex-wrap gap-3">
@@ -171,20 +157,7 @@ function ActiveCluePanel({ j, lang, buzzers, dispatch, expire }) {
             )}
             <Btn big onClick={() => dispatch({ type: 'J_SKIP_CLUE' })}>No one knows — show answer</Btn>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {j.players.map((p, i) => {
-              const tried = j.tried.includes(i)
-              const { hex, ink } = paint(p.color)
-              return (
-                <button key={i} type="button" disabled={tried} onClick={() => dispatch({ type: 'J_BUZZ', player: i })}
-                  style={{ background: tried ? '#ccc' : hex, color: tried ? '#555' : ink }}
-                  className="border-4 border-bark px-3 py-3 text-center font-extrabold shadow-[4px_4px_0_#2e1d14] active:translate-1 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
-                  <div className="truncate text-xl">{p.name}</div>
-                  <div className="text-xs">{tried ? 'Already tried' : `Buzz (Key ${i + 1})`}</div>
-                </button>
-              )
-            })}
-          </div>
+          <BuzzButtons players={j.players} tried={j.tried} onBuzz={(player) => dispatch({ type: 'J_BUZZ', player })} />
         </div>
       )}
 
@@ -421,14 +394,14 @@ export function HostJeopardy({ state, buzzers, dispatch, onReplay }) {
     : j.phase === 'over' ? 'Final Results'
       : j.round === 1 ? 'Double Block (2×)' : `Round ${j.round + 1}`
 
-  // Host keyboard shortcuts: 1-4 buzz, Space open buzzers, R right, W wrong
+  // Host keyboard shortcuts: 1-9 buzz, Space open buzzers, R right, W wrong
   useEffect(() => {
     const onKey = (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing() || document.querySelector('dialog[open]')) return
       const k = e.key.toLowerCase()
-      if ((j.phase === 'clue_read' || j.phase === 'clue_buzz') && ['1', '2', '3', '4'].includes(k)) {
-        const idx = Number(k) - 1
-        if (idx < j.players.length) dispatch({ type: 'J_BUZZ', player: idx })
+      const numbered = playerForKey(k, j.players.length)
+      if ((j.phase === 'clue_read' || j.phase === 'clue_buzz') && numbered !== null) {
+        dispatch({ type: 'J_BUZZ', player: numbered })
       } else if (j.phase === 'clue_read' && k === ' ') {
         e.preventDefault()
         dispatch({ type: 'J_OPEN_BUZZ' })
@@ -480,7 +453,7 @@ export function HostJeopardy({ state, buzzers, dispatch, onReplay }) {
             {j.phase === 'over' && (
               <div className="py-4">
                 <h1 className="font-sign text-4xl text-blue">
-                  {champs.length > 1 ? `${champs.map((i) => j.players[i].name).join(' & ')} tie!` : `${j.players[champs[0]]?.name} wins!`}
+                  {champs.length > 3 ? `${champs.length}-way tie!` : champs.length > 1 ? `${champs.map((i) => j.players[i].name).join(' & ')} tie!` : `${j.players[champs[0]]?.name} wins!`}
                 </h1>
                 <div className="mt-5 flex flex-wrap gap-3">
                   <Btn autoFocus look="main" big onClick={() => onReplay(j.config)}>Play again</Btn>

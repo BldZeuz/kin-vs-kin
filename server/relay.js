@@ -1,6 +1,7 @@
 // Passes the host's public game state to every TV and phone buzzer.
-// Boards can only listen; a buzzer can only say "buzz" for its family.
+// Boards can only listen; a buzzer can only say "buzz" for its family or player.
 import { WebSocketServer, WebSocket } from 'ws'
+import { MAX_PLAYERS } from '../src/game/limits.js'
 import { sameCode } from './hostCode.js'
 
 const send = (ws, msg) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(msg))
@@ -8,7 +9,7 @@ const send = (ws, msg) => ws.readyState === WebSocket.OPEN && ws.send(JSON.strin
 export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
   const boards = new Set()
-  const buzzers = new Map() // socket -> family 0 or 1, or null while choosing
+  const buzzers = new Map() // socket -> family or player number, or null while choosing
   let host = null
   let last = null
 
@@ -28,7 +29,7 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
     ws.on('message', (raw) => {
       let msg
       try { msg = JSON.parse(raw) } catch { return }
-      const validSlot = msg?.family === null || (Number.isInteger(msg?.family) && msg.family >= 0 && msg.family < 4)
+      const validSlot = msg?.family === null || (Number.isInteger(msg?.family) && msg.family >= 0 && msg.family < MAX_PLAYERS)
       if (msg?.type === 'join' && validSlot) {
         if (!sameCode(msg.code, buzzCode)) return void setTimeout(() => ws.close(4003, 'wrong code'), 500)
         buzzers.set(ws, msg.family)

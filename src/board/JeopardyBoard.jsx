@@ -3,6 +3,7 @@ import { Clock } from '../components/Clock.jsx'
 import { useCountUp } from '../components/hooks.js'
 import { paint } from '../components/palette.js'
 import { formatScore } from '../game/jeopardy.js'
+import { isCrowd, RankGrid, rankByScore, ScoreWall, winTitle } from './Crowd.jsx'
 
 const fit = (text, steps) => steps.find(([max]) => (text?.length ?? 0) <= max)[1]
 
@@ -184,13 +185,17 @@ function FinalBoard({ view: v, at, muted }) {
           <div className="animate-drop">
             <div className="font-sign text-[104px] leading-tight text-[#ffd36b] [text-shadow:6px_6px_0_#17100b]">{f.category}</div>
             <p className="mt-5 text-[40px] font-bold text-chalk">Lock in your secret wagers!</p>
-            <div className="mt-6 flex justify-center gap-4">
+            {isCrowd(v.players.length) ? (
+              <div className="mt-6 inline-block border-[4px] border-[#17100b] bg-[#0d1f33] px-6 py-2 text-[34px] font-extrabold text-chalk">
+                {f.wagersLocked.filter(Boolean).length} of {v.players.length} ready
+              </div>
+            ) : <div className="mt-6 flex justify-center gap-4">
               {v.players.map((p, i) => (
                 <div key={i} className={`border-[4px] border-[#17100b] px-5 py-2 text-[26px] font-extrabold ${f.wagersLocked[i] ? 'bg-bottle text-chalk' : 'bg-[#0d1f33] text-chalk/70'}`}>
                   {p.name}: {f.wagersLocked[i] ? '✓ Ready' : 'Wagering…'}
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         )}
 
@@ -206,7 +211,7 @@ function FinalBoard({ view: v, at, muted }) {
                 <div className="font-sign text-[48px] leading-tight text-chalk">{f.answer}</div>
               </div>
             )}
-            {v.phase === 'final_reveal' && f.judged && (
+            {v.phase === 'final_reveal' && f.judged && !isCrowd(v.players.length) && (
               <div className="mt-6 flex flex-wrap justify-center gap-4">
                 {v.players.map((p, i) => {
                   const j = f.judged[i]
@@ -234,10 +239,11 @@ function FinalBoard({ view: v, at, muted }) {
 
 function Champions({ view: v }) {
   const winners = v.champions.map((i) => v.players[i])
-  const title = winners.length > 1 ? `${winners.map((w) => w.name).join(' & ')} tie!` : `${winners[0]?.name ?? 'Winner'} wins!`
-  const ranked = v.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.score - a.p.score || a.i - b.i)
+  const title = winTitle(winners)
+  const crowd = isCrowd(v.players.length)
+  const ranked = rankByScore(v.players, v.champions, (n) => formatScore(n, v.currency))
   return (
-    <div className="flex h-full flex-col items-center justify-center border-[8px] border-[#17100b] bg-[#163a5f] px-10 text-center shadow-[12px_14px_0_#09131f]">
+    <div className="flex h-full flex-col items-center justify-center border-[8px] pt-4 border-[#17100b] bg-[#163a5f] px-10 text-center shadow-[12px_14px_0_#09131f]">
       <div className="mb-2 border-[4px] border-[#17100b] bg-mustard px-6 py-1 text-[28px] font-extrabold tracking-wide text-[#17100b] uppercase">
         ★ Block Trivia Champion{winners.length > 1 ? 's' : ''} ★
       </div>
@@ -246,37 +252,51 @@ function Champions({ view: v }) {
         {title}
       </h1>
       <div className="mt-5 flex justify-center gap-6">
-        {winners.map((w, i) => (
+        {winners.slice(0, 8).map((w, i) => (
           <Person key={w.name + i} seed={w.seed} size={108} hop style={{ animationDelay: `${i * 0.18}s` }} />
         ))}
       </div>
-      <ol className="mt-4 flex w-full max-w-[920px] flex-col gap-2">
-        {ranked.map(({ p, i }, rank) => {
-          const isChamp = v.champions.includes(i)
-          return (
-            <li key={i} className={`flex items-center border-[5px] border-[#17100b] px-5 py-1.5 text-[32px] font-extrabold ${isChamp ? 'bg-mustard text-[#17100b]' : 'bg-chalk text-[#17100b]'}`}>
-              <span className="w-12 text-left font-sign">{rank + 1}.</span>
-              <span className="truncate">{p.name}</span>
-              <span className="ml-auto font-sign tabular-nums">{formatScore(p.score, v.currency)}</span>
-            </li>
-          )
-        })}
-      </ol>
+      {crowd ? <div className="mt-4 flex min-h-0 w-full flex-1 flex-col pb-4"><RankGrid items={ranked} /></div> : <ol className="mt-4 flex w-full max-w-[920px] flex-col gap-2">
+        {ranked.map((r) => (
+          <li key={r.key} className={`flex items-center border-[5px] border-[#17100b] px-5 py-1.5 text-[32px] font-extrabold ${r.best ? 'bg-mustard text-[#17100b]' : 'bg-chalk text-[#17100b]'}`}>
+            <span className="w-12 text-left font-sign">{r.rank}.</span>
+            <span className="truncate">{r.name}</span>
+            <span className="ml-auto font-sign tabular-nums">{r.value}</span>
+          </li>
+        ))}
+      </ol>}
     </div>
   )
 }
 
+// In a big group the final results show on the score wall, one tile per player.
+function CrowdScores({ v }) {
+  const change = (n) => `${n >= 0 ? '+' : ''}${formatScore(n, v.currency)}`
+  const players = v.players.map((p, i) => {
+    const tile = { name: p.name, color: p.color, text: formatScore(p.score, v.currency), negative: p.score < 0 }
+    if (v.phase === 'final_category' && v.final.wagersLocked[i]) return { ...tile, tone: 'good' }
+    const judged = v.phase === 'final_reveal' ? v.final.judged?.[i] : null
+    if (judged) return { ...tile, text: `${judged.correct ? '✓' : '✕'} ${change(judged.delta)}`, tone: judged.correct ? 'good' : 'bad' }
+    const active = v.answering === i && ['clue_answer', 'dd_clue'].includes(v.phase)
+    const picker = v.picker === i && ['board', 'round_intro', 'dd_wager'].includes(v.phase)
+    return { ...tile, tone: active || picker ? 'on' : null, dim: v.phase === 'clue_buzz' && v.tried.includes(i) }
+  })
+  return <ScoreWall players={players} />
+}
+
 export function JeopardyBoard({ view: v, at, muted }) {
+  const crowd = isCrowd(v.players.length)
   return (
     <>
-      <div className="absolute top-[28px] right-[40px] left-[40px] h-[632px]">
+      <div className={`absolute top-[28px] right-[40px] left-[40px] ${v.phase === 'over' && crowd ? 'h-[836px]' : 'h-[632px]'}`}>
         {v.phase === 'board' && <GridBoard view={v} />}
         {v.phase === 'round_intro' && <RoundIntro view={v} />}
         {['dd_wager', 'clue_read', 'clue_buzz', 'clue_answer', 'dd_clue', 'clue_reveal'].includes(v.phase) && <ClueCard view={v} at={at} muted={muted} />}
         {['final_category', 'final_clue', 'final_reveal'].includes(v.phase) && <FinalBoard view={v} at={at} muted={muted} />}
         {v.phase === 'over' && <Champions view={v} />}
       </div>
-      {v.phase !== 'over' && (
+      {v.phase !== 'over' && crowd && <CrowdScores v={v} />}
+      {v.phase !== 'over' && !crowd && (
         <div className="absolute right-[40px] bottom-[20px] left-[40px] flex h-[196px] justify-center gap-6">
           {v.players.map((p, i) => (
             <Podium

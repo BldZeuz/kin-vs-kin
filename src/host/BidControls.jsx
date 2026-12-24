@@ -1,4 +1,5 @@
 import { paint } from '../components/palette.js'
+import { keyLabel } from './playerKeys.js'
 import { Btn, HostClock } from './ui.jsx'
 
 const Step = ({ n, children }) => (
@@ -20,7 +21,7 @@ export function BiddingControls({ t, dispatch, canAudio }) {
       <p>Players take turns saying how few seconds they need. The lowest bid gets to guess.</p>
       <div>
         <Step n={1}>Who has the lowest bid?</Step>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Lowest bidder">
+        <div className={`grid gap-2 ${t.players.length > 4 ? 'grid-cols-[repeat(auto-fill,minmax(110px,1fr))]' : 'grid-cols-2 sm:grid-cols-4'}`} role="group" aria-label="Lowest bidder">
           {t.players.map((p, i) => {
             const on = i === bidder
             return (
@@ -28,7 +29,7 @@ export function BiddingControls({ t, dispatch, canAudio }) {
                 style={{ background: paint(p.color).hex, color: paint(p.color).ink }}
                 className={`min-w-0 border-4 border-bark px-2 py-2 font-extrabold ${on ? 'ring-4 ring-mustard ring-offset-2' : 'opacity-60 hover:opacity-100'}`}>
                 <span className="block truncate text-lg">{on && '✓ '}{p.name}</span>
-                <span className="block text-xs">Key {i + 1}</span>
+                {keyLabel(i) && <span className="block text-xs">{keyLabel(i)}</span>}
               </button>
             )
           })}

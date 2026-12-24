@@ -130,7 +130,7 @@ function Answers({ m, q, dispatch }) {
 function Scores({ m }) {
   const best = isLastTurn(m) ? champions(m) : []
   return (
-    <ol className="divide-y-2 divide-bark/20 border-4 border-bark bg-white">
+    <ol className="max-h-[28rem] divide-y-2 divide-bark/20 overflow-y-auto border-4 border-bark bg-white">
       {contestantsOf(m).map((p, i) => {
         const x = m.results?.[i]
         const { hex, ink } = paint(p.color)

@@ -151,7 +151,7 @@ describe('screens', () => {
     one.close()
     await vi.waitFor(() => expect(host.log.at(-1)).toEqual({ type: 'buzzers', counts: [0, 1] }))
   })
-  it('supports up to 4 phone buzzers during Block Trivia clue_buzz only', async () => {
+  it('supports a phone buzzer per player during Block Trivia clue_buzz only', async () => {
     const code = buzzCodeFor('GOOD22')
     const [host, p1, p3] = [await open('host'), await open('buzzer'), await open('buzzer')]
     say(host, { type: 'hello', code: 'GOOD22' })
@@ -168,6 +168,21 @@ describe('screens', () => {
     await hasState(p3, 'clue_buzz')
     say(p3, { type: 'buzz' })
     await vi.waitFor(() => expect(host.log.filter((m) => m.type === 'buzz').map((m) => m.family)).toEqual([3]))
+  })
+  it('gives each of 30 players a phone buzzer, and no more', async () => {
+    const code = buzzCodeFor('GOOD22')
+    const [host, phone, extra] = [await open('host'), await open('buzzer'), await open('buzzer')]
+    say(host, { type: 'hello', code: 'GOOD22' })
+    const players = Array.from({ length: 30 }, (_, i) => ({ name: `Guest ${i + 1}` }))
+    say(host, { type: 'state', state: { v: 'big', tune: { phase: 'play', players } } })
+    say(extra, { type: 'join', code, family: 30 }) // there is no player 31
+    say(phone, { type: 'join', code, family: 29 })
+    await hasState(phone, 'big')
+    say(extra, { type: 'buzz' })
+    say(phone, { type: 'buzz' })
+    await vi.waitFor(() => expect(host.log.filter((m) => m.type === 'buzz').map((m) => m.family)).toEqual([29]))
+    expect(host.log.findLast((m) => m.type === 'buzzers').counts).toEqual([...Array(29).fill(0), 1])
+    expect(extra.log).toEqual([])
   })
   it('turns away a phone with a wrong code, or one that never joined', async () => {
     const [host, phone] = [await open('host'), await open('buzzer')]

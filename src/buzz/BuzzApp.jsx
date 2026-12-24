@@ -21,17 +21,18 @@ function CodeForm({ onCode, wrong }) {
 }
 
 function ChooseFamily({ roster = FAMILIES, isTrivia = false, onChoose }) {
+  const many = roster.length > 6
   return (
     <main className={page}>
-      <h1 className="font-sign text-4xl">{isTrivia ? 'Who is this buzzer for?' : 'Who is this buzzer for?'}</h1>
-      <div className={`mt-5 grid flex-1 gap-4 ${roster.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      <h1 className="font-sign text-4xl">Who is this buzzer for?</h1>
+      <div className={`mt-5 grid ${many ? 'gap-3' : 'flex-1 gap-4'} ${roster.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {roster.map((f, i) => {
           const { hex, ink } = paint(f.color)
           const sub = isTrivia ? `Player ${i + 1}` : (i === 0 ? 'Left side of the TV' : 'Right side of the TV')
           return (
-            <button key={i} onClick={() => onChoose(i)} style={{ background: hex, color: ink }} className="flex flex-col items-center justify-center border-4 border-bark text-center shadow-[6px_6px_0_#2e1d14] active:translate-1 active:shadow-none">
-              <span className={`block max-w-full truncate px-3 font-sign leading-tight ${roster.length > 2 ? 'text-4xl' : 'text-5xl'}`}>{f.name}</span>
-              <span className="mt-2 block text-xl font-bold">{sub}</span>
+            <button key={i} onClick={() => onChoose(i)} style={{ background: hex, color: ink }} className={`flex min-w-0 flex-col items-center justify-center border-4 border-bark text-center ${many ? 'py-3' : ''} shadow-[6px_6px_0_#2e1d14] active:translate-1 active:shadow-none`}>
+              <span className={`block max-w-full truncate leading-tight ${many ? 'px-1 text-xl font-extrabold' : `px-3 font-sign ${roster.length > 2 ? 'text-4xl' : 'text-5xl'}`}`}>{f.name}</span>
+              <span className={`block font-bold ${many ? 'text-base' : 'mt-2 text-xl'}`}>{sub}</span>
             </button>
           )
         })}

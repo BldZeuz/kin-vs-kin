@@ -23,7 +23,7 @@ const onControl = () => Boolean(document.activeElement?.closest('button, a, summ
 function Scores({ d }) {
   const best = dealIsLastTurn(d) ? dealChampions(d) : []
   return (
-    <ol className="divide-y-2 divide-bark/20 border-4 border-bark bg-white">
+    <ol className="max-h-[28rem] divide-y-2 divide-bark/20 overflow-y-auto border-4 border-bark bg-white">
       {dealContestants(d).map((p, i) => {
         const x = d.results?.[i]
         const { hex, ink } = paint(p.color)

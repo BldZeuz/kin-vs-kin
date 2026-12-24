@@ -47,18 +47,18 @@ export function BuzzerSetup({ info, counts, families = FALLBACK }) {
                   <p><b>1.</b> Scan this with phones, one per player or family.</p>
                   <p className="mt-2"><b>2.</b> Tap your name on the phone.</p>
                   <p className="mt-5">No scanner? Open <b className="break-all select-all">{site}</b> and type <b className="tracking-widest select-all">{info.buzzCode}</b>.</p>
-                  {!info.hosted && <p className="mt-5 text-lg">Both phones must be on the same Wi-Fi as this computer. If the page does not open, allow Node.js through the Windows firewall on private networks.</p>}
+                  {!info.hosted && <p className="mt-5 text-lg">All phones must be on the same Wi-Fi as this computer. If the page does not open, allow Node.js through the Windows firewall on private networks.</p>}
                   {info.buzzers.length > 1 && <Btn className="mt-4" onClick={() => setPick((p) => p + 1)}>Page does not open? Try another address</Btn>}
                 </div>
               </div>
             ) : <p className="mt-8 text-xl">This computer is not on a network, so phones cannot reach it. Connect to Wi-Fi and reload this page.</p>}
-            <div className="mt-8 grid grid-cols-2 border-4 border-bark" role="status">
+            <div className={`mt-8 grid border-4 border-bark ${families.length > 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`} role="status">
               {families.map((f, i) => {
                 const { hex, ink } = paint(f.color)
                 return (
-                  <div key={i} className="min-w-0 px-5 py-4" style={counts[i] ? { background: hex, color: ink } : undefined}>
-                    <div className="truncate text-2xl font-extrabold">{f.name}</div>
-                    <div className="text-lg font-bold">{counts[i] ? (counts[i] > 1 ? `${counts[i]} phones ready` : 'Ready') : 'Waiting for a phone'}</div>
+                  <div key={i} className={`min-w-0 ${families.length > 4 ? 'px-3 py-2' : 'px-5 py-4'}`} style={counts[i] ? { background: hex, color: ink } : undefined}>
+                    <div className={`truncate font-extrabold ${families.length > 4 ? 'text-lg' : 'text-2xl'}`}>{f.name}</div>
+                    <div className={`font-bold ${families.length > 4 ? 'text-sm' : 'text-lg'}`}>{counts[i] ? (counts[i] > 1 ? `${counts[i]} phones ready` : 'Ready') : 'Waiting for a phone'}</div>
                   </div>
                 )
               })}

@@ -1,4 +1,5 @@
 // Pure reducer and helpers for Block Trivia (Jeopardy!).
+import { MAX_PLAYERS } from './limits.js'
 import { newClock } from './clock.js'
 
 export const JEOPARDY_LANGS = [
@@ -133,7 +134,7 @@ export function startJeopardy({
   lang = 'en',
   config = null,
 }) {
-  const people = players.slice(0, 4).map(tidyPlayer)
+  const people = players.slice(0, MAX_PLAYERS).map(tidyPlayer)
   return {
     players: people,
     boards,

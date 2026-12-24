@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { Person } from '../art/Person.jsx'
-import { FAMILY_COLORS } from '../components/palette.js'
 import { buildLadder, CURRENCIES, defaultSafeHavens, formatRung, ladderFromPreset, MAX_RUNGS, MIN_RUNGS, PRESETS } from '../game/ladder.js'
 import { MILLIONAIRE_LANGS } from '../game/millionaire.js'
 import { drawFor } from './climbDeck.js'
+import { newPlayer, PlayerList } from './PlayerList.jsx'
 import { Btn, NumberField, QuestionFields } from './ui.jsx'
 
 const M_LANG_KEY = 'kvk-m-lang'
@@ -14,12 +13,9 @@ const saveMLang = (id) => {
   try { localStorage.setItem(M_LANG_KEY, id === 'tl' ? 'tl' : 'en') } catch { /* ignore */ }
 }
 
-const MAX_PLAYERS = 6
-const COLORS = Object.keys(FAMILY_COLORS)
 const small = 'border-2 border-bark bg-white px-2 py-1 text-base font-bold'
 const panel = 'min-w-0 border-4 border-bark bg-white p-5'
 const blank = { question: '', options: ['', '', '', ''], correct: 0, note: '' }
-const newPlayer = (i) => ({ name: '', color: COLORS[i % COLORS.length], seed: i + 1 })
 const fromPreset = (p) => ({ currency: p.currency, ladder: ladderFromPreset(p) })
 const LIFELINES = [
   ['fifty', '50:50', 'Removes two wrong answers.'],
@@ -31,39 +27,6 @@ const defaults = () => ({
   contestants: [newPlayer(0)], ...fromPreset(PRESETS.family), custom: [], turnSec: 0, phoneSec: 30, lang: savedMLang(),
   lifelines: { fifty: true, phone: true, audience: true, switchQ: true },
 })
-
-function Players({ list, onChange }) {
-  const edit = (i, patch) => onChange(list.map((p, n) => (n === i ? { ...p, ...patch } : p)))
-  return (
-    <section className={panel}>
-      <h2 className="font-sign text-3xl">Who&rsquo;s climbing?</h2>
-      <ol className="mt-3 space-y-3">
-        {list.map((p, i) => {
-          const { hex } = FAMILY_COLORS[p.color]
-          return (
-            <li key={i} className="flex items-stretch border-2 border-bark">
-              <button type="button" onClick={() => edit(i, { seed: (p.seed % 10) + 1 })} title="Change the look" aria-label={`Change the look of player ${i + 1}`} className="flex w-16 shrink-0 items-end justify-center overflow-hidden border-r-2 border-bark" style={{ background: hex }}>
-                <span className="-mb-6"><Person seed={p.seed} size={50} /></span>
-              </button>
-              <div className="min-w-0 flex-1 p-2">
-                <input autoFocus={i === 0} className={`${small} w-full text-lg placeholder:font-medium placeholder:text-bark/60`} maxLength={14} value={p.name} placeholder={`Player ${i + 1}`} aria-label={`Name of player ${i + 1}`} onChange={(e) => edit(i, { name: e.target.value })} />
-                <div className="mt-2 flex items-center gap-2" role="group" aria-label={`Color of player ${i + 1}`}>
-                  {COLORS.map((c) => (
-                    <button key={c} type="button" aria-pressed={p.color === c} aria-label={FAMILY_COLORS[c].label} title={FAMILY_COLORS[c].label} onClick={() => edit(i, { color: c })}
-                      className={`h-7 w-9 border-2 border-bark ${p.color === c ? 'outline-3 outline-offset-1 outline-bark' : ''}`} style={{ background: FAMILY_COLORS[c].hex }} />
-                  ))}
-                  {list.length > 1 && <button type="button" className="ml-auto px-1 font-bold underline" aria-label={`Remove player ${i + 1}`} onClick={() => onChange(list.filter((_, n) => n !== i))}>Remove</button>}
-                </div>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-      {list.length < MAX_PLAYERS && <Btn className="mt-3" onClick={() => onChange([...list, newPlayer(list.length)])}>Add a player</Btn>}
-      <p className="mt-3">{list.length > 1 ? 'Players climb one after another, in this order. The highest prize wins.' : 'Add more players to compete for the highest prize.'}</p>
-    </section>
-  )
-}
 
 function Floors({ cfg, patch }) {
   const { ladder, currency } = cfg
@@ -164,7 +127,9 @@ export function MillionaireSetup({ dispatch, back, initialConfig }) {
     <form onSubmit={start}>
       <h1 className="mb-6 font-sign text-5xl text-bottle">Top of the Block</h1>
       <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
-        <Players list={cfg.contestants} onChange={(contestants) => patch({ contestants })} />
+        <PlayerList title="Who’s climbing?" list={cfg.contestants} onChange={(contestants) => patch({ contestants })}>
+          {cfg.contestants.length > 1 ? 'Players climb one after another, in this order. The highest prize wins.' : 'Add more players to compete for the highest prize.'}
+        </PlayerList>
         <div className="space-y-6">
           <Floors cfg={cfg} patch={patch} />
           <section className={panel}>

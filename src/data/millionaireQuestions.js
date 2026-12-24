@@ -28,16 +28,25 @@ function shuffle(list, random) {
 
 // Draws one question per floor, plus a few spares per level for swaps.
 // `used` lists ids from earlier games, oldest first: those come back only when
-// a level has nothing new. `seen` ids were asked in this game and never return.
+// a level has nothing new. `seen` ids were asked in this game, oldest first. With
+// many players a level can run dry: then a new question comes from a level close
+// by, and only after that does the one asked longest ago return.
 export function drawMillionaireDeck(pool, count, { used = [], seen = [], custom = {} } = {}, random = Math.random) {
   const levels = new Map()
   for (const q of shuffle(pool, random)) {
     if (!seen.includes(q.id)) levels.set(q.level, [...(levels.get(q.level) ?? []), q])
   }
   for (const list of levels.values()) list.sort((a, b) => used.lastIndexOf(a.id) - used.lastIndexOf(b.id))
-  const questions = Array.from({ length: count }, (_, i) => {
+  const own = Array.from({ length: count }, (_, i) => {
     const level = levelForRung(i, count)
-    return custom[i] ? { ...custom[i], id: `custom-${i + 1}`, level } : levels.get(level).shift()
+    return custom[i] ? { ...custom[i], id: `custom-${i + 1}`, level } : levels.get(level)?.shift()
+  })
+  const asked = pool.filter((q) => seen.includes(q.id)).sort((a, b) => seen.lastIndexOf(a.id) - seen.lastIndexOf(b.id))
+  const questions = own.map((q, i) => {
+    if (q) return q
+    const level = levelForRung(i, count)
+    const near = [1, -1, 2, -2].map((step) => levels.get(level + step)).find((list) => list?.length)
+    return near ? near.shift() : asked.splice(asked.findIndex((x) => x.level === level), 1)[0]
   })
   return { questions, backups: Object.fromEntries([...levels].map(([level, list]) => [level, list.slice(0, SPARES)])) }
 }

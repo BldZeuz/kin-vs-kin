@@ -4,6 +4,7 @@ import { FAMILY_COLORS } from '../components/palette.js'
 import { drawJeopardyBoard } from '../data/jeopardyQuestions.js'
 import { JEOPARDY_LANGS, JEOPARDY_PRESETS, categoryTitleInLang } from '../game/jeopardy.js'
 import { getUsed, markUsedIds } from './history.js'
+import { newPlayer, PlayerList } from './PlayerList.jsx'
 import { Btn, NumberField } from './ui.jsx'
 
 const COLORS = Object.keys(FAMILY_COLORS)
@@ -17,7 +18,6 @@ const saveJLang = (id) => {
 
 const small = 'border-2 border-bark bg-white px-2 py-1 text-base font-bold'
 const panel = 'min-w-0 border-4 border-bark bg-white p-5'
-const newPlayer = (i) => ({ name: '', color: COLORS[i % COLORS.length], seed: i + 1 })
 
 const CURRENCIES = [
   { label: 'Philippine Peso (₱)', symbol: '₱' },
@@ -71,9 +71,6 @@ export function JeopardySetup({ dispatch, initialConfig, back }) {
     }))
   }
 
-  const editPlayer = (i, p) => patch({ players: cfg.players.map((x, n) => (n === i ? { ...x, ...p } : x)) })
-  const addPlayer = () => { if (cfg.players.length < 4) patch({ players: [...cfg.players, newPlayer(cfg.players.length)] }) }
-  const removePlayer = (i) => { if (cfg.players.length > 2) patch({ players: cfg.players.filter((_, n) => n !== i) }) }
 
   const reshuffle = () => setPreview(drawJeopardyBoard({
     rounds: cfg.rounds,
@@ -133,39 +130,9 @@ export function JeopardySetup({ dispatch, initialConfig, back }) {
       <h1 className="mb-6 font-sign text-5xl text-blue">Block Trivia</h1>
       <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
         {/* Players */}
-        <section className={panel}>
-          <h2 className="font-sign text-3xl">Who&rsquo;s playing?</h2>
-          <ol className="mt-3 space-y-3">
-            {cfg.players.map((p, i) => (
-              <li key={i} className="flex items-stretch border-2 border-bark">
-                <button type="button" onClick={() => editPlayer(i, { seed: (p.seed % 10) + 1 })}
-                  aria-label={`Change look of player ${i + 1}`}
-                  className="flex w-16 shrink-0 items-end justify-center overflow-hidden border-r-2 border-bark"
-                  style={{ background: FAMILY_COLORS[p.color].hex }}>
-                  <span className="-mb-6"><Person seed={p.seed} size={50} /></span>
-                </button>
-                <div className="min-w-0 flex-1 p-2">
-                  <input autoFocus={i === 0} className={`${small} w-full text-lg placeholder:font-medium placeholder:text-bark/60`}
-                    maxLength={14} value={p.name} placeholder={`Player ${i + 1}`} aria-label={`Name of player ${i + 1}`}
-                    onChange={(e) => editPlayer(i, { name: e.target.value })} />
-                  <div className="mt-2 flex items-center gap-2" role="group" aria-label={`Color of player ${i + 1}`}>
-                    {COLORS.map((c) => (
-                      <button key={c} type="button" aria-pressed={p.color === c} aria-label={FAMILY_COLORS[c].label}
-                        onClick={() => editPlayer(i, { color: c })}
-                        className={`h-7 w-9 border-2 border-bark ${p.color === c ? 'outline-3 outline-offset-1 outline-bark' : ''}`}
-                        style={{ background: FAMILY_COLORS[c].hex }} />
-                    ))}
-                    {cfg.players.length > 2 && (
-                      <button type="button" className="ml-auto px-1 font-bold underline" onClick={() => removePlayer(i)}>Remove</button>
-                    )}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-          {cfg.players.length < 4 && <Btn className="mt-3" onClick={addPlayer}>Add a player</Btn>}
-          <p className="mt-3 text-sm text-bark/80">2 to 4 players or teams. Works with phone buzzers (/buzz) or keys 1–4.</p>
-        </section>
+        <PlayerList title="Who’s playing?" list={cfg.players} min={2} onChange={(players) => patch({ players })}>
+          Players or teams. They can buzz with their phones, or you press keys 1–9 for the first nine.
+        </PlayerList>
 
         {/* Board & Rules */}
         <div className="space-y-6">

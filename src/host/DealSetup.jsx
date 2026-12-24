@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { Person } from '../art/Person.jsx'
-import { FAMILY_COLORS } from '../components/palette.js'
 import {
   boardFromPreset,
   buildBoard,
@@ -12,91 +10,19 @@ import {
   MIN_CASES,
   shuffleCases,
 } from '../game/deal.js'
+import { newPlayer, PlayerList } from './PlayerList.jsx'
 import { Btn, NumberField } from './ui.jsx'
 
-const MAX_PLAYERS = 6
-const COLORS = Object.keys(FAMILY_COLORS)
+const PLUM_FIRST = 4
 const small = 'border-2 border-bark bg-white px-2 py-1 text-base font-bold'
 const panel = 'min-w-0 border-4 border-bark bg-white p-5'
-const newPlayer = (i) => ({ name: '', color: COLORS[(i + 4) % COLORS.length], seed: i + 1 })
 const fromPreset = (p) => ({ currency: p.currency, board: boardFromPreset(p), rigged: {} })
 const defaults = () => ({
-  contestants: [newPlayer(0)],
+  contestants: [newPlayer(0, PLUM_FIRST)],
   ...fromPreset(DEAL_PRESETS.family),
   twoStepReveal: true,
   allowSwap: true,
 })
-
-function Players({ list, onChange }) {
-  const edit = (i, patch) => onChange(list.map((p, n) => (n === i ? { ...p, ...patch } : p)))
-  return (
-    <section className={panel}>
-      <h2 className="font-sign text-3xl">Who&rsquo;s playing?</h2>
-      <ol className="mt-3 space-y-3">
-        {list.map((p, i) => {
-          const { hex } = FAMILY_COLORS[p.color]
-          return (
-            <li key={i} className="flex items-stretch border-2 border-bark">
-              <button
-                type="button"
-                onClick={() => edit(i, { seed: (p.seed % 10) + 1 })}
-                title="Change the look"
-                aria-label={`Change the look of player ${i + 1}`}
-                className="flex w-16 shrink-0 items-end justify-center overflow-hidden border-r-2 border-bark"
-                style={{ background: hex }}
-              >
-                <span className="-mb-6"><Person seed={p.seed} size={50} /></span>
-              </button>
-              <div className="min-w-0 flex-1 p-2">
-                <input
-                  autoFocus={i === 0}
-                  className={`${small} w-full text-lg placeholder:font-medium placeholder:text-bark/60`}
-                  maxLength={14}
-                  value={p.name}
-                  placeholder={`Player ${i + 1}`}
-                  aria-label={`Name of player ${i + 1}`}
-                  onChange={(e) => edit(i, { name: e.target.value })}
-                />
-                <div className="mt-2 flex items-center gap-2" role="group" aria-label={`Color of player ${i + 1}`}>
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      aria-pressed={p.color === c}
-                      aria-label={FAMILY_COLORS[c].label}
-                      title={FAMILY_COLORS[c].label}
-                      onClick={() => edit(i, { color: c })}
-                      className={`h-7 w-9 border-2 border-bark ${p.color === c ? 'outline-3 outline-offset-1 outline-bark' : ''}`}
-                      style={{ background: FAMILY_COLORS[c].hex }}
-                    />
-                  ))}
-                  {list.length > 1 && (
-                    <button
-                      type="button"
-                      className="ml-auto px-1 font-bold underline"
-                      aria-label={`Remove player ${i + 1}`}
-                      onClick={() => onChange(list.filter((_, n) => n !== i))}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-      {list.length < MAX_PLAYERS && (
-        <Btn className="mt-3" onClick={() => onChange([...list, newPlayer(list.length)])}>Add a player</Btn>
-      )}
-      <p className="mt-3">
-        {list.length > 1
-          ? 'Players take turns one after another. Highest payout wins.'
-          : 'Add more players to compete for the biggest payout.'}
-      </p>
-    </section>
-  )
-}
 
 function PrizeBoard({ cfg, patch }) {
   const { board, currency } = cfg
@@ -247,7 +173,9 @@ export function DealSetup({ dispatch, back, initialConfig }) {
     <form onSubmit={start}>
       <h1 className="mb-6 font-sign text-5xl text-plum">Briefcase Negotiation</h1>
       <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
-        <Players list={cfg.contestants} onChange={(contestants) => patch({ contestants })} />
+        <PlayerList title="Who’s playing?" list={cfg.contestants} shift={PLUM_FIRST} onChange={(contestants) => patch({ contestants })}>
+          {cfg.contestants.length > 1 ? 'Players take turns one after another. Highest payout wins.' : 'Add more players to compete for the biggest payout.'}
+        </PlayerList>
         <div className="space-y-6">
           <PrizeBoard cfg={cfg} patch={patch} />
           <section className={panel}>

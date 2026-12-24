@@ -42,7 +42,7 @@ Five questions in 20 seconds, then the same five for a second player in 25. Reac
 Host keys for both: `A` / `L` for who called first; `Enter` to check an answer, `Enter` again to confirm it.
 
 ### Top of the Block
-One to six players take turns climbing a building. Each floor is a harder question with four answers and a bigger prize.
+One to 30 players take turns climbing a building. Each floor is a harder question with four answers and a bigger prize.
 
 - **Right:** up one floor. **Wrong:** down to the last safe floor passed, and the climb ends. Players can also walk away with what they have.
 - **Help, once each per player:** 50:50, Call a Neighbor (a timed call), Ask the Block (a show of hands you count) and Switch (a new question).
@@ -52,14 +52,14 @@ One to six players take turns climbing a building. Each floor is a harder questi
 Host keys: `A` to `D` pick the final answer; `Enter` presses the red button. **Fix something** holds live corrections.
 
 ### Briefcase Negotiation
-One to six players take turns picking a lucky briefcase, opening the rest, and negotiating with the Banker.
+One to 30 players take turns picking a lucky briefcase, opening the rest, and negotiating with the Banker.
 
 - Customize 8 to 26 cases, lowest/highest prizes, custom dare/prize labels, and optional secret case placement.
 - Host **Peek** toggle reveals unopened case contents privately so you can play the Banker with lowball, fair, generous, custom, or swap offers.
 - **Fix something & Banker tricks** supports secret swaps between unopened cases, live prize edits, round adjustments, and sound cues.
 
 ### Videoke Showdown
-Five mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics and Guess by Lyrics.
+Two to 30 players or teams. Five mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics and Guess by Lyrics.
 
 - **Which songs?** Pick groups that fit your players, such as OPM 80s to 90s, Modern OPM or Gen Z, for any mini-game. If you have few songs for a group, press Add to get more from Song Ideas. Songs with no year are listed there so you can fill it in. The groups are in `src/data/songGroups.js`.
 - **Song Ideas:** tick songs from ready-made groups (OPM, videoke belters, K-pop, Christmas and more) and press Add. The clip and lyrics are found for you. Edit the list in `src/data/songIdeas.js`.

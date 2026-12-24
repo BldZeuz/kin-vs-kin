@@ -1,4 +1,5 @@
 // Pure prize-board builder, Banker math, and reducer for Briefcase Negotiation.
+import { MAX_PLAYERS } from './limits.js'
 import { CURRENCIES, formatMoney, formatRung, niceRound } from './ladder.js'
 
 export { CURRENCIES, formatMoney, formatRung }
@@ -224,7 +225,7 @@ export function startDeal({
   allowSwap = true,
   config = null,
 }) {
-  const people = contestants.map(tidyPlayer).slice(0, 6)
+  const people = contestants.slice(0, MAX_PLAYERS).map(tidyPlayer)
   const cleanBoard = board.map((p, idx) => ({
     id: p.id ?? idx,
     amount: Math.max(0, Math.round(Number(p.amount) || 0)),

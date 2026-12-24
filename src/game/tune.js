@@ -1,4 +1,5 @@
 // Pure reducer and helpers for Videoke Showdown (Name That Tune + 5 mini-games).
+import { MAX_PLAYERS } from './limits.js'
 import { newClock } from './clock.js'
 import { lyricCut } from './lyricSync.js'
 
@@ -67,7 +68,7 @@ export function startTune({
   bidMax = 10,
   config = null,
 }) {
-  const people = players.slice(0, 4).map(tidyPlayer)
+  const people = players.slice(0, MAX_PLAYERS).map(tidyPlayer)
   const safeMode = TUNE_MODE_IDS.includes(mode) ? mode : 'classic'
   return {
     players: people,

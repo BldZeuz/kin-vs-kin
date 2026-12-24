@@ -1,5 +1,6 @@
 // Pure reducer and helpers for Top of the Block. One player climbs at a time.
 import { newClock, stop } from './clock.js'
+import { MAX_PLAYERS } from './limits.js'
 import { LEVELS, levelForRung } from './ladder.js'
 
 export const MILLIONAIRE_UNDOABLE = new Set([
@@ -186,7 +187,7 @@ export function startMillionaire({
   lang = 'en',
   config = null,
 }) {
-  const people = contestants.map(tidyPlayer)
+  const people = contestants.slice(0, MAX_PLAYERS).map(tidyPlayer)
   const life = (key) => ({ enabled: lifelines?.[key] ?? true, used: false })
   return {
     ...freshClimb({ questions, backups }),

@@ -2,6 +2,7 @@ import { Person } from '../art/Person.jsx'
 import { Clock } from '../components/Clock.jsx'
 import { useCountUp } from '../components/hooks.js'
 import { paint } from '../components/palette.js'
+import { isCrowd, RankGrid, rankByScore, ScoreWall, winTitle } from './Crowd.jsx'
 
 const MODE_BADGE = {
   classic: 'Classic Buzz-In',
@@ -255,10 +256,11 @@ function RevealCard({ v }) {
 
 function Champions({ v }) {
   const winners = v.champions.map((i) => v.players[i])
-  const title = winners.length > 1 ? `${winners.map((w) => w.name).join(' & ')} tie!` : `${winners[0]?.name ?? 'Winner'} wins!`
-  const ranked = v.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.score - a.p.score || a.i - b.i)
+  const title = winTitle(winners)
+  const crowd = isCrowd(v.players.length)
+  const ranked = rankByScore(v.players, v.champions, (n) => n)
   return (
-    <div className="flex h-full flex-col items-center justify-center border-[8px] border-[#17100b] bg-[#145c63] px-10 text-center shadow-[12px_14px_0_#081216]">
+    <div className="flex h-full flex-col items-center justify-center border-[8px] pt-4 border-[#17100b] bg-[#145c63] px-10 text-center shadow-[12px_14px_0_#081216]">
       <div className="mb-2 border-[4px] border-[#17100b] bg-mustard px-6 py-1 text-[28px] font-extrabold text-[#17100b] uppercase">
         ★ Videoke Champion{winners.length > 1 ? 's' : ''} ★
       </div>
@@ -267,32 +269,45 @@ function Champions({ v }) {
         {title}
       </h1>
       <div className="mt-5 flex justify-center gap-6">
-        {winners.map((w, i) => <Person key={w.name + i} seed={w.seed} size={108} hop style={{ animationDelay: `${i * 0.18}s` }} />)}
+        {winners.slice(0, 8).map((w, i) => <Person key={w.name + i} seed={w.seed} size={108} hop style={{ animationDelay: `${i * 0.18}s` }} />)}
       </div>
-      <ol className="mt-4 flex w-full max-w-[920px] flex-col gap-2">
-        {ranked.map(({ p, i }, rank) => (
-          <li key={i} className={`flex items-center border-[5px] border-[#17100b] px-5 py-1.5 text-[32px] font-extrabold ${v.champions.includes(i) ? 'bg-mustard text-[#17100b]' : 'bg-chalk text-[#17100b]'}`}>
-            <span className="w-12 text-left font-sign">{rank + 1}.</span>
-            <span className="truncate">{p.name}</span>
-            <span className="ml-auto font-sign tabular-nums">{p.score}</span>
+      {crowd ? <div className="mt-4 flex min-h-0 w-full flex-1 flex-col pb-4"><RankGrid items={ranked} /></div> : <ol className="mt-4 flex w-full max-w-[920px] flex-col gap-2">
+        {ranked.map((r) => (
+          <li key={r.key} className={`flex items-center border-[5px] border-[#17100b] px-5 py-1.5 text-[32px] font-extrabold ${r.best ? 'bg-mustard text-[#17100b]' : 'bg-chalk text-[#17100b]'}`}>
+            <span className="w-12 text-left font-sign">{r.rank}.</span>
+            <span className="truncate">{r.name}</span>
+            <span className="ml-auto font-sign tabular-nums">{r.value}</span>
           </li>
         ))}
-      </ol>
+      </ol>}
     </div>
   )
 }
 
+function CrowdScores({ v }) {
+  const answering = v.phase === 'answer' || v.phase === 'bid_play'
+  return (
+    <ScoreWall bg="#081d22" players={v.players.map((p, i) => ({
+      name: p.name, color: p.color, text: p.score, negative: p.score < 0,
+      tone: (answering && v.answering === i) || (v.phase === 'bidding' && v.bid.bidder === i) ? 'on' : null,
+      dim: v.phase === 'play' && v.tried.includes(i),
+    }))} />
+  )
+}
+
 export function TuneBoard({ view: v, at, muted }) {
+  const crowd = isCrowd(v.players.length)
   return (
     <>
-      <div className="absolute top-[28px] right-[40px] left-[40px] h-[632px]">
+      <div className={`absolute top-[28px] right-[40px] left-[40px] ${v.phase === 'over' && crowd ? 'h-[836px]' : 'h-[632px]'}`}>
         {v.phase === 'intro' && <IntroCard v={v} />}
         {v.phase === 'bidding' && <BiddingCard v={v} />}
         {['play', 'bid_play', 'answer'].includes(v.phase) && <ActivePlayCard v={v} at={at} muted={muted} />}
         {v.phase === 'reveal' && v.reveal && <RevealCard v={v} />}
         {v.phase === 'over' && <Champions v={v} />}
       </div>
-      {v.phase !== 'over' && (
+      {v.phase !== 'over' && crowd && <CrowdScores v={v} />}
+      {v.phase !== 'over' && !crowd && (
         <div className="absolute right-[40px] bottom-[20px] left-[40px] flex h-[196px] justify-center gap-6">
           {v.players.map((p, i) => (
             <Podium

@@ -3,6 +3,7 @@ import { Billboard, Lift, Tower, floorTop } from '../art/Rooftop.jsx'
 import { Clock } from '../components/Clock.jsx'
 import { paint } from '../components/palette.js'
 import { formatRung } from '../game/ladder.js'
+import { RankGrid } from './Crowd.jsx'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 const INK = '#17100b'
@@ -109,7 +110,12 @@ function Standings({ v }) {
   return (
     <div className="flex h-full flex-col px-8 py-5">
       <h1 className="animate-drop text-center font-sign leading-[1.15] whitespace-nowrap text-[#ffd36b] [text-shadow:5px_5px_0_#17100b]" style={{ fontSize: fit(title, [[16, 92], [24, 68], [999, 48]]) }}>{title}</h1>
-      <ol className="mt-3 flex flex-1 flex-col justify-center gap-[9px]">
+      {order.length > 6 ? (
+        <RankGrid className="mt-2" perColumn={order.length > 16 ? 10 : 8} items={order.map((i) => ({
+          key: i, name: v.contestants[i].name, color: v.contestants[i].color, best: champions.includes(i), dim: !results[i],
+          value: results[i] ? formatRung(results[i].payout, v.currency) : i === v.turn + 1 ? 'Up next' : 'Waiting',
+        }))} />
+      ) : <ol className="mt-3 flex flex-1 flex-col justify-center gap-[9px]">
         {order.map((i) => {
           const x = results[i]
           const best = champions.includes(i)
@@ -122,7 +128,7 @@ function Standings({ v }) {
             </li>
           )
         })}
-      </ol>
+      </ol>}
     </div>
   )
 }
@@ -141,18 +147,23 @@ function Ending({ v }) {
 // Finished players wait beside the floor they reached.
 function Parked({ v }) {
   const n = v.ladder.length
+  const floorOf = (x) => (x.won ? n - 1 : Math.max(0, x.floor - 1))
+  const crowd = {}
+  for (const x of v.standings.results) if (x) crowd[floorOf(x)] = (crowd[floorOf(x)] ?? 0) + 1
   const at = {}
   return v.contestants.map((p, i) => {
     const x = v.standings.results[i]
     if (!x) return null
-    const floor = x.won ? n - 1 : Math.max(0, x.floor - 1)
+    const floor = floorOf(x)
+    // A busy floor squeezes together instead of spreading over the sign.
+    const step = Math.min(x.won ? 44 : 26, (x.won ? 220 : 130) / Math.max(1, crowd[floor] - 1))
     const spot = (at[floor] = (at[floor] ?? -1) + 1)
     const best = v.standings.champions.includes(i)
     const top = floorTop(floor, n) + (x.won ? 14 : 0)
     return (
-      <div key={i} className="absolute" style={{ left: (x.won ? 1208 : 1134) + spot * (x.won ? 44 : -26), top: Math.min(top - (x.won ? 0 : 30), 790), zIndex: 6 - spot }}>
+      <div key={i} className="absolute" style={{ left: (x.won ? 1208 : 1134) + spot * (x.won ? step : -step), top: Math.min(top - (x.won ? 0 : 30), 790), zIndex: 40 - spot }}>
         <Person seed={p.seed} size={54} hop={best} />
-        {!x.won && <span className="absolute top-[86px] -left-[6px] h-[14px] border-4 border-[#17100b] bg-mustard" style={{ width: 70 + spot * 26 }} />}
+        {!x.won && <span className="absolute top-[86px] -left-[6px] h-[14px] border-4 border-[#17100b] bg-mustard" style={{ width: 70 + spot * step }} />}
       </div>
     )
   })
