@@ -5,6 +5,12 @@ import { NumberField } from './ui.jsx'
 // The same controls before the game and during it. `locked` stops changes that
 // would be unfair once numbers are being called.
 export function BingoLimits({ value, onChange, locked = false, patternLocked = false }) {
+  const { patterns } = value
+  // One pattern always stays picked, or nobody could win.
+  const flip = (id) => {
+    const next = patterns.includes(id) ? patterns.filter((p) => p !== id) : [...patterns, id]
+    if (next.length) onChange({ patterns: next })
+  }
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -16,13 +22,13 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
           <NumberField className="mt-1 block w-24" min={1} max={MAX_GUESTS} value={value.maxPlayers} onCommit={(maxPlayers) => onChange({ maxPlayers })} />
         </label>
       </div>
-      <div role="group" aria-label="Winning pattern">
-        <p className="mb-2 font-bold">Winning pattern</p>
+      <div role="group" aria-label="Winning patterns">
+        <p className="mb-2"><b>Winning patterns</b><br />Pick one or more, and tap again to remove. Completing any one of them wins.</p>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
           {PATTERNS.map((p) => (
-            <button key={p.id} type="button" disabled={patternLocked} aria-pressed={value.pattern === p.id} onClick={() => onChange({ pattern: p.id })}
-              className={`flex items-center gap-2 border-2 border-bark p-2 text-left font-extrabold disabled:cursor-not-allowed ${value.pattern === p.id ? 'bg-mustard' : 'bg-white enabled:hover:bg-chalk disabled:opacity-50'}`}>
-              <PatternGrid pattern={p.id} size={40} />{p.name}
+            <button key={p.id} type="button" disabled={patternLocked} aria-pressed={patterns.includes(p.id)} onClick={() => flip(p.id)}
+              className={`flex items-center gap-2 border-2 border-bark p-2 text-left font-extrabold disabled:cursor-not-allowed ${patterns.includes(p.id) ? 'bg-mustard' : 'bg-white enabled:hover:bg-chalk disabled:opacity-50'}`}>
+              <PatternGrid pattern={p.id} size={40} /><span className="flex-1">{p.name}</span>{patterns.includes(p.id) && <span aria-hidden="true">✓</span>}
             </button>
           ))}
         </div>

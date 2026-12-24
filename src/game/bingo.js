@@ -22,6 +22,12 @@ export const PATTERNS = [
   { id: 'full', name: 'Blackout', hint: 'The whole card', ways: [ALL] },
 ]
 export const patternOf = (id) => PATTERNS.find((p) => p.id === id) ?? PATTERNS[0]
+// Keeps the menu order, drops anything unknown, and never leaves the list empty.
+const tidyPatterns = (ids, or) => {
+  const picked = PATTERNS.map((p) => p.id).filter((id) => Array.isArray(ids) && ids.includes(id))
+  return picked.length ? picked : or
+}
+export const patternNames = (ids) => ids.map((id) => patternOf(id).name).join(' + ')
 export const letterOf = (n) => LETTERS[Math.ceil(n / 15) - 1]
 export const callName = (n) => `${letterOf(n)} ${n}`
 export const cardLabel = (no) => String(no).padStart(3, '0')
@@ -73,11 +79,19 @@ export function winningCells(card, called, pattern) {
   return patternOf(pattern).ways.find((way) => way.every((i) => i === FREE || has.has(card[i]))) ?? null
 }
 
-// The first card of a player that wins right now and has not won this pattern yet.
-export function readyCard(b, player) {
-  return player.cards.find((no) => !b.winners.some((w) => w.card === no && w.pattern === b.pattern)
-    && winningCells(cardFor(b.seed, no), b.called, b.pattern)) ?? null
-}
+// The chosen patterns a card has complete now and has not won with before.
+const newPatterns = (b, no) => b.patterns.filter((id) => !b.winners.some((w) => w.card === no && w.patterns.includes(id))
+  && winningCells(cardFor(b.seed, no), b.called, id))
+
+// The first card of a player that wins right now with any of the chosen patterns.
+export const readyCard = (b, player) => player.cards.find((no) => newPatterns(b, no).length) ?? null
+
+export const winnerCells = (b, w) => [...new Set(w.patterns.flatMap((id) => winningCells(cardFor(b.seed, w.card), b.called, id) ?? []))]
+
+// Games saved before several patterns could be chosen.
+export const updateSaved = (b) => (b.patterns ? b : {
+  ...b, patterns: tidyPatterns([b.pattern], ['line']), winners: b.winners.map((w) => ({ ...w, patterns: [w.pattern] })),
+})
 
 export const winnersNow = (b) => b.winners.filter((w) => w.at === b.called.length)
 export const isFull = (b) => b.players.length >= b.maxPlayers
@@ -86,7 +100,7 @@ const clamp = (n, lo, hi, or) => (Number.isFinite(Number(n)) ? Math.min(hi, Math
 const tidyLimits = (a, old = {}) => ({
   cardsEach: clamp(a.cardsEach, 1, MAX_CARDS, old.cardsEach ?? 1),
   maxPlayers: clamp(a.maxPlayers, 1, MAX_GUESTS, old.maxPlayers ?? 50),
-  pattern: PATTERNS.some((p) => p.id === a.pattern) ? a.pattern : old.pattern ?? 'line',
+  patterns: tidyPatterns(a.patterns, old.patterns ?? ['line']),
   autoMark: a.autoMark === undefined ? Boolean(old.autoMark) : Boolean(a.autoMark),
 })
 
@@ -154,7 +168,7 @@ export function bingoStep(b, a) {
       return player ? [dealTo(b, a.id, player.cards.length, false), null] : null
     case 'B_LIMITS': {
       const next = { ...b, ...tidyLimits(a, b) }
-      if (b.phase === 'win') next.pattern = b.pattern
+      if (b.phase === 'win') next.patterns = b.patterns
       if (b.phase !== 'join') next.cardsEach = b.cardsEach
       return [next.cardsEach === b.cardsEach ? next : dealTo(next, null, next.cardsEach), null]
     }
@@ -171,7 +185,9 @@ export function bingoStep(b, a) {
     case 'B_UNCALL': {
       if (!b.called.includes(a.number)) return null
       const called = b.called.filter((n) => n !== a.number)
-      const winners = b.winners.filter((w) => winningCells(cardFor(b.seed, w.card), called, w.pattern)).map((w) => ({ ...w, at: Math.min(w.at, called.length) }))
+      const winners = b.winners
+        .map((w) => ({ ...w, at: Math.min(w.at, called.length), patterns: w.patterns.filter((id) => winningCells(cardFor(b.seed, w.card), called, id)) }))
+        .filter((w) => w.patterns.length)
       const next = { ...b, called, winners, miss: null }
       return [{ ...next, phase: b.phase === 'win' && !winnersNow(next).length ? 'play' : b.phase }, 'flop']
     }
@@ -184,7 +200,7 @@ export function bingoStep(b, a) {
       }
       const at = b.called.length
       const place = new Set(b.winners.filter((w) => w.at < at).map((w) => w.at)).size + 1
-      return [{ ...b, phase: 'win', miss: null, winners: [...b.winners, { id: player.id, name: player.name, card, pattern: b.pattern, place, at }] }, 'win']
+      return [{ ...b, phase: 'win', miss: null, winners: [...b.winners, { id: player.id, name: player.name, card, patterns: newPatterns(b, card), place, at }] }, 'win']
     }
     case 'B_CONTINUE':
       return b.phase === 'win' && b.called.length < TOP ? [{ ...b, phase: 'play' }, 'flop'] : null

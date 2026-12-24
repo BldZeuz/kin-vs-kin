@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardFor, FREE, letterOf, MAX_CARDS, MAX_GUESTS, PATTERNS, readyCard, winningCells } from '../src/game/bingo.js'
+import { cardFor, FREE, letterOf, MAX_CARDS, MAX_GUESTS, PATTERNS, readyCard, updateSaved, winningCells } from '../src/game/bingo.js'
 import { initialState, reduce } from '../src/game/engine.js'
 import { publicState } from '../src/sync/publicState.js'
 
@@ -93,9 +93,29 @@ describe('playing bingo', () => {
     s = run(call(s, cardFor(42, 3)), { type: 'B_CLAIM', id: 'p3' })
     expect(s.bingo.winners.at(-1)).toMatchObject({ id: 'p3', place: 2 })
     // A new pattern lets an earlier winner win again.
-    s = run(s, { type: 'B_CONTINUE' }, { type: 'B_LIMITS', pattern: 'full' })
+    s = run(s, { type: 'B_CONTINUE' }, { type: 'B_LIMITS', patterns: ['full'] })
     s = run(call(s, cardFor(42, 1)), { type: 'B_CLAIM', id: 'p1' })
-    expect(s.bingo.winners.at(-1)).toMatchObject({ id: 'p1', pattern: 'full' })
+    expect(s.bingo.winners.at(-1)).toMatchObject({ id: 'p1', patterns: ['full'] })
+  })
+  it('wins with any one of several patterns, once with each', () => {
+    let s = run(start(1, { patterns: ['full', 'corners', 'line', 'nope'] }), { type: 'B_START' })
+    expect(s.bingo.patterns).toEqual(['line', 'corners', 'full'])
+    const card = cardFor(42, 1)
+    s = run(call(s, [0, 4, 20, 24].map((i) => card[i])), { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo.winners).toMatchObject([{ patterns: ['corners'], place: 1 }])
+    s = run(s, { type: 'B_CONTINUE' })
+    expect(readyCard(s.bingo, s.bingo.players[0])).toBe(null)
+    s = run(call(s, card), { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo.winners.at(-1)).toMatchObject({ patterns: ['line', 'full'], place: 2 })
+    expect(publicState(s, 0).bingo.winners[0].cells).toHaveLength(25)
+    // Taking one number back keeps the patterns that are still complete.
+    s = run(s, { type: 'B_UNCALL', number: card[6] })
+    expect(s.bingo).toMatchObject({ phase: 'win', winners: [{ patterns: ['corners'] }, { patterns: ['line'] }] })
+  })
+  it('always keeps a pattern, and opens games saved with only one', () => {
+    const s = run(start(1), { type: 'B_LIMITS', patterns: [] })
+    expect(s.bingo.patterns).toEqual(['line'])
+    expect(updateSaved({ ...s.bingo, patterns: undefined, pattern: 'x', winners: [{ card: 1, pattern: 'x' }] })).toMatchObject({ patterns: ['x'], winners: [{ patterns: ['x'] }] })
   })
   it('takes back a wrong number, and the bingo that needed it', () => {
     let s = run(start(1), { type: 'B_START' })

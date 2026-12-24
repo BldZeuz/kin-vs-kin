@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStayAwake } from '../buzz/useBuzzer.js'
 import { Ball, BingoCard, PatternGrid } from '../components/BingoBits.jsx'
-import { callName, cardLabel, NAME_LENGTH, patternOf } from '../game/bingo.js'
+import { callName, cardLabel, NAME_LENGTH, patternNames, patternOf } from '../game/bingo.js'
 import { useBingoPhone, useMarks } from './useBingoPhone.js'
 
 const page = 'mx-auto flex min-h-dvh max-w-lg flex-col px-4 py-5'
@@ -83,7 +83,7 @@ function Play({ view, me, hostOnline, say }) {
   const marked = view.autoMark ? called : marks.filter((n) => called.includes(n))
   const playing = phase !== 'join'
   const status = !hostOnline ? 'Waiting for the host...'
-    : mine.length ? 'You won! Show everyone your card.'
+    : mine.length ? `You won with ${patternNames(mine.flatMap((w) => w.patterns).filter((id, i, all) => all.indexOf(id) === i))}! Show everyone your card.`
       : phase === 'win' ? `${winners.map((w) => w.name).join(', ')} got a bingo!`
         : tip ?? (miss ? 'Not a bingo yet. Keep going!'
           : phase === 'join' ? `You’re in! ${me.cards.length > 1 ? 'These are your cards' : 'This is your card'}. Wait for the host to start.`
@@ -99,12 +99,21 @@ function Play({ view, me, hostOnline, say }) {
         <div className="mt-1 flex items-center gap-1.5">
           {last && <Ball key={last} number={last} size={76} className="animate-pop" />}
           <div className="flex flex-1 gap-1">{called.slice(-4, -1).reverse().map((n) => <Ball key={n} number={n} size={42} />)}</div>
-          <div className="flex flex-col items-center text-sm leading-tight font-bold"><PatternGrid pattern={view.pattern} size={46} />{patternOf(view.pattern).name}</div>
+          {view.patterns.length === 1
+            ? <div className="flex flex-col items-center text-sm leading-tight font-bold"><PatternGrid pattern={view.patterns[0]} size={46} />{patternOf(view.patterns[0]).name}</div>
+            : <div role="img" aria-label={`Ways to win: ${patternNames(view.patterns)}`} className="flex max-w-[112px] flex-wrap justify-end gap-1">{view.patterns.map((id) => <PatternGrid key={id} pattern={id} size={34} />)}</div>}
         </div>
       ) : (
-        <div className="mt-3 flex items-center gap-3 border-2 border-bark bg-white px-3 py-2">
-          <PatternGrid pattern={view.pattern} size={44} />
-          <p className="leading-tight"><b className="text-lg">{patternOf(view.pattern).name}</b><br />{patternOf(view.pattern).hint}</p>
+        <div className="mt-3 border-2 border-bark bg-white px-3 py-2">
+          {view.patterns.length > 1 && <p className="mb-1.5 font-bold">Any one of these wins:</p>}
+          <ul className="space-y-1.5">
+            {view.patterns.map((id) => (
+              <li key={id} className="flex items-center gap-3">
+                <PatternGrid pattern={id} size={view.patterns.length > 1 ? 34 : 44} />
+                <p className="leading-tight"><b className="text-lg">{patternOf(id).name}</b><br />{patternOf(id).hint}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       <p className="my-2 min-h-7 text-xl leading-tight font-extrabold text-balance" role="status">{status}</p>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { updateSaved } from '../game/bingo.js'
 import { initialState, reduce } from '../game/engine.js'
 import { connect } from './socket.js'
 import { publicState } from './publicState.js'
@@ -15,6 +16,7 @@ function load() {
       if (s[key]?.clock) s[key] = { ...s[key], clock: { ...s[key].clock, left: Math.max(1000, s[key].clock.left) } }
       if (s[key]?.phoneClock) s[key] = { ...s[key], phoneClock: { ...s[key].phoneClock, left: Math.max(1000, s[key].phoneClock.left) } }
     }
+    if (s.bingo) s.bingo = updateSaved(s.bingo)
     return s
   } catch {
     return initialState()

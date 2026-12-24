@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ball, LETTER_COLORS } from '../components/BingoBits.jsx'
 import { QrCode } from '../components/QrCode.jsx'
-import { callName, cardLabel, isFull, LETTERS, MAX_CARDS, NAME_LENGTH, readyCard, TOP, winnersNow } from '../game/bingo.js'
+import { callName, cardLabel, isFull, LETTERS, MAX_CARDS, NAME_LENGTH, patternNames, readyCard, TOP, winnersNow } from '../game/bingo.js'
 import { BingoLimits } from './BingoLimits.jsx'
 import { newSeed } from './BingoSetup.jsx'
 import { TvPreview } from './TvPreview.jsx'
@@ -111,7 +111,7 @@ function Won({ b, dispatch }) {
   return (
     <div>
       <h1 className="font-sign text-5xl text-tomato">Bingo!</h1>
-      <ul className="mt-3 text-2xl font-extrabold">{now.map((w) => <li key={w.card}>{w.name}, card {cardLabel(w.card)}</li>)}</ul>
+      <ul className="mt-3 text-2xl font-extrabold">{now.map((w) => <li key={w.card}>{w.name}, card {cardLabel(w.card)}: {patternNames(w.patterns)}</li>)}</ul>
       <p className="mt-2 text-lg">The card is checked and correct, on number {b.called.length} ({callName(last)}).</p>
       {ready.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2"><b>Also has a bingo:</b>{ready.map((p) => <Btn key={p.id} onClick={() => dispatch({ type: 'B_CLAIM', id: p.id })}>Add {p.name}</Btn>)}</div>}
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -196,7 +196,7 @@ export function HostBingo({ state, dispatch, info }) {
               : b.phase === 'win' ? <Won b={b} dispatch={dispatch} /> : <Calling b={b} callNext={callNext} dispatch={dispatch} />}
           </section>
           <details open={b.phase === 'join'} key={b.phase === 'join' ? 'join' : 'play'} className="border-4 border-bark bg-white px-5 py-3">
-            <summary className="text-xl font-bold">Limits and winning pattern</summary>
+            <summary className="text-xl font-bold">Limits and winning patterns</summary>
             <div className="mt-4 mb-2"><BingoLimits value={b} onChange={(p) => dispatch({ type: 'B_LIMITS', ...p })} locked={b.phase !== 'join'} patternLocked={b.phase === 'win'} /></div>
           </details>
         </div>

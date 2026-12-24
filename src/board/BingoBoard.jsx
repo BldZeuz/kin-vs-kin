@@ -1,16 +1,26 @@
 import { Person } from '../art/Person.jsx'
 import { Ball, BingoCard, LETTER_COLORS, PatternGrid } from '../components/BingoBits.jsx'
 import { QrCode } from '../components/QrCode.jsx'
-import { cardLabel, LETTERS, patternOf } from '../game/bingo.js'
+import { cardLabel, LETTERS, patternNames, patternOf } from '../game/bingo.js'
 
 const panel = 'border-[7px] border-[#17100b] shadow-[9px_11px_0_#17100b]'
 const site = (url) => url.replace(/^https?:\/\//, '')
 
 function Pattern({ v, size = 110 }) {
-  const p = patternOf(v.pattern)
+  if (v.patterns.length > 1) {
+    return (
+      <div className="flex shrink-0 items-center gap-6">
+        <p className="text-[28px] leading-[1.05] font-extrabold">Any one<br />of these<br />wins</p>
+        {v.patterns.map((id) => (
+          <div key={id} className="flex flex-col items-center gap-1 text-[22px] leading-none font-extrabold whitespace-nowrap"><PatternGrid pattern={id} size={size - 22} />{patternOf(id).name}</div>
+        ))}
+      </div>
+    )
+  }
+  const p = patternOf(v.patterns[0])
   return (
     <div className="flex items-center gap-5">
-      <PatternGrid pattern={v.pattern} size={size} />
+      <PatternGrid pattern={p.id} size={size} />
       <div className="leading-[1.1]"><div className="text-[40px] font-extrabold">{p.name}</div><div className="mt-1 text-[26px] font-bold">{p.hint}</div></div>
     </div>
   )
@@ -82,10 +92,10 @@ function Calling({ v }) {
           </div>
         ))}
       </div>
-      <div className={`absolute right-[50px] bottom-[46px] left-[50px] flex h-[158px] items-center justify-between bg-chalk px-8 ${panel}`}>
+      <div className={`absolute right-[50px] bottom-[46px] left-[50px] flex h-[158px] items-center justify-between gap-6 bg-chalk px-8 ${panel}`}>
         <Pattern v={v} />
-        {v.past.length > 0 && <p className="max-w-[420px] truncate text-[28px] font-extrabold">★ {v.past.map((w) => w.name).join(', ')}</p>}
-        <div className="flex items-center gap-9 text-center">
+        {v.past.length > 0 && <p className="max-w-[420px] min-w-0 truncate text-[28px] font-extrabold">★ {v.past.map((w) => w.name).join(', ')}</p>}
+        <div className="flex shrink-0 items-center gap-9 text-center">
           {v.link && !v.full && <div className="flex items-center gap-4"><span className="text-right text-[26px] leading-tight font-extrabold">Scan<br />to join</span><QrCode text={`${v.link.url}#${v.link.code}`} label="Code for joining bingo" className="w-[130px] bg-white" /></div>}
           <div><div className="font-sign text-[56px] leading-none tabular-nums">{v.called.length}</div><div className="text-[24px] font-bold">of 75 called</div></div>
           <div><div className="font-sign text-[56px] leading-none tabular-nums">{v.players.length}</div><div className="text-[24px] font-bold">{v.players.length === 1 ? 'player' : 'players'}</div></div>
@@ -106,13 +116,14 @@ function Winners({ v }) {
         <h1 className={`animate-stamp font-sign leading-none text-chalk [text-shadow:8px_8px_0_#17100b] ${shown.length > 1 ? 'text-[100px]' : 'text-[190px]'}`}>Bingo!</h1>
         {shown.length === 1 && <div className="mt-6 flex justify-center"><Person seed={(v.winners[0].card % 10) + 1} size={130} hop /></div>}
         {shown.length === 1 && <p className="mx-auto max-w-full border-[6px] border-[#17100b] bg-chalk px-6 py-2 text-[66px] leading-tight font-extrabold">{v.winners[0].name}</p>}
+        {shown.length === 1 && v.patterns.length > 1 && <p className="mt-4 text-[38px] leading-tight font-extrabold">{patternNames(v.winners[0].patterns)}</p>}
         {place > 1 && <p className="mt-4 text-[38px] font-extrabold">Winner number {place}</p>}
         {more > 0 && <p className="text-[38px] font-extrabold">and {more} more: {v.winners.slice(3, 7).map((w) => w.name).join(', ')}</p>}
       </div>
       <div className="flex gap-8">
         {shown.map((w) => (
           <div key={w.card} style={{ width }}>
-            {shown.length > 1 && <p className="mb-2 truncate text-center text-[40px] leading-tight font-extrabold">{w.name}</p>}
+            {shown.length > 1 && <p className="mb-2 truncate text-center text-[40px] leading-tight font-extrabold">{w.name}{v.patterns.length > 1 && <span className="block truncate text-[26px]">{patternNames(w.patterns)}</span>}</p>}
             <BingoCard seed={v.seed} no={w.card} marked={v.called} winning={w.cells} />
           </div>
         ))}

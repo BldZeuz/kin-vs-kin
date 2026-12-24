@@ -40,8 +40,8 @@ export function BingoCard({ seed, no, marked = [], winning = [], onTap, title = 
         ))}
         {card.map((n, i) => {
           const free = i === FREE
-          const on = free || marked.includes(n)
           const wins = winning.includes(i)
+          const on = free || wins || marked.includes(n)
           const inside = (
             <>
               {on && <span className={`absolute inset-[7%] rounded-full ${wins ? 'bg-[#c8331f]' : 'bg-[#e07a94]'}`} />}
