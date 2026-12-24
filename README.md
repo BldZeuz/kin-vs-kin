@@ -79,7 +79,7 @@ Two or more pairs (up to 30). The guesser faces away from the TV and asks questi
 Up to 100 players, each with a card on their own phone.
 
 - **Joining:** guests scan the code on the TV and type their name. Each gets a numbered card. No two cards hold the same set of numbers. Closing the page keeps the card.
-- **Your limits:** cards for each player (1 to 6), the most players, open or close joining, and one or more winning patterns (any line, four corners, big X, frame or blackout). With several, completing any one of them wins, and a card can win once with each. You can also rename or remove a player, or change their cards.
+- **Your limits:** cards for each player (1 to 6), the most players, open or close joining, and one or more winning patterns (any line, four corners, big X, letter M, frame or blackout). With several, completing any one of them wins, and a card can win once with each. You can also rename or remove a player, or change their cards.
 - **Calling:** press **Call the next number** or `Space` for a random number, or tap the number you drew from your own tambiolo. The TV shows the last number and every number called. Turn on **Suspense roll** (3, 5 or 8 seconds) to make the TV roll through numbers before each one lands; press the button again to land it early.
 - **Winning:** players press **Bingo!** on their phone and the game checks the card. Then keep playing for the next winner, or start a new round.
 

@@ -40,6 +40,12 @@ describe('bingo cards', () => {
   })
 })
 
+it('draws the letter M', () => {
+  const [way] = PATTERNS.find((p) => p.id === 'm').ways
+  const drawn = [0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3, 4].map((c) => (way.includes(r * 5 + c) ? 'M' : '.')).join(''))
+  expect(drawn).toEqual(['M...M', 'MM.MM', 'M.M.M', 'M...M', 'M...M'])
+})
+
 describe('joining bingo', () => {
   it('gives each guest their own card numbers', () => {
     const { players } = start(40, { cardsEach: 3 }).bingo

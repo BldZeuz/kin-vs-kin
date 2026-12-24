@@ -19,6 +19,7 @@ export const PATTERNS = [
   { id: 'line', name: 'Any line', hint: 'Five in a row: across, down or diagonal', ways: [...rows, ...columns, down, up] },
   { id: 'corners', name: 'Four corners', hint: 'All four corners', ways: [[0, 4, 20, 24]] },
   { id: 'x', name: 'Big X', hint: 'Both diagonals', ways: [[...new Set([...down, ...up])]] },
+  { id: 'm', name: 'Letter M', hint: 'Both sides, meeting at the free square', ways: [[...columns[0], ...columns[4], 6, FREE, 8].sort((a, b) => a - b)] },
   { id: 'frame', name: 'Frame', hint: 'Every square around the edge', ways: [ALL.filter((i) => i < 5 || i > 19 || i % 5 === 0 || i % 5 === 4)] },
   { id: 'full', name: 'Blackout', hint: 'The whole card', ways: [ALL] },
 ]
