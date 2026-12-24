@@ -11,7 +11,7 @@ const typing = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeEle
 const onControl = () => Boolean(document.activeElement?.closest('button, a, summary'))
 
 function NumberGrid({ b, dispatch }) {
-  const live = b.phase === 'play'
+  const live = b.phase === 'play' && !b.rolling
   return (
     <div className="space-y-1" role="group" aria-label="All numbers">
       {[...LETTERS].map((l, r) => (
@@ -78,11 +78,11 @@ function Calling({ b, callNext, dispatch }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-5">
-        {last ? <Ball key={last} number={last} size={120} className="animate-pop" /> : null}
+        {b.rolling ? <Ball size={120} className="animate-heartbeat" /> : last ? <Ball key={last} number={last} size={120} className="animate-pop" /> : null}
         <div>
-          <Btn autoFocus look="main" big disabled={b.called.length >= TOP} onClick={callNext}>{last ? 'Call the next number' : 'Call the first number'} · Space</Btn>
+          <Btn autoFocus look="main" big disabled={b.called.length >= TOP} onClick={callNext}>{b.rolling ? 'Rolling... show it now' : last ? 'Call the next number' : 'Call the first number'} · Space</Btn>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            {last && <Btn onClick={() => dispatch({ type: 'B_UNCALL', number: last })}>Take back {callName(last)}</Btn>}
+            {b.rolling ? <Btn onClick={() => dispatch({ type: 'B_ROLL_CANCEL' })}>Cancel this roll</Btn> : last && <Btn onClick={() => dispatch({ type: 'B_UNCALL', number: last })}>Take back {callName(last)}</Btn>}
             <span className="font-bold">{b.called.length} of {TOP} called</span>
           </div>
         </div>
@@ -170,10 +170,19 @@ export function HostBingo({ state, dispatch, info }) {
   const { url, code } = links[pick] ?? {}
   useEffect(() => { if (url) dispatch({ type: 'B_LINK', link: { url, code } }) }, [url, code, dispatch])
 
+  // After a reload the roll starts over, so a number never gets stuck.
+  const { rolling } = b
+  useEffect(() => {
+    if (!rolling) return
+    const id = setTimeout(() => dispatch({ type: 'B_LAND' }), rolling.ms)
+    return () => clearTimeout(id)
+  }, [rolling, dispatch])
+
   // A held key or a double click must not call two numbers.
   const callNext = () => {
     if (Date.now() - lastCall.current < 700) return
     lastCall.current = Date.now()
+    if (b.rolling) return dispatch({ type: 'B_LAND' })
     const left = Array.from({ length: TOP }, (_, i) => i + 1).filter((n) => !b.called.includes(n))
     if (left.length) dispatch({ type: 'B_CALL', number: left[newSeed() % left.length] })
   }
@@ -196,7 +205,7 @@ export function HostBingo({ state, dispatch, info }) {
               : b.phase === 'win' ? <Won b={b} dispatch={dispatch} /> : <Calling b={b} callNext={callNext} dispatch={dispatch} />}
           </section>
           <details open={b.phase === 'join'} key={b.phase === 'join' ? 'join' : 'play'} className="border-4 border-bark bg-white px-5 py-3">
-            <summary className="text-xl font-bold">Limits and winning patterns</summary>
+            <summary className="text-xl font-bold">Limits, patterns and suspense</summary>
             <div className="mt-4 mb-2"><BingoLimits value={b} onChange={(p) => dispatch({ type: 'B_LIMITS', ...p })} locked={b.phase !== 'join'} patternLocked={b.phase === 'win'} /></div>
           </details>
         </div>

@@ -1,7 +1,9 @@
+import { useEffect, useRef, useState } from 'react'
 import { Person } from '../art/Person.jsx'
+import { play } from '../audio/sfx.js'
 import { Ball, BingoCard, LETTER_COLORS, PatternGrid } from '../components/BingoBits.jsx'
 import { QrCode } from '../components/QrCode.jsx'
-import { cardLabel, LETTERS, patternNames, patternOf } from '../game/bingo.js'
+import { cardLabel, LETTERS, patternNames, patternOf, rollTimes, TOP } from '../game/bingo.js'
 
 const panel = 'border-[7px] border-[#17100b] shadow-[9px_11px_0_#17100b]'
 const site = (url) => url.replace(/^https?:\/\//, '')
@@ -66,15 +68,41 @@ function Joining({ v }) {
   )
 }
 
-function Calling({ v }) {
-  const last = v.called.at(-1)
-  const before = v.called.slice(-5, -1).reverse()
+// Runs through numbers that are not called yet, slowing down. The real number is
+// unknown here until the host's screen lands it.
+function useRoll(ms, called, muted) {
+  const [number, setNumber] = useState(null)
+  const quiet = useRef(muted)
+  useEffect(() => { quiet.current = muted }, [muted])
+  const used = called.join()
+  useEffect(() => {
+    if (!ms) return
+    const gone = new Set(used.split(',').map(Number))
+    const pool = Array.from({ length: TOP }, (_, i) => i + 1).filter((n) => !gone.has(n))
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let shown = null
+    const timers = rollTimes(ms).map((t) => setTimeout(() => {
+      const others = pool.filter((n) => n !== shown)
+      shown = others[Math.floor(Math.random() * others.length)] ?? shown
+      if (!still) setNumber(shown)
+      if (!quiet.current) play('tick')
+    }, t))
+    return () => { timers.forEach(clearTimeout); setNumber(null) }
+  }, [ms, used])
+  return ms ? number : null
+}
+
+function Calling({ v, muted }) {
+  const rolling = Boolean(v.rolling)
+  const roll = useRoll(v.rolling?.ms, v.called, muted)
+  const last = rolling ? null : v.called.at(-1)
+  const before = (rolling ? v.called.slice(-4) : v.called.slice(-5, -1)).reverse()
   return (
     <>
       <div className={`absolute top-[44px] left-[50px] flex h-[600px] w-[430px] flex-col items-center justify-center bg-[#e07a94] ${panel}`}>
-        {last ? (
+        {last || rolling ? (
           <>
-            <Ball key={last} number={last} size={370} className="animate-pop" />
+            {rolling ? <Ball number={roll} plain size={370} className="animate-heartbeat" /> : <Ball key={last} number={last} size={370} className="animate-pop" />}
             <div className="mt-7 flex h-[86px] gap-3">{before.map((n) => <Ball key={n} number={n} size={86} />)}</div>
           </>
         ) : <p className="px-6 text-center font-sign text-[64px] leading-[1.1] text-chalk [text-shadow:4px_4px_0_#17100b]">Get ready!</p>}
@@ -86,7 +114,7 @@ function Calling({ v }) {
             {Array.from({ length: 15 }, (_, i) => r * 15 + i + 1).map((n) => {
               const on = v.called.includes(n)
               return (
-                <div key={n} className={`grid place-items-center text-[40px] leading-none font-extrabold tabular-nums ${on ? 'bg-[#ffd36b] text-[#17100b]' : 'bg-[#33463f] text-[#9fb8ad]'} ${n === last ? 'animate-pop outline-[6px] -outline-offset-[6px] outline-tomato' : ''}`}>{n}</div>
+                <div key={n} className={`grid place-items-center text-[40px] leading-none font-extrabold tabular-nums ${on ? 'bg-[#ffd36b] text-[#17100b]' : n === roll ? 'bg-[#e07a94] text-[#17100b]' : 'bg-[#33463f] text-[#9fb8ad]'} ${n === last ? 'animate-pop outline-[6px] -outline-offset-[6px] outline-tomato' : ''}`}>{n}</div>
               )
             })}
           </div>
@@ -132,6 +160,6 @@ function Winners({ v }) {
   )
 }
 
-export function BingoBoard({ view: v }) {
-  return v.phase === 'join' ? <Joining v={v} /> : v.phase === 'win' && v.winners.length ? <Winners v={v} /> : <Calling v={v} />
+export function BingoBoard({ view: v, muted }) {
+  return v.phase === 'join' ? <Joining v={v} /> : v.phase === 'win' && v.winners.length ? <Winners v={v} /> : <Calling v={v} muted={muted} />
 }

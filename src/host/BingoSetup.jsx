@@ -5,7 +5,7 @@ import { Btn } from './ui.jsx'
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 
 export function BingoSetup({ dispatch, back }) {
-  const [cfg, setCfg] = useState({ cardsEach: 1, maxPlayers: 50, patterns: ['line'], autoMark: false })
+  const [cfg, setCfg] = useState({ cardsEach: 1, maxPlayers: 50, patterns: ['line'], roll: 0, autoMark: false })
   return (
     <div className="max-w-3xl">
       <h1 className="font-sign text-5xl">Bingo</h1>

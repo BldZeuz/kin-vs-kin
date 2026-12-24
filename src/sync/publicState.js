@@ -321,6 +321,8 @@ function bingoView(b) {
     patterns: b.patterns,
     autoMark: b.autoMark,
     called: b.called,
+    // Only that it is rolling: the number itself stays with the host until it lands.
+    rolling: b.rolling ? { ms: b.rolling.ms } : null,
     players: b.players.map(({ id, name, cards }) => ({ id, name, cards })),
     maxPlayers: b.maxPlayers,
     full: isFull(b),

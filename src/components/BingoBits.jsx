@@ -4,14 +4,16 @@ const INK = '#17100b'
 export const LETTER_COLORS = [['#2b5c8a', '#fbf5e6'], ['#c8331f', '#fbf5e6'], ['#fbf5e6', INK], ['#2f7a5b', '#fbf5e6'], ['#e6a91f', INK]]
 const colorOf = (n) => LETTER_COLORS[LETTERS.indexOf(letterOf(n))]
 
-export function Ball({ number, size, className = '' }) {
-  const [hex] = colorOf(number)
+// Without a number it shows a question mark. `plain` hides the letter's colour,
+// so fast rolling numbers do not flash.
+export function Ball({ number, size, plain = !number, className = '' }) {
+  const hex = plain ? '#70355a' : colorOf(number)[0]
   const line = Math.max(2, size * 0.022)
   return (
     <div className={`relative grid shrink-0 place-items-center rounded-full ${className}`} style={{ width: size, height: size, background: hex, border: `${line}px solid ${INK}` }}>
       <div className="flex flex-col items-center justify-center rounded-full bg-[#fbf5e6] text-[#17100b]" style={{ width: size * 0.66, height: size * 0.66, border: `${line}px solid ${INK}` }}>
-        <span className="leading-none font-extrabold" style={{ fontSize: size * 0.17 }}>{letterOf(number)}</span>
-        <span className="leading-[0.95] font-extrabold tabular-nums" style={{ fontSize: size * 0.36 }}>{number}</span>
+        {number && <span className="leading-none font-extrabold" style={{ fontSize: size * 0.17 }}>{letterOf(number)}</span>}
+        <span className="leading-[0.95] font-extrabold tabular-nums" style={{ fontSize: size * 0.36 }}>{number ?? '?'}</span>
       </div>
     </div>
   )

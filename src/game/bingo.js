@@ -6,6 +6,7 @@ export const FREE = 12 // the middle square
 export const MAX_GUESTS = 100
 export const MAX_CARDS = 6
 export const NAME_LENGTH = 14
+export const ROLLS = [0, 3, 5, 8] // seconds of suspense before a number lands
 
 const ALL = Array.from({ length: 25 }, (_, i) => i)
 const rows = [0, 1, 2, 3, 4].map((r) => ALL.filter((i) => Math.floor(i / 5) === r))
@@ -101,8 +102,18 @@ const tidyLimits = (a, old = {}) => ({
   cardsEach: clamp(a.cardsEach, 1, MAX_CARDS, old.cardsEach ?? 1),
   maxPlayers: clamp(a.maxPlayers, 1, MAX_GUESTS, old.maxPlayers ?? 50),
   patterns: tidyPatterns(a.patterns, old.patterns ?? ['line']),
+  roll: ROLLS.includes(a.roll) ? a.roll : old.roll ?? 0,
   autoMark: a.autoMark === undefined ? Boolean(old.autoMark) : Boolean(a.autoMark),
 })
+
+// When the rolling numbers change, in ms: quick at first, then slower and slower.
+export function rollTimes(ms) {
+  const times = []
+  for (let t = 0; t < ms - 150; t += 80 + 400 * (t / ms) ** 2) times.push(Math.round(t))
+  return times
+}
+
+const land = (b, number) => [{ ...b, called: [...b.called, number], rolling: null, miss: null }, 'reveal']
 
 export function startBingo(a) {
   return {
@@ -113,6 +124,7 @@ export function startBingo(a) {
     players: [],
     open: true,
     called: [],
+    rolling: null,
     winners: [],
     miss: null,
     link: null,
@@ -179,8 +191,12 @@ export function bingoStep(b, a) {
     case 'B_START':
       return b.phase === 'join' && b.players.length ? [{ ...b, phase: 'play', open: false }, 'start'] : null
     case 'B_CALL':
-      if (b.phase !== 'play' || !Number.isInteger(a.number) || a.number < 1 || a.number > TOP || b.called.includes(a.number)) return null
-      return [{ ...b, called: [...b.called, a.number], miss: null }, 'reveal']
+      if (b.phase !== 'play' || b.rolling || !Number.isInteger(a.number) || a.number < 1 || a.number > TOP || b.called.includes(a.number)) return null
+      return b.roll ? [{ ...b, rolling: { number: a.number, ms: b.roll * 1000 }, miss: null }, null] : land(b, a.number)
+    case 'B_LAND':
+      return b.rolling ? land(b, b.rolling.number) : null
+    case 'B_ROLL_CANCEL':
+      return b.rolling ? [{ ...b, rolling: null }, 'flop'] : null
     // Taking a number back also takes back any bingo that needed it.
     case 'B_UNCALL': {
       if (!b.called.includes(a.number)) return null
@@ -200,12 +216,12 @@ export function bingoStep(b, a) {
       }
       const at = b.called.length
       const place = new Set(b.winners.filter((w) => w.at < at).map((w) => w.at)).size + 1
-      return [{ ...b, phase: 'win', miss: null, winners: [...b.winners, { id: player.id, name: player.name, card, patterns: newPatterns(b, card), place, at }] }, 'win']
+      return [{ ...b, phase: 'win', rolling: null, miss: null, winners: [...b.winners, { id: player.id, name: player.name, card, patterns: newPatterns(b, card), place, at }] }, 'win']
     }
     case 'B_CONTINUE':
       return b.phase === 'win' && b.called.length < TOP ? [{ ...b, phase: 'play' }, 'flop'] : null
     case 'B_NEW_ROUND': {
-      const fresh = { ...b, phase: 'join', round: b.round + 1, open: true, called: [], winners: [], miss: null }
+      const fresh = { ...b, phase: 'join', round: b.round + 1, open: true, called: [], rolling: null, winners: [], miss: null }
       if (a.sameCards) return [fresh, 'flop']
       let nextCard = 1
       const players = b.players.map((p) => ({ ...p, cards: p.cards.map(() => nextCard++) }))

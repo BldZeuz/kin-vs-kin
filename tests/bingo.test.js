@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardFor, FREE, letterOf, MAX_CARDS, MAX_GUESTS, PATTERNS, readyCard, updateSaved, winningCells } from '../src/game/bingo.js'
+import { cardFor, FREE, letterOf, MAX_CARDS, MAX_GUESTS, PATTERNS, readyCard, rollTimes, updateSaved, winningCells } from '../src/game/bingo.js'
 import { initialState, reduce } from '../src/game/engine.js'
 import { publicState } from '../src/sync/publicState.js'
 
@@ -116,6 +116,31 @@ describe('playing bingo', () => {
     const s = run(start(1), { type: 'B_LIMITS', patterns: [] })
     expect(s.bingo.patterns).toEqual(['line'])
     expect(updateSaved({ ...s.bingo, patterns: undefined, pattern: 'x', winners: [{ card: 1, pattern: 'x' }] })).toMatchObject({ patterns: ['x'], winners: [{ patterns: ['x'] }] })
+  })
+  it('rolls in secret before a number lands', () => {
+    let s = run(start(1, { roll: 5 }), { type: 'B_START' }, { type: 'B_CALL', number: 66 })
+    expect(s.bingo).toMatchObject({ called: [], rolling: { number: 66, ms: 5000 } })
+    const seen = publicState(s, 0).bingo
+    expect(seen.rolling).toEqual({ ms: 5000 })
+    expect(seen.called).toEqual([])
+    expect(run(s, { type: 'B_CALL', number: 7 })).toBe(s)
+    expect(run(s, { type: 'B_ROLL_CANCEL' }).bingo).toMatchObject({ called: [], rolling: null })
+    s = run(s, { type: 'B_LAND' })
+    expect(s.bingo).toMatchObject({ called: [66], rolling: null })
+    expect(run(s, { type: 'B_LAND' })).toBe(s)
+    expect(run(s, { type: 'B_LIMITS', roll: 0 }, { type: 'B_CALL', number: 7 }).bingo.called).toEqual([66, 7])
+    expect(run(s, { type: 'B_LIMITS', roll: 99 }).bingo.roll).toBe(5)
+  })
+  it('stops a roll when someone wins, and slows down as it rolls', () => {
+    let s = run(start(1), { type: 'B_START' })
+    s = run(call(s, row(s, 1)), { type: 'B_LIMITS', roll: 3 })
+    s = run(s, { type: 'B_CALL', number: [70, 71].find((n) => !s.bingo.called.includes(n)) }, { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo).toMatchObject({ phase: 'win', rolling: null })
+    for (const ms of [3000, 5000, 8000]) {
+      const gaps = rollTimes(ms).slice(1).map((t, i) => t - rollTimes(ms)[i])
+      expect(rollTimes(ms).at(-1)).toBeLessThan(ms)
+      expect(gaps.at(-1)).toBeGreaterThan(gaps[0] * 3)
+    }
   })
   it('takes back a wrong number, and the bingo that needed it', () => {
     let s = run(start(1), { type: 'B_START' })

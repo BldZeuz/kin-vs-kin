@@ -1,5 +1,5 @@
 import { PatternGrid } from '../components/BingoBits.jsx'
-import { MAX_CARDS, MAX_GUESTS, PATTERNS } from '../game/bingo.js'
+import { MAX_CARDS, MAX_GUESTS, PATTERNS, ROLLS } from '../game/bingo.js'
 import { NumberField } from './ui.jsx'
 
 // The same controls before the game and during it. `locked` stops changes that
@@ -31,6 +31,15 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
               <PatternGrid pattern={p.id} size={40} /><span className="flex-1">{p.name}</span>{patterns.includes(p.id) && <span aria-hidden="true">✓</span>}
             </button>
           ))}
+        </div>
+      </div>
+      <div role="group" aria-label="Suspense roll">
+        <p className="mb-2"><b>Suspense roll</b><br />The TV rolls through numbers and slows down before each one lands.</p>
+        <div className="flex flex-wrap gap-2">
+          {ROLLS.map((s) => {
+            const on = (value.roll ?? 0) === s
+            return <button key={s} type="button" aria-pressed={on} onClick={() => onChange({ roll: s })} className={`border-2 border-bark px-4 py-1.5 font-extrabold ${on ? 'bg-mustard' : 'bg-white hover:bg-chalk'}`}>{s ? `${s} seconds` : 'Off'}</button>
+          })}
         </div>
       </div>
       <label className="flex gap-3">

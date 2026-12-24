@@ -87,7 +87,7 @@ function Play({ view, me, hostOnline, say }) {
       : phase === 'win' ? `${winners.map((w) => w.name).join(', ')} got a bingo!`
         : tip ?? (miss ? 'Not a bingo yet. Keep going!'
           : phase === 'join' ? `You’re in! ${me.cards.length > 1 ? 'These are your cards' : 'This is your card'}. Wait for the host to start.`
-            : !last ? 'Get ready for the first number.' : view.autoMark ? 'Your numbers are marked for you.' : 'Tap the numbers you have.')
+            : view.rolling ? 'Rolling the next number...' : !last ? 'Get ready for the first number.' : view.autoMark ? 'Your numbers are marked for you.' : 'Tap the numbers you have.')
   return (
     <main className={`${page} pb-28 ${playing ? 'pt-3!' : ''} ${mine.length ? 'bg-mustard' : ''}`}>
       <div className="flex items-baseline justify-between gap-3">
@@ -97,8 +97,8 @@ function Play({ view, me, hostOnline, say }) {
       </div>
       {playing ? (
         <div className="mt-1 flex items-center gap-1.5">
-          {last && <Ball key={last} number={last} size={76} className="animate-pop" />}
-          <div className="flex flex-1 gap-1">{called.slice(-4, -1).reverse().map((n) => <Ball key={n} number={n} size={42} />)}</div>
+          {view.rolling ? <Ball size={76} className="animate-heartbeat" /> : last && <Ball key={last} number={last} size={76} className="animate-pop" />}
+          <div className="flex flex-1 gap-1">{(view.rolling ? called.slice(-3) : called.slice(-4, -1)).reverse().map((n) => <Ball key={n} number={n} size={42} />)}</div>
           {view.patterns.length === 1
             ? <div className="flex flex-col items-center text-sm leading-tight font-bold"><PatternGrid pattern={view.patterns[0]} size={46} />{patternOf(view.patterns[0]).name}</div>
             : <div role="img" aria-label={`Ways to win: ${patternNames(view.patterns)}`} className="flex max-w-[112px] flex-wrap justify-end gap-1">{view.patterns.map((id) => <PatternGrid key={id} pattern={id} size={34} />)}</div>}

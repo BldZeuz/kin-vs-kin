@@ -69,7 +69,7 @@ export function BoardScene({ view, at, muted, sceneRef }) {
                   : jeopardy ? <JeopardyBoard view={jeopardy} at={at} muted={muted} />
                     : tune ? <TuneBoard view={tune} at={at} muted={muted} />
                       : henyo ? <HenyoBoard view={henyo} at={at} muted={muted} />
-                        : bingo ? <BingoBoard view={bingo} />
+                        : bingo ? <BingoBoard view={bingo} muted={muted} />
                         : <Lobby game={lobby} />}
       </div>
       <StageFx view={view} tension={tensionLevel(view)} />
