@@ -184,6 +184,30 @@ describe('screens', () => {
     expect(host.log.findLast((m) => m.type === 'buzzers').counts).toEqual([...Array(29).fill(0), 1])
     expect(extra.log).toEqual([])
   })
+  it('lets bingo phones act only as themselves', async () => {
+    const code = buzzCodeFor('GOOD22')
+    const [host, one, two, bad] = [await open('host'), await open('card'), await open('card'), await open('card')]
+    say(host, { type: 'hello', code: 'GOOD22' })
+    say(host, { type: 'state', state: { v: 'b', bingo: { phase: 'join' } } })
+    const closed = new Promise((r) => bad.once('close', r))
+    say(bad, { type: 'name', name: 'Too early' })
+    say(bad, { type: 'hello', code: 'NOPE2', key: 'c'.repeat(32) })
+    say(one, { type: 'hello', code, key: 'a'.repeat(32) })
+    say(two, { type: 'hello', code, key: 'b'.repeat(32) })
+    await hasState(one, 'b')
+    await hasState(two, 'b')
+    const [idOne, idTwo] = [one, two].map((ws) => ws.log.find((m) => m.type === 'joined').id)
+    expect(idOne).not.toBe(idTwo)
+    say(one, { type: 'name', name: 'Nene', id: idTwo }) // an id in the message is ignored
+    say(two, { type: 'claim' })
+    say(two, { type: 'state', state: { v: 99 } })
+    const got = () => host.log.filter((m) => m.type.startsWith('bingo'))
+    await vi.waitFor(() => expect(got()).toHaveLength(2))
+    expect(got()).toContainEqual({ type: 'bingo-join', id: idOne, name: 'Nene' })
+    expect(got()).toContainEqual({ type: 'bingo-claim', id: idTwo })
+    expect(await closed).toBe(4003)
+    expect(JSON.stringify(one.log)).not.toContain('b'.repeat(32))
+  })
   it('turns away a phone with a wrong code, or one that never joined', async () => {
     const [host, phone] = [await open('host'), await open('buzzer')]
     say(host, { type: 'hello', code: 'GOOD22' })

@@ -1,5 +1,7 @@
 // Passes the host's public game state to every TV and phone buzzer.
-// Boards can only listen; a buzzer can only say "buzz" for its family or player.
+// Boards can only listen; a buzzer can only say "buzz" for its family or player;
+// a bingo phone can only give its name and call bingo for itself.
+import { createHash } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { MAX_PLAYERS } from '../src/game/limits.js'
 import { sameCode } from './hostCode.js'
@@ -10,12 +12,13 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
   const boards = new Set()
   const buzzers = new Map() // socket -> family or player number, or null while choosing
+  const cards = new Map() // bingo phone socket -> its player id
   let host = null
   let last = null
 
   const tellHost = () => host && send(host, { type: 'boards', count: boards.size })
   const stateMessage = () => ({ type: 'state', state: last?.state ?? null, age: last ? now() - last.at : 0, hostOnline: Boolean(host) })
-  const tellBoards = () => [...boards, ...buzzers.keys()].forEach((b) => send(b, stateMessage()))
+  const tellBoards = () => [...boards, ...buzzers.keys(), ...cards.keys()].forEach((b) => send(b, stateMessage()))
   const tellBuzzers = () => {
     if (!host) return
     const slots = last?.state?.jeopardy?.players?.length || last?.state?.tune?.players?.length || 2
@@ -49,6 +52,30 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
     ws.on('close', () => { if (buzzers.delete(ws)) tellBuzzers() })
   }
 
+  // Each phone keeps a secret key. Everyone can see player ids, but only the phone
+  // with the key behind an id can act as that player.
+  function addCardPhone(ws) {
+    let lastSaid = 0
+    ws.on('message', (raw) => {
+      let msg
+      try { msg = JSON.parse(raw) } catch { return }
+      if (msg?.type === 'hello' && typeof msg.key === 'string' && /^[a-f0-9]{32}$/.test(msg.key)) {
+        if (!sameCode(msg.code, buzzCode)) return void setTimeout(() => ws.close(4003, 'wrong code'), 500)
+        const id = createHash('sha256').update(msg.key).digest('hex').slice(0, 12)
+        cards.set(ws, id)
+        send(ws, { type: 'joined', id })
+        return send(ws, stateMessage())
+      }
+      const id = cards.get(ws)
+      if (!id || !host || !last?.state?.bingo || !['name', 'claim'].includes(msg?.type)) return
+      if (now() - lastSaid < 300) return
+      lastSaid = now()
+      if (msg.type === 'claim') send(host, { type: 'bingo-claim', id })
+      else if (typeof msg.name === 'string' && msg.name.trim()) send(host, { type: 'bingo-join', id, name: msg.name.slice(0, 40) })
+    })
+    ws.on('close', () => cards.delete(ws))
+  }
+
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://x')
     if (url.pathname !== '/sync') return
@@ -57,6 +84,7 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
       ws.alive = true
       ws.on('pong', () => { ws.alive = true })
       if (url.searchParams.get('role') === 'buzzer') return addBuzzer(ws)
+      if (url.searchParams.get('role') === 'card') return addCardPhone(ws)
       if (url.searchParams.get('role') !== 'host') {
         boards.add(ws)
         send(ws, stateMessage())

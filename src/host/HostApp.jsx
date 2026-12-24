@@ -11,6 +11,7 @@ import { gameById, SITE } from '../games.js'
 import { useGame, useHostCode, useHostSync } from '../sync/useHost.js'
 import { BuzzerSetup } from './BuzzerSetup.jsx'
 import { getUsed, resetGameHistory, subscribeHistory, syncHistoryFromServer } from './history.js'
+import { HostBingo } from './HostBingo.jsx'
 import { HostClassic } from './HostClassic.jsx'
 import { HostDeal } from './HostDeal.jsx'
 import { HostJeopardy } from './HostJeopardy.jsx'
@@ -170,12 +171,12 @@ function TopBar({ state, dispatch, status, info, game, customSounds, historyStat
         <Btn look={status.boards ? 'plain' : 'main'} onClick={() => window.open('/board', 'kvk-board', 'popup,width=1280,height=720')}>Open TV board</Btn>
         <span className="mr-auto px-1" role="status">
           {!status.online ? 'Connecting...' : status.boards ? `${status.boards} TV board${status.boards > 1 ? 's' : ''} connected` : 'No TV board connected'}
-          {info && !['millionaire', 'deal', 'jeopardy', 'tune', 'henyo'].includes(game?.id) && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
+          {info && !['millionaire', 'deal', 'jeopardy', 'tune', 'henyo', 'bingo'].includes(game?.id) && <span className="hidden sm:inline">. AI judge {info.ai ? 'on' : 'off'}.</span>}
         </span>
         {info && (!game || ['classic', 'jeopardy', 'tune'].includes(game.id)) && (
           <BuzzerSetup info={info} counts={status.buzzers} families={state.screen === 'jeopardy' ? state.jeopardy?.players : state.screen === 'tune' ? state.tune?.players : state.classic?.families} />
         )}
-        {playing && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
+        {playing && state.screen !== 'bingo' && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
         <HistoryPopover historyStatus={historyStatus} cloudSetUp={Boolean(info?.cloudHistory)} />
         <Soundboard state={state} dispatch={dispatch} customCount={customSounds} />
         <Btn aria-pressed={state.muted} onClick={() => dispatch({ type: 'MUTE' })}>{state.muted ? 'Sound is off' : 'Sound is on'}</Btn>
@@ -255,6 +256,7 @@ export default function HostApp() {
               : state.screen === 'jeopardy' ? <HostJeopardy state={state} buzzers={status.buzzers} dispatch={dispatch} onReplay={(cfg) => setJeopardyConfig(cfg ?? {})} />
                 : state.screen === 'tune' ? <HostTune state={state} buzzers={status.buzzers} code={code} dispatch={dispatch} onReplay={(cfg) => setTuneConfig(cfg ?? {})} />
                   : state.screen === 'henyo' ? <HostHenyo state={state} dispatch={act} code={code} ai={Boolean(info?.aiWords)} onReplay={(cfg) => setHenyoConfig(cfg ?? {})} />
+                  : state.screen === 'bingo' ? <HostBingo state={state} dispatch={dispatch} info={info} />
                   : <HostClassic buzzers={status.buzzers} state={state} dispatch={dispatch} code={code} ai={ai} onQuick={toQuick} />}
       </main>
     </div>

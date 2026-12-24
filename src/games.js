@@ -65,6 +65,15 @@ export const GAMES = [
       ['The host', 'You decide when a word is guessed or skipped. Press G for guessed, S for skip and P to pause. You can also change the word, the time and the results.'],
     ],
   },
+  {
+    id: 'bingo', name: 'Bingo', players: '1 to 100 players', tagline: 'Scan the TV, type your name, and play with your own card on your phone.',
+    bg: '#e07a94', ink: '#17100b', accent: '#fbf5e6',
+    rules: [
+      ['Joining', 'Guests scan the code on the TV and type their name. Each one gets a numbered card that nobody else has.'],
+      ['Calling', 'You draw the numbers and the TV shows them. Players tap the numbers they have. You choose the winning pattern, the number of cards each, and how many can play.'],
+      ['Winning', 'Players press BINGO on their phone. The game checks the card, so a wrong call is turned away. Then keep playing for the next winner, or start a new round.'],
+    ],
+  },
 ]
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null

@@ -169,7 +169,29 @@ const Henyo = () => (
   </svg>
 )
 
-const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal, jeopardy: Trivia, tune: Videoke, henyo: Henyo }
+const BALLS = [['B', 7, '#2b5c8a', 74, 84], ['N', 38, '#fbf5e6', 200, 66], ['O', 71, '#e6a91f', 326, 84]]
+const Bingo = () => (
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#bcdccd" />
+    <path d="M0 168h400v132H0z" fill="#7fb8a3" stroke={INK} strokeWidth="5" />
+    {/* a card, partly marked */}
+    <g transform="rotate(-5 200 210)">
+      <path d="M112 126h176v176H112z" fill={INK} />
+      {Array.from({ length: 25 }, (_, i) => <rect key={i} x={116 + (i % 5) * 34} y={130 + Math.floor(i / 5) * 34} width="32" height="32" fill="#fbf5e6" />)}
+      {[0, 6, 12, 18, 9, 16].map((i) => <circle key={i} cx={132 + (i % 5) * 34} cy={146 + Math.floor(i / 5) * 34} r="13" fill="#c8331f" />)}
+    </g>
+    {BALLS.map(([letter, number, fill, x, y]) => (
+      <g key={letter} textAnchor="middle" fill={INK} fontWeight="800">
+        <circle cx={x} cy={y} r="54" fill={fill} stroke={INK} strokeWidth="5" />
+        <circle cx={x} cy={y} r="35" fill="#fbf5e6" stroke={INK} strokeWidth="4" />
+        <text x={x} y={y - 9} fontSize="19">{letter}</text>
+        <text x={x} y={y + 20} fontSize="33">{number}</text>
+      </g>
+    ))}
+  </svg>
+)
+
+const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal, jeopardy: Trivia, tune: Videoke, henyo: Henyo, bingo: Bingo }
 export function PosterArt({ game }) {
   const Art = ART[game]
   return Art ? <Art /> : null

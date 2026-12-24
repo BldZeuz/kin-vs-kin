@@ -1,5 +1,6 @@
 // All game rules, as one pure reducer. Every action may carry `now` (ms).
 import { gameById } from '../games.js'
+import { bingoStep, startBingo } from './bingo.js'
 import { newClock, clockLeft, stop, go } from './clock.js'
 import { normalize } from './match.js'
 import { MILLIONAIRE_UNDOABLE, millionaireStep, startMillionaire } from './millionaire.js'
@@ -16,7 +17,7 @@ export const QUICK_TARGET = 200
 const MAX_UNDO = 40
 
 export const initialState = () => ({
-  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, deal: null, jeopardy: null, tune: null, henyo: null, muted: false, music: true, fx: { id: 0, type: null }, past: [],
+  screen: 'menu', lobby: null, classic: null, quick: null, millionaire: null, deal: null, jeopardy: null, tune: null, henyo: null, bingo: null, muted: false, music: true, fx: { id: 0, type: null }, past: [],
 })
 
 const VALID_LANGS = new Set(['en', 'tl', 'ceb'])
@@ -253,7 +254,7 @@ function onClock(s, fn) {
   return game.clock ? { ...s, [key]: { ...game, clock: fn(game.clock) } } : s
 }
 
-const STEPPERS = { classic: classicStep, quick: quickStep, millionaire: millionaireStep, deal: dealStep, jeopardy: jeopardyStep, tune: tuneStep, henyo: henyoStep }
+const STEPPERS = { classic: classicStep, quick: quickStep, millionaire: millionaireStep, deal: dealStep, jeopardy: jeopardyStep, tune: tuneStep, henyo: henyoStep, bingo: bingoStep }
 const isUndoable = (type) => UNDOABLE.has(type) || MILLIONAIRE_UNDOABLE.has(type) || DEAL_UNDOABLE.has(type) || JEOPARDY_UNDOABLE.has(type) || TUNE_UNDOABLE.has(type) || HENYO_UNDOABLE.has(type)
 
 export function reduce(s, a) {
@@ -273,6 +274,8 @@ export function reduce(s, a) {
       return withFx({ ...s, screen: 'tune', tune: startTune(a), past: [] }, 'flop')
     case 'START_HENYO':
       return withFx({ ...s, screen: 'henyo', henyo: startHenyo(a), past: [] }, 'flop')
+    case 'START_BINGO':
+      return withFx({ ...s, screen: 'bingo', bingo: startBingo(a), past: [] }, 'flop')
     // The TV shows the title screen of the game being set up.
     case 'PICK_GAME':
       return s.screen === 'menu' ? { ...s, lobby: gameById(a.game)?.id ?? null } : s

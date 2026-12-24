@@ -2,6 +2,7 @@ import { Plywood, Table } from '../art/Scenery.jsx'
 import { Person } from '../art/Person.jsx'
 import { PosterArt } from '../art/Posters.jsx'
 import { Billboard, Lift, Tower } from '../art/Rooftop.jsx'
+import { BingoTitle } from '../art/BingoHall.jsx'
 import { Parol } from '../art/Fiesta.jsx'
 import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
 import { FamilyHouse } from '../components/FamilyHouse.jsx'
@@ -169,7 +170,7 @@ const Wall = () => {
   )
 }
 
-const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle, jeopardy: TriviaTitle, tune: VideokeTitle, henyo: HenyoTitle }
+const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle, jeopardy: TriviaTitle, tune: VideokeTitle, henyo: HenyoTitle, bingo: BingoTitle }
 
 // What the TV shows before a game starts.
 export function Lobby({ game }) {

@@ -6,6 +6,7 @@ import { DealSetup } from './DealSetup.jsx'
 import { JeopardySetup } from './JeopardySetup.jsx'
 import { TuneSetup } from './TuneSetup.jsx'
 import { HenyoSetup } from './HenyoSetup.jsx'
+import { BingoSetup } from './BingoSetup.jsx'
 import { ClassicSetup, QuickSetup } from './Setup.jsx'
 
 function Posters({ choose }) {
@@ -60,6 +61,7 @@ export function Menu({ game, dispatch, quickNames, replayConfig, code, aiWords, 
               : game === 'jeopardy' ? <JeopardySetup dispatch={dispatch} initialConfig={replayConfig} back={back} />
                 : game === 'tune' ? <TuneSetup dispatch={dispatch} initialConfig={replayConfig} code={code} back={back} />
                   : game === 'henyo' ? <HenyoSetup dispatch={dispatch} initialConfig={replayConfig} code={code} ai={aiWords} back={back} />
+                  : game === 'bingo' ? <BingoSetup dispatch={dispatch} back={back} />
                   : <MillionaireSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />}
       </div>
     )

@@ -65,6 +65,8 @@ export function useHostSync(state, code, onWrongCode, dispatch) {
           else if (latest.current.screen === 'tune') dispatch({ type: 'T_BUZZ', player: m.family })
           else dispatch({ type: 'BUZZ', family: m.family })
         }
+        if (m.type === 'bingo-join') dispatch({ type: 'B_JOIN', id: m.id, name: m.name })
+        if (m.type === 'bingo-claim') dispatch({ type: 'B_CLAIM', id: m.id })
         if (m.type === 'buzzers') setStatus((s) => ({ ...s, buzzers: m.counts }))
         if (m.type === 'boards') setStatus((s) => ({ ...s, boards: m.count }))
       },

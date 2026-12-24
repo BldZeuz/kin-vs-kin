@@ -1,0 +1,201 @@
+// Pure rules for Bingo. A card is made from the round's seed and its card
+// number, so phones, the TV and the host all draw the same card from two numbers.
+export const LETTERS = 'BINGO'
+export const TOP = 75
+export const FREE = 12 // the middle square
+export const MAX_GUESTS = 100
+export const MAX_CARDS = 6
+export const NAME_LENGTH = 14
+
+const ALL = Array.from({ length: 25 }, (_, i) => i)
+const rows = [0, 1, 2, 3, 4].map((r) => ALL.filter((i) => Math.floor(i / 5) === r))
+const columns = [0, 1, 2, 3, 4].map((c) => ALL.filter((i) => i % 5 === c))
+const down = [0, 6, 12, 18, 24]
+const up = [4, 8, 12, 16, 20]
+
+// Each pattern lists the ways to win. Any one complete way is a bingo.
+export const PATTERNS = [
+  { id: 'line', name: 'Any line', hint: 'Five in a row: across, down or diagonal', ways: [...rows, ...columns, down, up] },
+  { id: 'corners', name: 'Four corners', hint: 'All four corners', ways: [[0, 4, 20, 24]] },
+  { id: 'x', name: 'Big X', hint: 'Both diagonals', ways: [[...new Set([...down, ...up])]] },
+  { id: 'frame', name: 'Frame', hint: 'Every square around the edge', ways: [ALL.filter((i) => i < 5 || i > 19 || i % 5 === 0 || i % 5 === 4)] },
+  { id: 'full', name: 'Blackout', hint: 'The whole card', ways: [ALL] },
+]
+export const patternOf = (id) => PATTERNS.find((p) => p.id === id) ?? PATTERNS[0]
+export const letterOf = (n) => LETTERS[Math.ceil(n / 15) - 1]
+export const callName = (n) => `${letterOf(n)} ${n}`
+export const cardLabel = (no) => String(no).padStart(3, '0')
+
+// A small repeatable random generator (mulberry32).
+function randomFrom(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function drawCard(random) {
+  const byColumn = [0, 1, 2, 3, 4].map((c) => {
+    const pool = Array.from({ length: 15 }, (_, i) => c * 15 + i + 1)
+    return Array.from({ length: 5 }, () => pool.splice(Math.floor(random() * pool.length), 1)[0])
+  })
+  return ALL.map((i) => (i === FREE ? 0 : byColumn[i % 5][Math.floor(i / 5)]))
+}
+
+const decks = new Map()
+
+// Card `no` (from 1) of a round. No two cards share the same set of numbers, so
+// two cards can never be the same, even in a different order.
+export function cardFor(seed, no) {
+  let deck = decks.get(seed)
+  if (!deck) {
+    if (decks.size > 4) decks.clear()
+    deck = { random: randomFrom(seed), taken: new Set(), cards: [] }
+    decks.set(seed, deck)
+  }
+  while (deck.cards.length < no) {
+    const card = drawCard(deck.random)
+    const key = [...card].sort((a, b) => a - b).join()
+    if (deck.taken.has(key)) continue
+    deck.taken.add(key)
+    deck.cards.push(card)
+  }
+  return deck.cards[no - 1]
+}
+
+// The squares that make the bingo, or null.
+export function winningCells(card, called, pattern) {
+  const has = new Set(called)
+  return patternOf(pattern).ways.find((way) => way.every((i) => i === FREE || has.has(card[i]))) ?? null
+}
+
+// The first card of a player that wins right now and has not won this pattern yet.
+export function readyCard(b, player) {
+  return player.cards.find((no) => !b.winners.some((w) => w.card === no && w.pattern === b.pattern)
+    && winningCells(cardFor(b.seed, no), b.called, b.pattern)) ?? null
+}
+
+export const winnersNow = (b) => b.winners.filter((w) => w.at === b.called.length)
+export const isFull = (b) => b.players.length >= b.maxPlayers
+
+const clamp = (n, lo, hi, or) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Math.round(Number(n)))) : or)
+const tidyLimits = (a, old = {}) => ({
+  cardsEach: clamp(a.cardsEach, 1, MAX_CARDS, old.cardsEach ?? 1),
+  maxPlayers: clamp(a.maxPlayers, 1, MAX_GUESTS, old.maxPlayers ?? 50),
+  pattern: PATTERNS.some((p) => p.id === a.pattern) ? a.pattern : old.pattern ?? 'line',
+  autoMark: a.autoMark === undefined ? Boolean(old.autoMark) : Boolean(a.autoMark),
+})
+
+export function startBingo(a) {
+  return {
+    phase: 'join',
+    round: 1,
+    seed: a.seed >>> 0,
+    nextCard: 1,
+    players: [],
+    open: true,
+    called: [],
+    winners: [],
+    miss: null,
+    link: null,
+    ...tidyLimits(a),
+  }
+}
+
+const freeName = (players, id, raw) => {
+  const name = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH).trim()
+  if (!name) return null
+  const taken = new Set(players.filter((p) => p.id !== id).map((p) => p.name.toLowerCase()))
+  if (!taken.has(name.toLowerCase())) return name
+  for (let n = 2; ; n++) {
+    const next = `${name.slice(0, NAME_LENGTH - String(n).length - 1).trim()} ${n}`
+    if (!taken.has(next.toLowerCase())) return next
+  }
+}
+
+// Gives a player exactly `count` cards. New ones always get a number nobody had.
+function dealTo(b, id, count, keep = true) {
+  let { nextCard } = b
+  const players = b.players.map((p) => {
+    if (id !== null && p.id !== id) return p
+    const cards = keep ? p.cards.slice(0, count) : []
+    while (cards.length < count) cards.push(nextCard++)
+    return { ...p, cards }
+  })
+  return { ...b, players, nextCard }
+}
+
+export function bingoStep(b, a) {
+  const player = a.id !== undefined ? b.players.find((p) => p.id === a.id) : null
+  switch (a.type) {
+    // A guest typed a name on their phone. Doing it again changes the name.
+    case 'B_JOIN': {
+      const name = freeName(b.players, a.id, a.name)
+      if (typeof a.id !== 'string' || !a.id || !name) return null
+      if (player) return b.phase === 'join' && name !== player.name ? [{ ...b, players: b.players.map((p) => (p === player ? { ...p, name } : p)) }, null] : null
+      if (!b.open || isFull(b)) return null
+      return [dealTo({ ...b, players: [...b.players, { id: a.id, name, cards: [] }] }, a.id, b.cardsEach), 'lock']
+    }
+    case 'B_RENAME': {
+      const name = player && freeName(b.players, a.id, a.name)
+      return name ? [{ ...b, players: b.players.map((p) => (p === player ? { ...p, name } : p)) }, null] : null
+    }
+    case 'B_REMOVE':
+      return player ? [{ ...b, players: b.players.filter((p) => p !== player) }, null] : null
+    case 'B_CARDS': {
+      const count = clamp(a.count, 1, MAX_CARDS, null)
+      return player && count && count !== player.cards.length ? [dealTo(b, a.id, count), null] : null
+    }
+    case 'B_NEW_CARDS':
+      return player ? [dealTo(b, a.id, player.cards.length, false), null] : null
+    case 'B_LIMITS': {
+      const next = { ...b, ...tidyLimits(a, b) }
+      if (b.phase === 'win') next.pattern = b.pattern
+      if (b.phase !== 'join') next.cardsEach = b.cardsEach
+      return [next.cardsEach === b.cardsEach ? next : dealTo(next, null, next.cardsEach), null]
+    }
+    case 'B_OPEN':
+      return [{ ...b, open: Boolean(a.open) }, null]
+    case 'B_LINK':
+      return a.link?.url === b.link?.url && a.link?.code === b.link?.code ? null : [{ ...b, link: a.link ?? null }, null]
+    case 'B_START':
+      return b.phase === 'join' && b.players.length ? [{ ...b, phase: 'play', open: false }, 'start'] : null
+    case 'B_CALL':
+      if (b.phase !== 'play' || !Number.isInteger(a.number) || a.number < 1 || a.number > TOP || b.called.includes(a.number)) return null
+      return [{ ...b, called: [...b.called, a.number], miss: null }, 'reveal']
+    // Taking a number back also takes back any bingo that needed it.
+    case 'B_UNCALL': {
+      if (!b.called.includes(a.number)) return null
+      const called = b.called.filter((n) => n !== a.number)
+      const winners = b.winners.filter((w) => winningCells(cardFor(b.seed, w.card), called, w.pattern)).map((w) => ({ ...w, at: Math.min(w.at, called.length) }))
+      const next = { ...b, called, winners, miss: null }
+      return [{ ...next, phase: b.phase === 'win' && !winnersNow(next).length ? 'play' : b.phase }, 'flop']
+    }
+    // The card is checked here, so a phone can never fake a bingo.
+    case 'B_CLAIM': {
+      if (!player || !['play', 'win'].includes(b.phase)) return null
+      const card = readyCard(b, player)
+      if (!card) {
+        return winnersNow(b).some((w) => w.id === player.id) ? null : [{ ...b, miss: { id: player.id, name: player.name, count: (b.miss?.count ?? 0) + 1 } }, null]
+      }
+      const at = b.called.length
+      const place = new Set(b.winners.filter((w) => w.at < at).map((w) => w.at)).size + 1
+      return [{ ...b, phase: 'win', miss: null, winners: [...b.winners, { id: player.id, name: player.name, card, pattern: b.pattern, place, at }] }, 'win']
+    }
+    case 'B_CONTINUE':
+      return b.phase === 'win' && b.called.length < TOP ? [{ ...b, phase: 'play' }, 'flop'] : null
+    case 'B_NEW_ROUND': {
+      const fresh = { ...b, phase: 'join', round: b.round + 1, open: true, called: [], winners: [], miss: null }
+      if (a.sameCards) return [fresh, 'flop']
+      let nextCard = 1
+      const players = b.players.map((p) => ({ ...p, cards: p.cards.map(() => nextCard++) }))
+      return [{ ...fresh, seed: a.seed >>> 0, players, nextCard }, 'flop']
+    }
+    default:
+      return null
+  }
+}

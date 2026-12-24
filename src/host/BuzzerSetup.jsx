@@ -1,27 +1,9 @@
-import qrcode from 'qrcode-generator'
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { paint } from '../components/palette.js'
+import { QrCode } from '../components/QrCode.jsx'
 import { Btn } from './ui.jsx'
 
 const FALLBACK = [{ name: 'Family 1', color: 'tomato' }, { name: 'Family 2', color: 'blue' }]
-
-function QrCode({ text }) {
-  const { size, path } = useMemo(() => {
-    const qr = qrcode(0, 'M')
-    qr.addData(text)
-    qr.make()
-    const n = qr.getModuleCount()
-    let d = ''
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`
-    return { size: n, path: d }
-  }, [text])
-  // The 4-module white edge is part of the standard; scanners need it.
-  return (
-    <svg viewBox={`-4 -4 ${size + 8} ${size + 8}`} className="w-full max-w-[300px] border-4 border-bark bg-white" role="img" aria-label="Code for joining as a buzzer" shapeRendering="crispEdges">
-      <path d={path} fill="#000" />
-    </svg>
-  )
-}
 
 // Fills the whole screen, so players can scan without seeing the answers.
 export function BuzzerSetup({ info, counts, families = FALLBACK }) {

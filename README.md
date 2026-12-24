@@ -75,6 +75,16 @@ Two or more pairs (up to 30). The guesser faces away from the TV and asks questi
 - **Words:** choose from 11 categories, press **Edit** to change their words, or make your own category. **Make words with AI** writes words for any topic and uses the same free AI keys as the judge. Your changes stay in this browser. The built-in words are in `src/data/henyoWords.js`.
 - **During a turn** you decide: Guessed (`G`), Skipped (`S`), pause (`P`), a different word, more or less time, or hide the word on the TV. After a turn you can correct any result or play it again. You can add and rename pairs, and choose who plays next.
 
+### Bingo
+Up to 100 players, each with a card on their own phone.
+
+- **Joining:** guests scan the code on the TV and type their name. Each gets a numbered card. No two cards hold the same set of numbers. Closing the page keeps the card.
+- **Your limits:** cards for each player (1 to 6), the most players, open or close joining, and the winning pattern (any line, four corners, big X, frame or blackout). You can also rename or remove a player, or change their cards.
+- **Calling:** press **Call the next number** or `Space` for a random number, or tap the number you drew from your own tambiolo. The TV shows the last number and every number called.
+- **Winning:** players press **Bingo!** on their phone and the game checks the card. Then keep playing for the next winner, or start a new round.
+
+Without Render, phones must be on the same Wi-Fi as this computer.
+
 ## Played history and saved songs
 The **History** button shows what is still fresh in each game and resets it. History and added songs stay in the host's browser. To share them between devices, set `FIREBASE_SERVICE_ACCOUNT` and create a Firestore database in that Firebase project. The History window says whether it is working.
 

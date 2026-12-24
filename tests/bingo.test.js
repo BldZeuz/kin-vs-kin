@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import { cardFor, FREE, letterOf, MAX_CARDS, MAX_GUESTS, PATTERNS, readyCard, winningCells } from '../src/game/bingo.js'
+import { initialState, reduce } from '../src/game/engine.js'
+import { publicState } from '../src/sync/publicState.js'
+
+const run = (s, ...actions) => actions.reduce((acc, a) => reduce(acc, { now: 0, ...a }), s)
+const join = (i) => ({ type: 'B_JOIN', id: `p${i}`, name: `Guest ${i}` })
+const start = (n = 3, limits = {}) => run(initialState(), { type: 'START_BINGO', seed: 42, ...limits }, ...Array.from({ length: n }, (_, i) => join(i + 1)))
+const call = (s, numbers) => run(s, ...numbers.filter((n) => n && !s.bingo.called.includes(n)).map((number) => ({ type: 'B_CALL', number })))
+const row = (s, no, r = 0) => cardFor(s.bingo.seed, no).slice(r * 5, r * 5 + 5)
+
+describe('bingo cards', () => {
+  it('makes proper cards that are all different', () => {
+    for (const seed of [0, 1, 4294967295]) {
+      const sets = new Set()
+      for (let no = 1; no <= MAX_GUESTS * MAX_CARDS; no++) {
+        const card = cardFor(seed, no)
+        expect(card[FREE]).toBe(0)
+        const numbers = card.filter(Boolean)
+        expect(new Set(numbers).size).toBe(24)
+        card.forEach((n, i) => { if (n) expect('BINGO'.indexOf(letterOf(n))).toBe(i % 5) })
+        sets.add([...numbers].sort((a, b) => a - b).join())
+      }
+      expect(sets.size).toBe(MAX_GUESTS * MAX_CARDS)
+    }
+  })
+  it('draws the same card wherever it is made, and new cards for a new seed', () => {
+    const late = cardFor(77, 9)
+    for (let i = 100; i < 110; i++) cardFor(i, 1) // pushes seed 77 out of memory
+    expect(cardFor(77, 9)).toEqual(late)
+    expect(cardFor(78, 9)).not.toEqual(late)
+  })
+  it('knows every pattern', () => {
+    const card = cardFor(5, 1)
+    for (const p of PATTERNS) {
+      const need = p.ways[0].filter((i) => i !== FREE).map((i) => card[i])
+      expect(winningCells(card, need, p.id), p.id).toEqual(p.ways[0])
+      expect(winningCells(card, need.slice(1), p.id), p.id).toBe(null)
+    }
+  })
+})
+
+describe('joining bingo', () => {
+  it('gives each guest their own card numbers', () => {
+    const { players } = start(40, { cardsEach: 3 }).bingo
+    const all = players.flatMap((p) => p.cards)
+    expect(all).toHaveLength(120)
+    expect(new Set(all).size).toBe(120)
+  })
+  it('keeps a returning phone, fixes its name, and tells equal names apart', () => {
+    let s = run(start(1), { type: 'B_JOIN', id: 'p1', name: '  Tita   Baby ' }, { type: 'B_JOIN', id: 'x', name: 'tita baby' }, { type: 'B_JOIN', id: 'y', name: '   ' })
+    expect(s.bingo.players.map((p) => [p.name, p.cards])).toEqual([['Tita Baby', [1]], ['tita baby 2', [2]]])
+    s = run(s, { type: 'B_JOIN', id: 'z', name: 'A very long name indeed' }, { type: 'B_JOIN', id: 'q', name: 'A very long name indeed' })
+    expect(s.bingo.players.slice(2).map((p) => p.name)).toEqual(['A very long na', 'A very long 2'])
+  })
+  it('respects the player limit and closed joining', () => {
+    expect(start(5, { maxPlayers: 3 }).bingo.players).toHaveLength(3)
+    const closed = run(start(1), { type: 'B_OPEN', open: false })
+    expect(run(closed, join(2))).toBe(closed)
+    const playing = run(start(1), { type: 'B_START' })
+    expect(playing.bingo.open).toBe(false)
+    expect(run(playing, { type: 'B_OPEN', open: true }, join(2)).bingo.players).toHaveLength(2)
+  })
+  it('lets the host change cards without ever reusing a number', () => {
+    let s = run(start(2), { type: 'B_LIMITS', cardsEach: 2 })
+    expect(s.bingo.players.map((p) => p.cards)).toEqual([[1, 3], [2, 4]])
+    s = run(s, { type: 'B_CARDS', id: 'p1', count: 1 }, { type: 'B_NEW_CARDS', id: 'p2' }, { type: 'B_REMOVE', id: 'p1' }, join(3))
+    expect(s.bingo.players.map((p) => p.cards)).toEqual([[5, 6], [7, 8]])
+    expect(run(s, { type: 'B_LIMITS', cardsEach: 99, maxPlayers: 9999 }).bingo).toMatchObject({ cardsEach: MAX_CARDS, maxPlayers: MAX_GUESTS })
+  })
+})
+
+describe('playing bingo', () => {
+  it('calls each number once and checks a claim itself', () => {
+    let s = run(start(2), { type: 'B_START' })
+    const [a, ...rest] = row(s, 1)
+    s = call(s, [a])
+    expect(run(s, { type: 'B_CALL', number: a })).toBe(s)
+    expect(run(s, { type: 'B_CALL', number: 76 })).toBe(s)
+    s = run(s, { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo).toMatchObject({ phase: 'play', winners: [], miss: { id: 'p1', count: 1 } })
+    s = run(call(s, rest), { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo).toMatchObject({ phase: 'win', winners: [{ id: 'p1', card: 1, place: 1 }] })
+    expect(publicState(s, 0).bingo.winners[0].cells).toEqual([0, 1, 2, 3, 4])
+    expect(run(s, { type: 'B_CLAIM', id: 'nobody' })).toBe(s)
+  })
+  it('shares a place on the same number, then plays on for the next one', () => {
+    let s = run(start(3), { type: 'B_START' })
+    s = run(call(s, [...row(s, 1), ...row(s, 2)]), { type: 'B_CLAIM', id: 'p1' }, { type: 'B_CLAIM', id: 'p2' }, { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo.winners.map((w) => w.place)).toEqual([1, 1])
+    s = run(s, { type: 'B_CONTINUE' })
+    expect(readyCard(s.bingo, s.bingo.players[0])).toBe(null) // the same card cannot win twice
+    s = run(call(s, cardFor(42, 3)), { type: 'B_CLAIM', id: 'p3' })
+    expect(s.bingo.winners.at(-1)).toMatchObject({ id: 'p3', place: 2 })
+    // A new pattern lets an earlier winner win again.
+    s = run(s, { type: 'B_CONTINUE' }, { type: 'B_LIMITS', pattern: 'full' })
+    s = run(call(s, cardFor(42, 1)), { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo.winners.at(-1)).toMatchObject({ id: 'p1', pattern: 'full' })
+  })
+  it('takes back a wrong number, and the bingo that needed it', () => {
+    let s = run(start(1), { type: 'B_START' })
+    s = run(call(s, row(s, 1)), { type: 'B_CLAIM', id: 'p1' }, { type: 'B_UNCALL', number: row(s, 1)[2] })
+    expect(s.bingo).toMatchObject({ phase: 'play', winners: [] })
+    expect(s.bingo.called).toHaveLength(4)
+  })
+  it('starts a new round with new cards or the same ones', () => {
+    const s = call(run(start(2, { cardsEach: 2 }), { type: 'B_START' }), [5, 20])
+    const fresh = run(s, { type: 'B_NEW_ROUND', seed: 7 }).bingo
+    expect(fresh).toMatchObject({ phase: 'join', round: 2, seed: 7, called: [], open: true })
+    expect(fresh.players.map((p) => p.cards)).toEqual([[1, 2], [3, 4]])
+    expect(run(s, { type: 'B_NEW_ROUND', seed: 7, sameCards: true }).bingo).toMatchObject({ seed: 42, players: s.bingo.players })
+  })
+  it('hides the joining code when joining is closed, and fits 100 players in one message', () => {
+    const link = { url: 'http://x/bingo', code: 'ABCDE' }
+    const s = run(start(100, { cardsEach: 6, maxPlayers: 100 }), { type: 'B_LINK', link })
+    expect(publicState(s, 0).bingo.link).toEqual(link)
+    expect(JSON.stringify(publicState(run(s, { type: 'B_START' }), 0))).not.toContain('ABCDE')
+    expect(JSON.stringify(publicState(s, 0)).length).toBeLessThan(32000)
+  })
+})

@@ -6,6 +6,7 @@ import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, q
 import { dealChampions, dealContestants, dealIsLastTurn, dealTurn, othersUnopened, prizeById } from '../game/deal.js'
 import { activeClueObj, categoryTitleInLang, clueInLang, currentBoard, ddMaxWager, finalInLang, jeopardyChampions } from '../game/jeopardy.js'
 import { blankMask, currentSong, tuneChampions } from '../game/tune.js'
+import { cardFor, isFull, winningCells, winnersNow } from '../game/bingo.js'
 import { henyoChampions, henyoRanking } from '../game/henyo.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
@@ -311,6 +312,29 @@ function henyoView(h, now) {
   }
 }
 
+// Phones read this too, to find their own cards.
+function bingoView(b) {
+  return {
+    phase: b.phase,
+    round: b.round,
+    seed: b.seed,
+    pattern: b.pattern,
+    autoMark: b.autoMark,
+    called: b.called,
+    players: b.players.map(({ id, name, cards }) => ({ id, name, cards })),
+    maxPlayers: b.maxPlayers,
+    full: isFull(b),
+    open: b.open,
+    link: b.open && b.link ? { url: b.link.url, code: b.link.code } : null,
+    miss: b.miss && { id: b.miss.id, count: b.miss.count },
+    past: b.winners.filter((w) => w.at < b.called.length || b.phase !== 'win').map(({ name, place }) => ({ name, place })),
+    winners: b.phase === 'win' ? winnersNow(b).map((w) => ({
+      id: w.id, name: w.name, card: w.card, place: w.place, cells: winningCells(cardFor(b.seed, w.card), b.called, w.pattern) ?? [],
+    })) : [],
+    celebrate: b.phase === 'win',
+  }
+}
+
 export function publicState(s, now) {
   return {
     screen: s.screen,
@@ -325,5 +349,6 @@ export function publicState(s, now) {
     jeopardy: s.screen === 'jeopardy' && s.jeopardy ? jeopardyView(s.jeopardy, now) : null,
     tune: s.screen === 'tune' && s.tune ? tuneView(s.tune, now) : null,
     henyo: s.screen === 'henyo' && s.henyo ? henyoView(s.henyo, now) : null,
+    bingo: s.screen === 'bingo' && s.bingo ? bingoView(s.bingo) : null,
   }
 }
