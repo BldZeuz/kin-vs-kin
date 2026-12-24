@@ -3,6 +3,7 @@ import { Rooftop } from '../art/Rooftop.jsx'
 import { VaultBackdrop } from '../art/Vault.jsx'
 import { QuizBackdrop } from '../art/QuizStage.jsx'
 import { VideokeBackdrop } from '../art/VideokeStage.jsx'
+import { FiestaBackdrop } from '../art/Fiesta.jsx'
 import { Person } from '../art/Person.jsx'
 import { paint } from '../components/palette.js'
 import { Lobby } from './Lobby.jsx'
@@ -12,6 +13,7 @@ import { MillionaireBoard } from './MillionaireBoard.jsx'
 import { DealBoard } from './DealBoard.jsx'
 import { JeopardyBoard } from './JeopardyBoard.jsx'
 import { TuneBoard } from './TuneBoard.jsx'
+import { HenyoBoard } from './HenyoBoard.jsx'
 import { Confetti, StageFx, tensionLevel } from './StageFx.jsx'
 
 function Champions({ view }) {
@@ -45,15 +47,16 @@ function Champions({ view }) {
 
 // The whole TV picture, drawn at 1600x900. The host's preview uses it too.
 export function BoardScene({ view, at, muted, sceneRef }) {
-  const { classic, quick, millionaire, deal, jeopardy, tune, lobby } = view ?? {}
+  const { classic, quick, millionaire, deal, jeopardy, tune, henyo, lobby } = view ?? {}
   const rooftop = millionaire || lobby === 'millionaire'
   const vault = deal || lobby === 'deal'
   const quiz = jeopardy || lobby === 'jeopardy'
   const videoke = tune || lobby === 'tune'
+  const fiesta = henyo || lobby === 'henyo'
   const street = classic ? classic.phase !== 'over' : Boolean(quick || lobby)
   return (
     <>
-      {rooftop ? <Rooftop /> : vault ? <VaultBackdrop /> : quiz ? <QuizBackdrop /> : videoke ? <VideokeBackdrop /> : <Scenery board={street} moon={Boolean(classic || quick || lobby)} />}
+      {rooftop ? <Rooftop /> : vault ? <VaultBackdrop /> : quiz ? <QuizBackdrop /> : videoke ? <VideokeBackdrop /> : fiesta ? <FiestaBackdrop /> : <Scenery board={street} moon={Boolean(classic || quick || lobby)} />}
       <div ref={sceneRef} className="absolute inset-0">
         {classic?.phase === 'over' ? <Champions view={classic} />
           : classic ? <ClassicBoard view={classic} fx={view.fx} at={at} muted={muted} />
@@ -62,10 +65,11 @@ export function BoardScene({ view, at, muted, sceneRef }) {
                 : deal ? <DealBoard view={deal} />
                   : jeopardy ? <JeopardyBoard view={jeopardy} at={at} muted={muted} />
                     : tune ? <TuneBoard view={tune} at={at} muted={muted} />
-                      : <Lobby game={lobby} />}
+                      : henyo ? <HenyoBoard view={henyo} at={at} muted={muted} />
+                        : <Lobby game={lobby} />}
       </div>
       <StageFx view={view} tension={tensionLevel(view)} />
-      {(quick?.won || millionaire?.celebrate || deal?.celebrate || jeopardy?.celebrate || tune?.celebrate) && <Confetti />}
+      {(quick?.won || millionaire?.celebrate || deal?.celebrate || jeopardy?.celebrate || tune?.celebrate || henyo?.celebrate) && <Confetti />}
     </>
   )
 }

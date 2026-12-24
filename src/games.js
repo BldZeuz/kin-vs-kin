@@ -56,6 +56,15 @@ export const GAMES = [
       ['Buzzing & scoring', 'Use phone buzzers or keys 1–4. Wrong answers rebound to the other players; award Artist Bonus points when they name both title and singer.'],
     ],
   },
+  {
+    id: 'henyo', name: 'Oo, Hindi, Pwede!', players: '2 or more pairs', tagline: 'One partner guesses the secret word. The other can only say oo, hindi or pwede.',
+    bg: '#f08a24', ink: '#17100b', accent: '#2b2350',
+    rules: [
+      ['The pair', 'The guesser faces away from the TV and asks questions. The teller sees the word on the TV and may only answer oo, hindi or pwede.'],
+      ['Two modes', 'One word: a single word until the time ends, and the fastest guess wins. Most words: guess as many as you can before the time ends.'],
+      ['The host', 'You decide when a word is guessed or skipped. Press G for guessed, S for skip and P to pause. You can also change the word, the time and the results.'],
+    ],
+  },
 ]
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null

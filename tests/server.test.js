@@ -274,7 +274,7 @@ describe('firebase history store & endpoints', () => {
     expect(await store.load()).toEqual({
       cloud: true,
       projectId: 'famfued',
-      history: { classic: [], quick: [], climb: [], jeopardyCats: [], jeopardyFinal: [], tuneClassic: [], tuneBid: [], tuneReverse: [], tuneContinue: [], tuneLyrics: [] },
+      history: { classic: [], quick: [], climb: [], jeopardyCats: [], jeopardyFinal: [], tuneClassic: [], tuneBid: [], tuneReverse: [], tuneContinue: [], tuneLyrics: [], henyo: [] },
     })
 
     await store.update('classic', ['m01', 'm02'])

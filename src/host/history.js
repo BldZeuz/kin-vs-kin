@@ -14,6 +14,7 @@ const STORAGE_KEYS = {
   tuneReverse: 'kvk-used-tune-reverse',
   tuneContinue: 'kvk-used-tune-continue',
   tuneLyrics: 'kvk-used-tune-lyrics',
+  henyo: 'kvk-used-henyo',
 }
 
 export const HISTORY_KEYS = Object.keys(STORAGE_KEYS)

@@ -5,6 +5,7 @@ import { MillionaireSetup } from './MillionaireSetup.jsx'
 import { DealSetup } from './DealSetup.jsx'
 import { JeopardySetup } from './JeopardySetup.jsx'
 import { TuneSetup } from './TuneSetup.jsx'
+import { HenyoSetup } from './HenyoSetup.jsx'
 import { ClassicSetup, QuickSetup } from './Setup.jsx'
 
 function Posters({ choose }) {
@@ -48,7 +49,7 @@ function HowToPlay() {
   )
 }
 
-export function Menu({ game, dispatch, quickNames, replayConfig, code, cancel }) {
+export function Menu({ game, dispatch, quickNames, replayConfig, code, aiWords, cancel }) {
   const back = cancel ?? (() => dispatch({ type: 'PICK_GAME', game: null }))
   if (game) {
     return (
@@ -58,6 +59,7 @@ export function Menu({ game, dispatch, quickNames, replayConfig, code, cancel })
             : game === 'deal' ? <DealSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />
               : game === 'jeopardy' ? <JeopardySetup dispatch={dispatch} initialConfig={replayConfig} back={back} />
                 : game === 'tune' ? <TuneSetup dispatch={dispatch} initialConfig={replayConfig} code={code} back={back} />
+                  : game === 'henyo' ? <HenyoSetup dispatch={dispatch} initialConfig={replayConfig} code={code} ai={aiWords} back={back} />
                   : <MillionaireSetup dispatch={dispatch} initialConfig={replayConfig} back={back} />}
       </div>
     )

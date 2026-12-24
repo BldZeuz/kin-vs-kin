@@ -143,7 +143,33 @@ const Videoke = () => (
   </svg>
 )
 
-const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal, jeopardy: Trivia, tune: Videoke }
+const Henyo = () => (
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#2b2350" />
+    {/* banderitas */}
+    <path d="M-10 14q210 50 420 0" fill="none" stroke={INK} strokeWidth="4" />
+    {[20, 65, 110, 155, 200, 245, 290, 335, 380].map((x, i) => (
+      <path key={x} d={`M${x - 14} ${14 + 25 * (1 - ((x - 200) / 210) ** 2)}h28l-14 28z`} fill={['#c8331f', LAMP, '#2f7a5b', '#fbf5e6'][i % 4]} stroke={INK} strokeWidth="3" />
+    ))}
+    {/* what the teller may say */}
+    <g fontFamily="Shrikhand" textAnchor="middle" fill={INK} stroke={INK}>
+      <path d="M150 74h226v116H232l-26 30 2-30h-58z" fill="#fbf5e6" strokeWidth="6" strokeLinejoin="round" />
+      <g stroke="none">
+        <text x="263" y="110" fontSize="32" fill="#2f7a5b">Oo!</text>
+        <text x="263" y="144" fontSize="32" fill="#c8331f">Hindi!</text>
+        <text x="263" y="178" fontSize="32">Pwede!</text>
+      </g>
+    </g>
+    <path d="M0 262h400v38H0z" fill="#4a3324" stroke={INK} strokeWidth="5" />
+    {/* the guesser, with a question mark on the forehead */}
+    <People seeds={[5]} x={18} y={146} size={124} />
+    <People seeds={[2]} x={280} y={200} size={72} />
+    <rect x="44" y="92" width="74" height="50" fill={LAMP} stroke={INK} strokeWidth="5" transform="rotate(-5 81 117)" />
+    <text x="81" y="132" textAnchor="middle" fontFamily="Shrikhand" fontSize="42" fill={INK}>?</text>
+  </svg>
+)
+
+const ART = { classic: Kin, quick: Five, millionaire: Climb, deal: Deal, jeopardy: Trivia, tune: Videoke, henyo: Henyo }
 export function PosterArt({ game }) {
   const Art = ART[game]
   return Art ? <Art /> : null

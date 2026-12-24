@@ -5,6 +5,7 @@ import http from 'node:http'
 import os from 'node:os'
 import { createClipSync } from './clipSync.js'
 import { createJudge, validItems } from './judge.js'
+import { createWordMaker, validWordRequest } from './words.js'
 import { createHistoryStore, HISTORY_GAMES, validHistoryPatch, validSavedSong } from './historyStore.js'
 import { createR2Store, r2KeyFromId } from './r2Store.js'
 import { createRelay } from './relay.js'
@@ -38,6 +39,7 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
   const server = http.createServer(app)
   const buzzCode = buzzCodeFor(hostCode)
   const judge = createJudge({ apiKey, model, cloudflare, fetchImpl, timeoutMs })
+  const makeWords = createWordMaker({ apiKey, cloudflare, fetchImpl })
   const syncClip = createClipSync({ apiKey, cloudflare, fetchImpl })
   const store = historyStore ?? createHistoryStore({ credentials: firebaseCredentials, fetchImpl })
   const r2 = r2Store ?? createR2Store({ config: r2Config, fetchImpl })
@@ -68,6 +70,7 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
     const sites = hosted ? [publicUrl].filter(Boolean) : lanAddresses().map((ip) => `http://${ip}:${port}`)
     res.json({
       ai: Boolean(apiKey),
+      aiWords: Boolean(apiKey || cloudflare),
       hosted,
       buzzCode,
       cloudHistory: store.enabled,
@@ -94,6 +97,10 @@ export function createServer({ hostCode, hosted = false, publicUrl, apiKey, mode
   app.post('/api/judge', hostOnly, async (req, res) => {
     if (!validItems(req.body?.items)) return res.status(400).json({ ok: false, reason: 'bad-request' })
     res.json(await judge(req.body.items))
+  })
+  app.post('/api/words', hostOnly, async (req, res) => {
+    if (!validWordRequest(req.body)) return res.status(400).json({ ok: false, reason: 'bad-request' })
+    res.json(await makeWords(req.body))
   })
   app.get('/api/songs', hostOnly, (_req, res) => {
     res.json({ songs: songs.list(), cloudAudio: r2.enabled, r2Bucket: r2.enabled ? r2.bucket : null })

@@ -97,13 +97,13 @@ function RingWaves({ id }) {
 }
 
 export function tensionLevel(view) {
-  const { classic, quick, millionaire, deal, jeopardy, tune } = view ?? {}
+  const { classic, quick, millionaire, deal, jeopardy, tune, henyo } = view ?? {}
   if (classic?.phase === 'steal') return 'high'
   if (millionaire?.phase === 'locked') return 'high'
   if (['offer', 'final_choice', 'reveal_own'].includes(deal?.phase)) return 'high'
   if (['dd_wager', 'dd_clue', 'final_clue'].includes(jeopardy?.phase)) return 'high'
   if (['bid_play', 'answer'].includes(tune?.phase)) return 'high'
-  if (quick?.phase === 'run') return 'mild'
+  if (quick?.phase === 'run' || henyo?.clock?.running) return 'mild'
   if (deal?.phase === 'banker_ring') return 'mild'
   if (jeopardy?.phase === 'clue_buzz') return 'mild'
   if (tune?.phase === 'bidding' || (tune?.phase === 'play' && !tune?.playback?.playing)) return 'mild'

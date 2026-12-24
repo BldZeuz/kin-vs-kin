@@ -67,6 +67,14 @@ Five mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics 
 - **Continue the Lyrics:** the song plays, stops right before the missing line, and carries on when you show or accept the answer. YouTube songs and full MP3s use timed lyrics. Apple’s 30-second clips start mid-song, so press **Sync** in setup once; this uses `GROQ_API_KEY`. If a song stops in the wrong place, use **Stop ½s earlier / later** during the game and it is remembered. YouTube blocks many music videos when the board is opened at a bare number address such as `192.168.x.x`; they work on `localhost` and on your Render address.
 - **No repeats:** each mini-game remembers the songs it has played. When it runs out, add songs, tick **Allow repeats**, or press **Start list over**.
 
+### Oo, Hindi, Pwede!
+Two or more pairs (up to 30). The guesser faces away from the TV and asks questions; the teller sees the word and may only answer oo, hindi or pwede.
+
+- **One word:** one word per turn until the time ends. The fastest guess wins.
+- **Most words:** as many words as possible in 60 seconds, or any time you set. The most words wins.
+- **Words:** choose from 11 categories, press **Edit** to change their words, or make your own category. **Make words with AI** writes words for any topic and uses the same free AI keys as the judge. Your changes stay in this browser. The built-in words are in `src/data/henyoWords.js`.
+- **During a turn** you decide: Guessed (`G`), Skipped (`S`), pause (`P`), a different word, more or less time, or hide the word on the TV. After a turn you can correct any result or play it again. You can add and rename pairs, and choose who plays next.
+
 ## Played history and saved songs
 The **History** button shows what is still fresh in each game and resets it. History and added songs stay in the host's browser. To share them between devices, set `FIREBASE_SERVICE_ACCOUNT` and create a Firestore database in that Firebase project. The History window says whether it is working.
 

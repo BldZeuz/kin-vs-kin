@@ -1,11 +1,10 @@
 // Asks a free AI model whether a spoken answer means the same as one on the board.
 // Order: the chosen Groq model, a second Groq model (its limit is separate), then
 // Cloudflare if it is set up.
-import { cloudflareUrl, createFallback } from './fallback.js'
+import { chatModels, readJson } from './chat.js'
+import { createFallback } from './fallback.js'
 
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const GROQ_BACKUP = 'openai/gpt-oss-120b'
-const CLOUDFLARE_MODEL = '@cf/openai/gpt-oss-20b'
 const text = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max
 
 export function validItems(items) {
@@ -36,8 +35,7 @@ const schema = {
 const SHAPE = 'Reply with JSON only, in this shape: {"results":[{"item":0,"answer":null}]}'
 
 function readRows(body) {
-  const content = String(body.choices[0].message.content)
-  const { results } = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1))
+  const { results } = readJson(body)
   if (!Array.isArray(results)) throw new Error('No results')
   return results
 }
@@ -46,53 +44,16 @@ export function createJudge({ apiKey, model = 'openai/gpt-oss-20b', cloudflare, 
   const cache = new Map()
   const ask = createFallback({ timeoutMs, warn })
 
-  const chat = (url, key, body) => (signal) => fetchImpl(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    signal,
-    body: JSON.stringify(body),
-  })
-
   return async function judge(items) {
     const key = JSON.stringify(items).toLowerCase()
     if (cache.has(key)) return { ok: true, results: cache.get(key) }
-    const user = { role: 'user', content: JSON.stringify(items.map((it, i) => ({
+    const user = JSON.stringify(items.map((it, i) => ({
       item: i, question: it.question, guess: it.guess,
       board: it.answers.map((a, n) => ({ number: n, answer: a })),
-    }))) }
-    const models = []
-    if (apiKey) {
-      for (const id of new Set([model, GROQ_BACKUP])) {
-        models.push({
-          name: `Groq ${id}`,
-          provider: 'groq',
-          read: readRows,
-          call: chat(GROQ_URL, apiKey, {
-            model: id,
-            temperature: 0,
-            max_completion_tokens: 1000,
-            ...(id.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
-            response_format: { type: 'json_schema', json_schema: { name: 'rulings', strict: true, schema } },
-            messages: [{ role: 'system', content: SYSTEM }, user],
-          }),
-        })
-      }
-    }
-    if (cloudflare) {
-      models.push({
-        name: `Cloudflare ${CLOUDFLARE_MODEL}`,
-        provider: 'cloudflare',
-        read: readRows,
-        call: chat(`${cloudflareUrl(cloudflare)}/v1/chat/completions`, cloudflare.token, {
-          model: CLOUDFLARE_MODEL,
-          temperature: 0,
-          max_tokens: 1000,
-          messages: [{ role: 'system', content: `${SYSTEM}\n${SHAPE}` }, user],
-        }),
-      })
-    }
-
-    const res = await ask(models)
+    })))
+    const res = await ask(chatModels({
+      apiKey, groqModels: [model, GROQ_BACKUP], cloudflare, fetchImpl, system: SYSTEM, user, name: 'rulings', schema, shape: SHAPE, read: readRows,
+    }))
     if (!res.ok) return res
     const results = items.map((it, i) => {
       const n = res.value.find((r) => r?.item === i)?.answer

@@ -2,6 +2,7 @@ import { Plywood, Table } from '../art/Scenery.jsx'
 import { Person } from '../art/Person.jsx'
 import { PosterArt } from '../art/Posters.jsx'
 import { Billboard, Lift, Tower } from '../art/Rooftop.jsx'
+import { Parol } from '../art/Fiesta.jsx'
 import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
 import { FamilyHouse } from '../components/FamilyHouse.jsx'
 import { GAMES, SITE, gameById } from '../games.js'
@@ -113,7 +114,21 @@ const VideokeTitle = () => (
   </>
 )
 
+const HenyoTitle = () => (
+  <>
+    <div className="absolute top-[118px] right-[190px] bottom-[150px] left-[190px] flex flex-col items-center justify-center border-[8px] border-[#17100b] bg-[#f08a24] px-12 text-center shadow-[12px_14px_0_#120e24]">
+      <h1 className="font-sign text-[138px] leading-[1.04] text-chalk [text-shadow:7px_7px_0_#17100b]">Oo, Hindi,<br />Pwede!</h1>
+      <p className="mt-9 bg-[#17100b] px-8 py-2 text-[42px] font-extrabold text-[#ffd36b]">Don&rsquo;t look at the TV. Guess the word!</p>
+      <div className="absolute top-[36px] left-[44px]"><Parol size={130} /></div>
+      <div className="absolute top-[36px] right-[44px]"><Parol size={130} /></div>
+    </div>
+    <div className="absolute bottom-[18px] left-[70px]"><Person seed={5} size={170} hop /></div>
+    <div className="absolute right-[70px] bottom-[18px]"><Person seed={2} size={170} hop style={{ animationDelay: '0.25s' }} /></div>
+  </>
+)
+
 const Wall = () => {
+  const more = GAMES.length > 6
   const six = GAMES.length >= 6
   const five = GAMES.length === 5
   const many = GAMES.length >= 4
@@ -121,11 +136,11 @@ const Wall = () => {
     return (
       <>
         <h1 className="absolute top-[42px] left-0 w-full text-center font-sign text-[128px] leading-none text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">{SITE}</h1>
-        <ul className="absolute top-[200px] left-1/2 grid w-[1340px] -translate-x-1/2 grid-cols-3 gap-[22px]">
+        <ul className="absolute top-[200px] left-1/2 flex -translate-x-1/2 flex-wrap justify-center gap-[22px]" style={{ width: more ? 1500 : 1340 }}>
           {GAMES.map((g) => (
-            <li key={g.id} className="overflow-hidden border-[7px] border-[#17100b] shadow-[10px_12px_0_#0d1f28]" style={{ background: g.bg, color: g.ink }}>
+            <li key={g.id} className={`overflow-hidden border-[7px] ${more ? 'w-[356px]' : 'w-[432px]'} border-[#17100b] shadow-[10px_12px_0_#0d1f28]`} style={{ background: g.bg, color: g.ink }}>
               <div className="h-[200px] border-b-[7px] border-[#17100b]"><PosterArt game={g.id} /></div>
-              <div className="flex h-[68px] items-center justify-center px-3 text-center font-sign leading-[1.05]" style={{ fontSize: g.name.length > 18 ? 30 : 36 }}>
+              <div className="flex h-[68px] items-center justify-center px-3 text-center font-sign leading-[1.05]" style={{ fontSize: g.name.length > 18 ? (more ? 27 : 30) : (more ? 33 : 36) }}>
                 {g.name}
               </div>
             </li>
@@ -154,7 +169,7 @@ const Wall = () => {
   )
 }
 
-const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle, jeopardy: TriviaTitle, tune: VideokeTitle }
+const TITLES = { classic: KinTitle, quick: QuickTitle, millionaire: ClimbTitle, deal: DealTitle, jeopardy: TriviaTitle, tune: VideokeTitle, henyo: HenyoTitle }
 
 // What the TV shows before a game starts.
 export function Lobby({ game }) {

@@ -6,6 +6,7 @@ import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, q
 import { dealChampions, dealContestants, dealIsLastTurn, dealTurn, othersUnopened, prizeById } from '../game/deal.js'
 import { activeClueObj, categoryTitleInLang, clueInLang, currentBoard, ddMaxWager, finalInLang, jeopardyChampions } from '../game/jeopardy.js'
 import { blankMask, currentSong, tuneChampions } from '../game/tune.js'
+import { henyoChampions, henyoRanking } from '../game/henyo.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
 
@@ -287,6 +288,29 @@ function tuneView(t, now) {
   }
 }
 
+// The guesser may peek between turns, so a word is sent only while it is in play.
+function henyoView(h, now) {
+  const playing = h.phase === 'play'
+  return {
+    phase: h.phase,
+    mode: h.mode,
+    seconds: h.seconds,
+    rounds: h.rounds,
+    pairs: h.pairs.map(({ guesser, teller, color, seed }) => ({ guesser, teller, color, seed })),
+    ranking: henyoRanking(h).map(({ i, score, ms, played, place }) => ({ i, score, ms, played, place })),
+    turn: h.turn,
+    turnNumber: (h.pairs[h.turn]?.turns.length ?? 0) + (h.phase === 'done' ? 0 : 1),
+    hidden: playing && h.hidden,
+    word: playing && !h.hidden ? h.word?.text ?? null : null,
+    category: playing && h.showCategory ? h.word?.category ?? null : null,
+    got: h.log.filter((w) => w.got).length,
+    log: h.phase === 'done' ? h.log.map(({ text, got, ms }) => ({ text, got, ms })) : [],
+    champions: h.phase === 'over' ? henyoChampions(h) : [],
+    celebrate: h.phase === 'over' && henyoChampions(h).length > 0,
+    clock: playing ? publicClock(h.clock, now) : null,
+  }
+}
+
 export function publicState(s, now) {
   return {
     screen: s.screen,
@@ -300,5 +324,6 @@ export function publicState(s, now) {
     deal: s.screen === 'deal' && s.deal ? dealView(s.deal) : null,
     jeopardy: s.screen === 'jeopardy' && s.jeopardy ? jeopardyView(s.jeopardy, now) : null,
     tune: s.screen === 'tune' && s.tune ? tuneView(s.tune, now) : null,
+    henyo: s.screen === 'henyo' && s.henyo ? henyoView(s.henyo, now) : null,
   }
 }
