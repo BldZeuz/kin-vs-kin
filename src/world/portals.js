@@ -1,7 +1,7 @@
 // The part of each scene that shows the next one, on the 1600x900 stage.
 export const PORTALS = {
   street: { x: 640, y: 336, w: 320, h: 180 },
-  classic: { x: 630, y: 420, w: 340, h: 190 },
+  classic: { x: 645, y: 420, w: 310, h: 192 },
   quick: { x: 655, y: 470, w: 290, h: 160 },
   millionaire: { x: 680, y: 330, w: 240, h: 136 },
   deal: { x: 650, y: 400, w: 300, h: 168 },

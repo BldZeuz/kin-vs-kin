@@ -1,4 +1,5 @@
 import { Banner, Scenery } from '../art/Scenery.jsx'
+import { SurveyStage } from '../art/SurveyStage.jsx'
 import { Rooftop } from '../art/Rooftop.jsx'
 import { VaultBackdrop } from '../art/Vault.jsx'
 import { QuizBackdrop } from '../art/QuizStage.jsx'
@@ -16,7 +17,7 @@ import { JeopardyBoard } from './JeopardyBoard.jsx'
 import { TuneBoard } from './TuneBoard.jsx'
 import { HenyoBoard } from './HenyoBoard.jsx'
 import { BingoBoard } from './BingoBoard.jsx'
-import { Confetti, StageFx, tensionLevel } from './StageFx.jsx'
+import { Confetti, StageFx, tensionLevel, Wipe } from './StageFx.jsx'
 
 function Champions({ view }) {
   const f = view.families[view.champion]
@@ -56,10 +57,11 @@ export function BoardScene({ view, at, muted, sceneRef }) {
   const videoke = tune || lobby === 'tune'
   const fiesta = henyo || lobby === 'henyo'
   const hall = bingo || lobby === 'bingo'
-  const street = classic ? classic.phase !== 'over' : Boolean(quick || lobby)
+  const survey = classic || quick || lobby === 'classic' || lobby === 'quick'
+  const place = view?.screen === 'menu' ? `menu-${lobby}` : view?.screen
   return (
     <>
-      {rooftop ? <Rooftop /> : vault ? <VaultBackdrop /> : quiz ? <QuizBackdrop /> : videoke ? <VideokeBackdrop /> : fiesta ? <FiestaBackdrop /> : hall ? <BingoBackdrop /> : <Scenery board={street} moon={Boolean(classic || quick || lobby)} />}
+      {rooftop ? <Rooftop /> : vault ? <VaultBackdrop /> : quiz ? <QuizBackdrop /> : videoke ? <VideokeBackdrop /> : fiesta ? <FiestaBackdrop /> : hall ? <BingoBackdrop /> : survey ? <SurveyStage /> : <Scenery board={false} moon={false} />}
       <div ref={sceneRef} className="absolute inset-0">
         {classic?.phase === 'over' ? <Champions view={classic} />
           : classic ? <ClassicBoard view={classic} fx={view.fx} at={at} muted={muted} />
@@ -72,8 +74,9 @@ export function BoardScene({ view, at, muted, sceneRef }) {
                         : bingo ? <BingoBoard view={bingo} muted={muted} />
                         : <Lobby game={lobby} />}
       </div>
-      <StageFx view={view} tension={tensionLevel(view)} />
+      <StageFx view={view} tension={classic ? 'off' : tensionLevel(view)} />
       {(quick?.won || millionaire?.celebrate || deal?.celebrate || jeopardy?.celebrate || tune?.celebrate || henyo?.celebrate || bingo?.celebrate) && <Confetti />}
+      <Wipe place={place} />
     </>
   )
 }

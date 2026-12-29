@@ -1,11 +1,16 @@
 // Broadcast visual FX overlay on the 1600x900 TV stage.
 // Purely decorative, never intercepts clicks, respects prefers-reduced-motion.
 
+import { animate, createTimeline, stagger } from 'animejs'
+import { useState } from 'react'
+import { useEnter, useFleeting } from '../components/motion.js'
+
 const PAPER = ['#c8331f', '#e6a91f', '#fbf5e6', '#2f7a5b', '#4b86bd', '#ffd36b', '#70355a']
 
 const RED_FLASH = new Set(['strike', 'wrong', 'caseHigh', 'dup', 'timeup'])
 const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'bidLock', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
-const SPARK_FX = new Set(['award', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'win', 'lifeline', 'applause', 'airhorn', 'caseLow'])
+const SPARK_FX = new Set(['safe', 'dailyDouble', 'lifeline', 'caseLow'])
+const CANNON_FX = new Set(['award', 'stealWin', 'win', 'deal', 'safe', 'applause', 'airhorn'])
 
 const STINGERS = {
   deal: { text: 'DEAL!', cls: 'bg-bottle text-[#ffd36b] border-[#17100b]' },
@@ -96,6 +101,68 @@ function RingWaves({ id }) {
   )
 }
 
+// Paper shot from both bottom corners, so it never covers the middle of the board.
+function Cannons() {
+  const here = useFleeting(2600)
+  const ref = useEnter((el) => animate(el.children, {
+    x: { to: (_, i) => (i % 2 ? -1 : 1) * (120 + ((i * 71) % 620)), ease: 'outCubic' },
+    y: [{ to: (_, i) => -(360 + ((i * 97) % 460)), duration: 800, ease: 'outCubic' }, { to: 160, duration: 1300, ease: 'inQuad' }],
+    rotate: { to: (_, i) => (i % 2 ? -1 : 1) * (260 + ((i * 53) % 620)) },
+    opacity: { from: 1, to: 0, delay: 1500, duration: 600 },
+    duration: 2100, delay: stagger(9), ease: 'linear',
+  }))
+  return here && (
+    <div ref={ref} className="motion-only absolute inset-0">
+      {Array.from({ length: 56 }, (_, i) => (
+        <span key={i} className="absolute -bottom-[30px]" style={{ [i % 2 ? 'right' : 'left']: 20, width: 14 + (i % 4) * 5, height: 12 + (i % 3) * 8, background: PAPER[i % PAPER.length], borderRadius: i % 5 === 0 ? 99 : 2 }} />
+      ))}
+    </div>
+  )
+}
+
+// Coloured panels slide away to show the next screen.
+// Only for a change of game, never when the TV has just opened.
+export function Wipe({ place }) {
+  const [last, setLast] = useState({ place, id: 0 })
+  if (place !== last.place) setLast({ place, id: last.place ? last.id + 1 : 0 })
+  return last.id > 0 && <Curtain key={last.id} />
+}
+function Curtain() {
+  const here = useFleeting(700)
+  const ref = useEnter((el) => animate(el.children, { y: ['0%', '-104%'], duration: 420, delay: stagger(35, { from: 'center' }), ease: 'inOutQuad' }))
+  return here && (
+    <div ref={ref} className="motion-only pointer-events-none absolute inset-y-[-400px] -right-[600px] -left-[600px] z-50 flex overflow-hidden" aria-hidden="true">
+      {['#c8331f', '#e6a91f', '#2f7a5b', '#2b5c8a', '#70355a', '#e6a91f', '#c8331f'].map((c, i) => <span key={i} className="-mx-px flex-1 border-b-[14px] border-[#17100b]" style={{ background: c }} />)}
+    </div>
+  )
+}
+
+function Stinger({ text, cls }) {
+  const here = useFleeting(1900)
+  const ref = useEnter((el) => createTimeline()
+    .add(el, { scale: [2.2, 1], rotate: [-9, -1.5], opacity: [0, 1], duration: 420, ease: 'outBack(2)' }, 0)
+    .add(el, { y: -60, opacity: 0, duration: 320, ease: 'inBack' }, 1450))
+  return here && (
+    <div className="absolute inset-x-0 top-[96px] z-30 flex justify-center">
+      <div ref={ref} className={`border-[8px] px-12 py-3 font-sign text-[78px] leading-none shadow-[10px_12px_0_#17100b] ${cls}`}>{text}</div>
+    </div>
+  )
+}
+
+// A gain or loss that floats off a score, then goes away.
+export function ScorePop({ value, format = String }) {
+  const [last, setLast] = useState({ value, change: 0, id: 0 })
+  if (value !== last.value) setLast({ value, change: value - last.value, id: last.id + 1 })
+  return last.id > 0 && last.change !== 0 && <Pop key={last.id} text={`${last.change > 0 ? '+' : ''}${format(last.change)}`} good={last.change > 0} />
+}
+function Pop({ text, good }) {
+  const here = useFleeting(1800)
+  const ref = useEnter((el) => createTimeline()
+    .add(el, { y: [50, -10], scale: [0.4, 1], opacity: [0, 1], duration: 460, ease: 'outBack(2)' }, 0)
+    .add(el, { y: -70, opacity: 0, duration: 420, ease: 'inQuad' }, 1250))
+  return here && <div ref={ref} className={`pointer-events-none absolute inset-x-0 -top-[58px] z-20 text-center font-sign text-[56px] leading-none whitespace-nowrap [text-shadow:4px_4px_0_#17100b] ${good ? 'text-[#ffd36b]' : 'text-[#ff8a73]'}`} aria-hidden="true">{text}</div>
+}
+
 export function tensionLevel(view) {
   const { classic, quick, millionaire, deal, jeopardy, tune, henyo, bingo } = view ?? {}
   if (bingo?.rolling) return 'high'
@@ -120,6 +187,7 @@ export function StageFx({ view, tension = 'off' }) {
   const red = type && RED_FLASH.has(type)
   const gold = type && GOLD_FLASH.has(type)
   const sparks = type && SPARK_FX.has(type)
+  const cannons = type && CANNON_FX.has(type)
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -151,14 +219,8 @@ export function StageFx({ view, tension = 'off' }) {
       {sparks && <SparkBurst id={id} />}
       {type === 'ring' && <RingWaves id={id} />}
 
-      {/* Stamped cut-paper reaction banner */}
-      {stinger && (
-        <div key={`st-${id}`} className="motion-only absolute inset-x-0 top-[96px] z-30 flex justify-center">
-          <div className={`animate-stinger border-[8px] px-12 py-3 font-sign text-[78px] leading-none shadow-[10px_12px_0_#17100b] ${stinger.cls}`}>
-            {stinger.text}
-          </div>
-        </div>
-      )}
+      {cannons && <Cannons key={`cn-${id}`} />}
+      {stinger && <Stinger key={`st-${id}`} {...stinger} />}
     </div>
   )
 }

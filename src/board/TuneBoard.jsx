@@ -1,8 +1,10 @@
 import { Person } from '../art/Person.jsx'
 import { Clock } from '../components/Clock.jsx'
+import { Enter } from '../components/Enter.jsx'
 import { useCountUp } from '../components/hooks.js'
 import { paint } from '../components/palette.js'
 import { isCrowd, RankGrid, rankByScore, ScoreWall, winTitle } from './Crowd.jsx'
+import { ScorePop } from './StageFx.jsx'
 
 const MODE_BADGE = {
   classic: 'Classic Buzz-In',
@@ -81,6 +83,7 @@ function Podium({ player, active, leading, tried, count }) {
   const badge = active ? 'Answering!' : leading ? 'Leading Bid' : tried ? 'Tried' : null
   return (
     <div className={`relative flex ${width} flex-col border-[6px] border-[#17100b] bg-[#0e323a] shadow-[6px_6px_0_#081216] transition-all duration-200 ${active ? 'animate-pulse-glow -translate-y-2' : ''} ${tried ? 'opacity-55 saturate-50' : ''}`}>
+      <ScorePop value={player.score} />
       <div className="flex items-center gap-2 border-b-[5px] border-[#17100b] px-3 py-1.5" style={{ background: hex, color: ink }}>
         <div className="-my-3 shrink-0"><Person seed={player.seed} size={50} hop={active} /></div>
         <div className="min-w-0 flex-1 truncate font-sign text-[28px] leading-tight">{player.name}</div>
@@ -301,9 +304,9 @@ export function TuneBoard({ view: v, at, muted }) {
     <>
       <div className={`absolute top-[28px] right-[40px] left-[40px] ${v.phase === 'over' && crowd ? 'h-[836px]' : 'h-[632px]'}`}>
         {v.phase === 'intro' && <IntroCard v={v} />}
-        {v.phase === 'bidding' && <BiddingCard v={v} />}
-        {['play', 'bid_play', 'answer'].includes(v.phase) && <ActivePlayCard v={v} at={at} muted={muted} />}
-        {v.phase === 'reveal' && v.reveal && <RevealCard v={v} />}
+        {v.phase === 'bidding' && <Enter move="slide" className="h-full"><BiddingCard v={v} /></Enter>}
+        {['play', 'bid_play', 'answer'].includes(v.phase) && <Enter key={v.round} move="slide" className="h-full"><ActivePlayCard v={v} at={at} muted={muted} /></Enter>}
+        {v.phase === 'reveal' && v.reveal && <Enter move="zoom" className="h-full"><RevealCard v={v} /></Enter>}
         {v.phase === 'over' && <Champions v={v} />}
       </div>
       {v.phase !== 'over' && crowd && <CrowdScores v={v} />}

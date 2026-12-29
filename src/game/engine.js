@@ -141,9 +141,9 @@ function classicStep(c, a, now) {
     }
     case 'NEXT': {
       if (c.phase !== 'award') return null
-      if (c.round < 2) return [freshRound(c, { round: c.round + 1 }), 'flop']
+      if (c.round < 2) return [freshRound(c, { round: c.round + 1 }), 'round']
       const [x, y] = c.families.map((f) => f.score)
-      if (x === y) return [freshRound(c, { tiebreak: true }), 'flop']
+      if (x === y) return [freshRound(c, { tiebreak: true }), 'round']
       return [{ ...c, phase: 'over', champion: x > y ? 0 : 1 }, 'win']
     }
     case 'SET_LANG':
@@ -261,7 +261,7 @@ export function reduce(s, a) {
   const now = a.now ?? 0
   switch (a.type) {
     case 'START_CLASSIC':
-      return withFx({ ...s, screen: 'classic', classic: startClassic(a), past: [] }, 'flop')
+      return withFx({ ...s, screen: 'classic', classic: startClassic(a), past: [] }, 'round')
     case 'START_QUICK':
       return withFx({ ...s, screen: 'quick', quick: startQuick(a), past: [] }, 'flop')
     case 'START_MILLIONAIRE':

@@ -12,13 +12,15 @@ File names are matched case-insensitively by slot name (for example: `strike.mp3
 | File name | When it plays |
 | --- | --- |
 | `flop` | Card/sign flip, step change, undo |
+| `round` | A Kin vs. Kin round begins |
+| `steal` | The other family gets its chance to steal |
 | `start` | Question appears / timer starts / round starts |
 | `buzz` | Family buzzes in on face-off |
 | `reveal` | Correct survey answer revealed |
 | `points` | Quick Five points revealed |
 | `miss` | Wrong guess (face-off / steal) |
 | `dup` | Duplicate answer in Quick Five |
-| `strike` | Tomato strike / buzzer wrong |
+| `strike` | Red X for a wrong answer |
 | `timeup` | Countdown timer reaches 0 |
 | `tick` | Final 5-second countdown tick |
 | `award` | Round points awarded |

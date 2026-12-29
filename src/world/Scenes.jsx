@@ -4,11 +4,13 @@ import { Person } from '../art/Person.jsx'
 import { QuizBackdrop } from '../art/QuizStage.jsx'
 import { Rooftop, Tower } from '../art/Rooftop.jsx'
 import { Scenery } from '../art/Scenery.jsx'
+import { BoardFrame, SurveyStage } from '../art/SurveyStage.jsx'
 import { RotaryPhone, VaultBackdrop } from '../art/Vault.jsx'
 import { VideokeBackdrop } from '../art/VideokeStage.jsx'
 import { Confetti } from '../board/StageFx.jsx'
 import { Ball, LETTER_COLORS } from '../components/BingoBits.jsx'
-import { FamilyHouse } from '../components/FamilyHouse.jsx'
+import { AnswerPanel } from '../components/AnswerPanel.jsx'
+import { TeamDesk } from '../components/TeamDesk.jsx'
 import { cardFor, LETTERS } from '../game/bingo.js'
 import { PORTALS } from './portals.js'
 
@@ -61,28 +63,17 @@ const StreetFront = () => (
 )
 
 function Kin() {
-  const house = { players: ['A', 'B', 'C'], score: 0 }
+  const { x, y, w, h } = PORTALS.classic
   return (
     <>
-      <Scenery board={false} />
-      <div className="absolute top-0 left-[230px] h-[900px] w-[1140px]">
-        <FamilyHouse side={0} score={false} family={{ ...house, name: 'Santos', color: 'tomato' }} />
-        <FamilyHouse side={1} score={false} family={{ ...house, name: 'Reyes', color: 'blue' }} />
-      </div>
-      <Stage>
-        <path d="M610 700h30v110h-30zM960 700h30v110h-30z" fill="#6f4826" stroke={INK} strokeWidth="6" />
-        <path d="M580 226h440v486H580z" fill="#d8ac72" stroke="#6f4826" strokeWidth="18" /><path d="M568 214h464v510H568z" fill="none" stroke={INK} strokeWidth="6" />
-        {[250, 330].map((y, i) => (
-          <g key={y}>
-            <path d={`M604 ${y}h392v64H604z`} fill={CREAM} stroke={INK} strokeWidth="6" />
-            <path d={`M930 ${y}h66v64h-66z`} fill="#c8331f" stroke={INK} strokeWidth="6" />
-            <text x="628" y={y + 45} fontWeight="800" fontSize="40" fill={INK}>{['Karaoke', 'Free food'][i]}</text>
-            <Sign x={963} y={y + 45} size={36} fill={CREAM}>{[42, 27][i]}</Sign>
-          </g>
-        ))}
-        <Frame of="classic" width={12} fill="#8a5c30" />
-        <path d="M604 640h392v52H604z" fill="#8a5c30" stroke={INK} strokeWidth="6" />
-      </Stage>
+      <SurveyStage />
+      {['Santos', 'Reyes'].map((name, i) => <div key={name} className="absolute top-0 h-[900px] w-[262px]" style={{ left: i ? 1130 : 190 }}><TeamDesk side={i} score={false} family={{ name, color: i ? 'blue' : 'tomato', players: ['', '', ''] }} /></div>)}
+      <BoardFrame x={450} y={180} w={700} h={490}>
+        <div className="grid grid-cols-2 gap-[10px]">
+          {[['Karaoke', 42], ['Dancing', 11], ['Free food', 27], null].map((answer, i) => <AnswerPanel key={i} answer={answer && { text: answer[0], points: answer[1] }} n={i + 1} w={311} h={84} />)}
+        </div>
+      </BoardFrame>
+      <Stage><rect x={x - 6} y={y - 6} width={w + 12} height={h + 12} fill={INK} stroke="#dbe9ff" strokeWidth="6" /></Stage>
     </>
   )
 }

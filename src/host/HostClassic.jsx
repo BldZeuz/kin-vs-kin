@@ -120,7 +120,7 @@ function ScoreStrip({ c }) {
       <div className="order-last col-span-2 flex items-center justify-center gap-6 border-t-4 border-bark bg-white px-5 py-1 sm:order-none sm:col-span-1 sm:border-x-4 sm:border-t-0">
         <div className="text-center"><div className="text-sm font-bold">Bank{multiplier(c) > 1 && `, pays x${multiplier(c)}`}</div><div className="text-3xl font-extrabold tabular-nums">{bankOf(c)}</div></div>
         <div className="text-center"><div className="text-sm font-bold">Strikes</div>
-          <div className="mt-1 flex gap-1.5" role="img" aria-label={`${c.strikes} of 3 strikes`}>{[0, 1, 2].map((i) => <span key={i} className={`h-6 w-6 rounded-full border-2 border-bark ${i < c.strikes ? 'bg-tomato' : ''}`} />)}</div></div>
+          <div className="mt-1 flex gap-1.5" role="img" aria-label={`${c.strikes} of 3 strikes`}>{[0, 1, 2].map((i) => <span key={i} className={`flex h-7 w-7 items-center justify-center border-2 border-bark text-lg leading-none font-extrabold ${i < c.strikes ? 'animate-stick bg-tomato text-chalk' : 'text-bark/25'}`}>✕</span>)}</div></div>
       </div>
       {family(1)}
     </div>
@@ -194,7 +194,7 @@ export function HostClassic({ state, buzzers, dispatch, code, ai, onQuick }) {
         <aside className="lg:row-span-2">
           <AnswerSheet c={c} survey={survey} dispatch={dispatch} />
         </aside>
-        <TvPreview state={state} className="max-w-[430px]" />
+        <TvPreview state={state} className="max-w-[620px]" />
       </div>
     </div>
   )

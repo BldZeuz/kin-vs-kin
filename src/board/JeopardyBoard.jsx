@@ -1,9 +1,11 @@
 import { Person } from '../art/Person.jsx'
 import { Clock } from '../components/Clock.jsx'
+import { Enter } from '../components/Enter.jsx'
 import { useCountUp } from '../components/hooks.js'
 import { paint } from '../components/palette.js'
 import { formatScore } from '../game/jeopardy.js'
 import { isCrowd, RankGrid, rankByScore, ScoreWall, winTitle } from './Crowd.jsx'
+import { ScorePop } from './StageFx.jsx'
 
 const fit = (text, steps) => steps.find(([max]) => (text?.length ?? 0) <= max)[1]
 
@@ -14,6 +16,7 @@ function Podium({ player, active, picker, tried, currency, count }) {
   const badge = active ? 'Answering!' : picker ? 'Picking' : tried ? 'Tried' : null
   return (
     <div className={`relative flex ${width} flex-col border-[6px] border-[#17100b] bg-[#162d47] shadow-[6px_6px_0_#0a1522] transition-all duration-200 ${active ? 'animate-pulse-glow -translate-y-2' : ''} ${tried ? 'opacity-55 saturate-50' : ''}`}>
+      <ScorePop value={player.score} format={(n) => formatScore(n, currency)} />
       <div className="flex items-center gap-2 border-b-[5px] border-[#17100b] px-3 py-1.5" style={{ background: hex, color: ink }}>
         <div className="-my-3 shrink-0">
           <Person seed={player.seed} size={50} hop={active} />
@@ -47,7 +50,7 @@ function GridBoard({ view: v }) {
           {v.players[v.picker]?.name} picks next
         </div>
       </div>
-      <div
+      <Enter move={v.board.categories.some((c) => c.clues.some((t) => t.used)) ? 'still' : 'deal'}
         className="grid flex-1 gap-2.5 border-[6px] border-[#17100b] bg-[#0a1522] p-2.5 shadow-[10px_12px_0_#09131f]"
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `1.05fr repeat(${rows}, 1fr)` }}
       >
@@ -69,7 +72,7 @@ function GridBoard({ view: v }) {
             </div>
           )
         }))}
-      </div>
+      </Enter>
     </div>
   )
 }
@@ -291,7 +294,7 @@ export function JeopardyBoard({ view: v, at, muted }) {
       <div className={`absolute top-[28px] right-[40px] left-[40px] ${v.phase === 'over' && crowd ? 'h-[836px]' : 'h-[632px]'}`}>
         {v.phase === 'board' && <GridBoard view={v} />}
         {v.phase === 'round_intro' && <RoundIntro view={v} />}
-        {['dd_wager', 'clue_read', 'clue_buzz', 'clue_answer', 'dd_clue', 'clue_reveal'].includes(v.phase) && <ClueCard view={v} at={at} muted={muted} />}
+        {['dd_wager', 'clue_read', 'clue_buzz', 'clue_answer', 'dd_clue', 'clue_reveal'].includes(v.phase) && <Enter key={v.activeClue.dailyDouble ? 'dd' : v.activeClue.clue} move="zoom" className="h-full"><ClueCard view={v} at={at} muted={muted} /></Enter>}
         {['final_category', 'final_clue', 'final_reveal'].includes(v.phase) && <FinalBoard view={v} at={at} muted={muted} />}
         {v.phase === 'over' && <Champions view={v} />}
       </div>

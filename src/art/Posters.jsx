@@ -7,24 +7,17 @@ const People = ({ seeds, x, y, gap = 44, size = 62 }) => seeds.map((s, i) => (
   <g key={s} transform={`translate(${x + i * gap} ${y})`}><Person seed={s} size={size} /></g>
 ))
 
-const House = ({ fill, trim, flip }) => (
-  <g transform={flip ? 'translate(400 0) scale(-1 1)' : undefined}>
-    <path d="M-6 54h128v260H-6z" fill={fill} stroke={INK} strokeWidth="5" />
-    <path d="M-10 40h142v16H-10z" fill={trim} stroke={INK} strokeWidth="5" />
-    {[14, 70].map((x) => <path key={x} d={`M${x} 78h34v44h-34z`} fill={LAMP} stroke={INK} strokeWidth="5" />)}
-    {[0, 1, 2, 3, 4].map((i) => <path key={i} d={`M${4 + i * 24} 144h24v20q-12 12-24 0z`} fill={i % 2 ? '#fbf5e6' : trim} stroke={INK} strokeWidth="3" />)}
-  </g>
-)
-
 const Kin = () => (
   <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" className={art} aria-hidden="true">
-    <path d="M0 0h400v300H0z" fill="#16323f" /><circle cx="200" cy="52" r="26" fill="#f3e3b5" />
-    <House fill="#c8331f" trim="#f0b429" /><House fill="#2b5c8a" trim="#e2583f" flip />
-    <path d="M0 270h400v30H0z" fill="#a59c86" />
-    <path d="M142 112h116v118H142z" fill="#d8ac72" stroke={INK} strokeWidth="6" />
-    {[0, 1, 2, 3].map((i) => <path key={i} d={`M154 ${124 + i * 25}h92v18h-92z`} fill={i < 2 ? '#fbf5e6' : '#8a5c30'} stroke={INK} strokeWidth="3" />)}
-    <path d="M166 133h44M166 158h56" stroke={INK} strokeWidth="5" />
-    <People seeds={[1, 2, 3]} x={6} y={188} /><People seeds={[6, 7, 8]} x={244} y={188} />
+    <path d="M0 0h400v300H0z" fill="#8d1f3a" />
+    {Array.from({ length: 12 }, (_, i) => <path key={i} d="M200 130L170 -260h60z" fill="#e2521d" opacity=".75" transform={`rotate(${i * 30} 200 130)`} />)}
+    <path d="M0 262h400v38H0z" fill="#3b2a86" stroke="#ffc93c" strokeWidth="4" />
+    <rect x="96" y="34" width="208" height="176" rx="20" fill="#f2a31b" stroke={INK} strokeWidth="6" /><rect x="110" y="48" width="180" height="148" rx="8" fill="#0c1640" stroke={INK} strokeWidth="3" />
+    {[60, 82, 104, 126, 148, 170, 192].flatMap((n) => [[n + 74, 41], [n + 74, 203]]).map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="3.5" fill="#fffbe6" />)}
+    {[0, 1, 2, 3].map((r) => [0, 1].map((c) => <g key={`${r}${c}`}><rect x={117 + c * 85} y={56 + r * 34} width="81" height="28" rx="4" fill="#2a62c4" stroke="#dbe9ff" strokeWidth="2.5" />
+      {r + c * 4 < 2 ? <><path d={`M${124 + c * 85} ${70 + r * 34}h40`} stroke="#fff" strokeWidth="7" /><path d={`M${174 + c * 85} ${70 + r * 34}h16`} stroke={LAMP} strokeWidth="9" /></> : <text x={157 + c * 85} y={78 + r * 34} textAnchor="middle" fontWeight="800" fontSize="21" fill="#fff">{r + 1 + c * 4}</text>}</g>))}
+    <People seeds={[1, 2, 3]} x={0} y={158} gap={27} /><People seeds={[6, 7, 8]} x={284} y={158} gap={27} />
+    {[[0, '#c8331f'], [284, '#2b5c8a']].map(([x, fill]) => <g key={x}><path d={`M${x + 4} 232h108l-6 80H${x + 10}z`} fill={fill} stroke={INK} strokeWidth="5" /><path d={`M${x - 3} 222h122v14h-122z`} fill="#ffc93c" stroke={INK} strokeWidth="4" /></g>)}
   </svg>
 )
 

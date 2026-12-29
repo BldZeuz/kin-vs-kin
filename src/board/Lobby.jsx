@@ -1,40 +1,40 @@
-import { Plywood, Table } from '../art/Scenery.jsx'
+import { BoardFrame, StatusBar } from '../art/SurveyStage.jsx'
 import { Person } from '../art/Person.jsx'
 import { PosterArt } from '../art/Posters.jsx'
 import { Billboard, Lift, Tower } from '../art/Rooftop.jsx'
 import { BingoTitle } from '../art/BingoHall.jsx'
 import { Parol } from '../art/Fiesta.jsx'
 import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
-import { FamilyHouse } from '../components/FamilyHouse.jsx'
+import { TeamDesk } from '../components/TeamDesk.jsx'
 import { GAMES, SITE, gameById } from '../games.js'
 
 const NEIGHBORS = [{ name: 'Your kin', color: 'tomato' }, { name: 'Their kin', color: 'blue' }]
 
 const KinTitle = () => (
   <>
-    {NEIGHBORS.map((f, i) => <FamilyHouse key={i} side={i} score={false} family={{ ...f, players: ['', '', ''] }} active={null} />)}
-    <Plywood className="absolute! top-[190px] left-[278px] h-[460px] w-[1044px]">
+    {NEIGHBORS.map((f, i) => <TeamDesk key={i} side={i} score={false} family={{ ...f, players: ['', '', ''] }} />)}
+    <BoardFrame x={270} y={170} w={1060} h={500}>
       <div className="flex h-full animate-drop flex-col items-center justify-center">
-        <h1 className="font-sign text-[178px] leading-[1.1] text-tomato [text-shadow:7px_7px_0_#17100b]">Kin vs. Kin</h1>
-        <p className="mt-4 bg-[#17100b] px-8 py-2 text-[44px] font-extrabold text-[#ffd36b]">What did the block say?</p>
+        <h1 className="font-sign text-[176px] leading-[1.1] text-[#ffc93c] [text-shadow:7px_8px_0_#d3222a]">Kin vs. Kin</h1>
+        <p className="mt-5 rounded-full bg-white px-10 py-1.5 text-[44px] font-extrabold text-[#0b1330]">What did the block say?</p>
       </div>
-    </Plywood>
-    <Table status="Find your stoop. We start soon!" />
+    </BoardFrame>
+    <StatusBar>Families, take your places!</StatusBar>
   </>
 )
 
 const QuickTitle = () => (
   <>
-    <Plywood className="absolute! top-[190px] left-[278px] h-[460px] w-[1044px] bg-mustard!">
+    <BoardFrame x={270} y={150} w={1060} h={500}>
       <div className="flex h-full animate-drop flex-col items-center justify-center">
-        <h1 className="font-sign text-[178px] leading-[1.1] text-chalk [text-shadow:7px_7px_0_#17100b]">Quick Five</h1>
+        <h1 className="font-sign text-[176px] leading-[1.1] text-[#ffc93c] [text-shadow:7px_8px_0_#d3222a]">Quick Five</h1>
         <div className="mt-6 flex gap-5" aria-hidden="true">
-          {[1, 2, 3, 4, 5].map((n) => <span key={n} className="flex h-[112px] w-[96px] items-center justify-center border-[6px] border-[#17100b] bg-chalk font-sign text-[68px]">{n}</span>)}
+          {[1, 2, 3, 4, 5].map((n) => <span key={n} className="flex h-[108px] w-[108px] items-center justify-center rounded-[14px] border-[5px] border-[#dbe9ff] bg-[#2a62c4] text-[76px] font-extrabold text-white">{n}</span>)}
         </div>
       </div>
-    </Plywood>
-    {[9, 4].map((seed, i) => <div key={seed} className="absolute bottom-[20px]" style={{ [i ? 'right' : 'left']: 70 }}><Person seed={seed} size={200} hop style={{ animationDelay: `${i * 0.3}s` }} /></div>)}
-    <Table status="Two players. Beat the clock!" />
+    </BoardFrame>
+    {[9, 4].map((seed, i) => <div key={seed} className="absolute bottom-[20px]" style={{ [i ? 'right' : 'left']: 50 }}><Person seed={seed} size={200} hop style={{ animationDelay: `${i * 0.3}s` }} /></div>)}
+    <StatusBar>Two players. Beat the clock!</StatusBar>
   </>
 )
 

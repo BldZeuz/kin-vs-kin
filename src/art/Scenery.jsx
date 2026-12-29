@@ -70,25 +70,6 @@ export function Scenery({ board = true, moon = true }) {
   )
 }
 
-export function Plywood({ children, className = '' }) {
-  return (
-    <div className={`relative border-[8px] border-[#6f4826] bg-ply shadow-[0_0_0_5px_#17100b,14px_16px_0_5px_#0d1f28] ${className}`}>
-      <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 1000 400" aria-hidden="true">
-        <g fill="none" stroke="#c4945a" strokeWidth="2">
-          <path d="M0 40q250 22 500 0t500 8M0 95q200-22 460 4t540-8M0 150q320 26 520 0t480 6M0 215q240-20 480 6t520-10M0 270q300 24 560-2t440 8M0 330q210-22 470 2t530-6M0 372q330 14 1000 0" />
-          <ellipse cx="180" cy="182" rx="34" ry="9" /><ellipse cx="180" cy="182" rx="16" ry="4" />
-          <ellipse cx="760" cy="300" rx="40" ry="10" /><ellipse cx="760" cy="300" rx="18" ry="4" />
-        </g>
-        <path d="M333 0h3v400h-3zM665 0h3v400h-3z" fill="#b98a50" />
-      </svg>
-      {[['left-2', 'top-2'], ['right-2', 'top-2'], ['left-2', 'bottom-2'], ['right-2', 'bottom-2']].map(([x, y]) => (
-        <span key={x + y} className={`absolute ${x} ${y} h-3 w-3 rounded-full bg-bark`} />
-      ))}
-      <div className="relative h-full">{children}</div>
-    </div>
-  )
-}
-
 // Painted cloth banner with swallowtail ends, tied up to the bunting.
 export function Banner({ children, className = '', fill = '#c8331f' }) {
   return (
@@ -102,32 +83,3 @@ export function Banner({ children, className = '', fill = '#c8331f' }) {
     </div>
   )
 }
-
-// The scoring table in front of the board. Its cloth carries the status line.
-export function Table({ children, status }) {
-  return (
-    <div className="absolute top-[664px] left-[372px] h-[236px] w-[856px]">
-      <div className="flex h-[144px] items-end justify-between px-8">{children}</div>
-      <svg viewBox="0 0 856 92" className="absolute bottom-0 left-0 h-[92px] w-full overflow-visible" aria-hidden="true">
-        <defs><pattern id="gingham" width="44" height="44" patternUnits="userSpaceOnUse">
-          <path d="M0 0h44v44H0z" fill="#fbf5e6" /><path d="M0 0h22v44H0z" fill="#c8331f" opacity=".5" /><path d="M0 0h44v22H0z" fill="#c8331f" opacity=".5" />
-        </pattern></defs>
-        <path d="M14 0H842L856 300H0z" fill="url(#gingham)" stroke="#17100b" strokeWidth="5" />
-        <path d="M0-4h856V10H0z" fill="#6f4826" stroke="#17100b" strokeWidth="4" />
-      </svg>
-      {status && (
-        <div key={status} className="absolute right-0 bottom-[12px] left-0 flex justify-center">
-          <div className="animate-pop border-[5px] border-[#17100b] bg-chalk px-8 py-1 text-[40px] leading-[46px] font-extrabold whitespace-nowrap" role="status">{status}</div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// A tin money box used for the bank and the Quick Five total.
-export const Till = ({ label, value }) => (
-  <div className="w-[210px] border-[5px] border-[#17100b] bg-mustard p-[6px] text-center">
-    <div className="text-[23px] leading-[28px] font-extrabold">{label}</div>
-    <div className="bg-[#17100b] font-sign text-[68px] leading-[88px] text-[#ffd36b]">{value}</div>
-  </div>
-)

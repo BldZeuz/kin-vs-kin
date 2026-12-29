@@ -1,3 +1,4 @@
+import { Enter } from '../components/Enter.jsx'
 import { Person } from '../art/Person.jsx'
 import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
 import { paint } from '../components/palette.js'
@@ -72,7 +73,7 @@ function CaseGrid({ v }) {
 
   return (
     <div className="flex h-full flex-col justify-between p-5">
-      <div
+      <Enter move={v.cases.some((c) => c.state === 'opened') ? 'still' : 'deal'}
         className="grid gap-3"
         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       >
@@ -125,7 +126,7 @@ function CaseGrid({ v }) {
             </div>
           )
         })}
-      </div>
+      </Enter>
 
       {hasReveal && (
         <div

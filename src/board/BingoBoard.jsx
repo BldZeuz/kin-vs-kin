@@ -1,3 +1,4 @@
+import { Enter } from '../components/Enter.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Person } from '../art/Person.jsx'
 import { play } from '../audio/sfx.js'
@@ -102,7 +103,7 @@ function Calling({ v, muted }) {
       <div className={`absolute top-[44px] left-[50px] flex h-[600px] w-[430px] flex-col items-center justify-center bg-[#e07a94] ${panel}`}>
         {last || rolling ? (
           <>
-            {rolling ? <Ball number={roll} plain size={370} className="animate-heartbeat" /> : <Ball key={last} number={last} size={370} className="animate-pop" />}
+            {rolling ? <Ball number={roll} plain size={370} className="animate-heartbeat" /> : <Enter key={last} move="roll"><Ball number={last} size={370} /></Enter>}
             <div className="mt-7 flex h-[86px] gap-3">{before.map((n) => <Ball key={n} number={n} size={86} />)}</div>
           </>
         ) : <p className="px-6 text-center font-sign text-[64px] leading-[1.1] text-chalk [text-shadow:4px_4px_0_#17100b]">Get ready!</p>}

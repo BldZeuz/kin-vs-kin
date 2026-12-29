@@ -41,6 +41,8 @@ export default function BoardApp() {
     lastFx.current = view.fx.id
     if (!fresh) return
     if (!view.muted) play(view.fx.type)
+    // The third strike is heard first, then the other family's chance.
+    if (!view.muted && view.fx.type === 'strike' && view.classic?.phase === 'steal') setTimeout(() => play('steal'), 1200)
     // Animated directly: a CSS class would need a remount to replay.
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !scene.current) return
     const t = view.fx.type
