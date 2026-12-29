@@ -7,8 +7,9 @@ const BoardApp = lazy(() => import('./board/BoardApp.jsx'))
 const HostApp = lazy(() => import('./host/HostApp.jsx'))
 const BuzzApp = lazy(() => import('./buzz/BuzzApp.jsx'))
 const BingoApp = lazy(() => import('./bingo/BingoApp.jsx'))
+const WorldApp = lazy(() => import('./world/WorldApp.jsx'))
 const at = (path) => window.location.pathname.startsWith(path)
-const Screen = at('/board') ? BoardApp : at('/buzz') ? BuzzApp : at('/bingo') ? BingoApp : HostApp
+const Screen = at('/board') ? BoardApp : at('/buzz') ? BuzzApp : at('/bingo') ? BingoApp : at('/welcome') ? WorldApp : HostApp
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

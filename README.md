@@ -17,7 +17,7 @@ Typed answers, hidden answers, your notes and AI rulings are never sent to the b
 1. Put this folder in a GitHub repository (private is fine).
 2. In Render choose **New > Blueprint** and pick that repository. It reads `render.yaml`.
 3. Fill in `HOST_CODE`: 10 or more letters, numbers or hyphens. This is your password for the host screen. `GROQ_API_KEY` is optional.
-4. When it is live, open `/host` on your device and `/board` on the TV.
+4. When it is live, open `/host` on your device and `/board` on the TV. `/welcome` is a scroll-through tour of the games to share with guests.
 
 - The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Open it before guests arrive.
 - One site runs one game at a time. Anyone with the link can watch the board; only the host code can control it.
