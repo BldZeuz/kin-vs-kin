@@ -115,10 +115,10 @@ const Deal = () => (
     <Stage>
       <path d="M560 306L640 90H960L1040 306z" fill={LAMP} opacity=".16" />
       <path d="M680 320v-44q0-22 22-22h196q22 0 22 22v44" fill="none" stroke={INK} strokeWidth="28" />
-      <rect x="520" y="316" width="560" height="350" rx="24" fill="#e6a91f" stroke={INK} strokeWidth="10" />
+      <rect x="520" y="316" width="560" height="350" rx="24" fill="#ffcf5a" stroke={INK} strokeWidth="10" />
       <rect x="556" y="350" width="488" height="280" rx="12" fill="none" stroke={INK} strokeWidth="5" opacity=".35" />
       {[590, 950].map((x) => <rect key={x} x={x} y="300" width="60" height="42" rx="8" fill={CREAM} stroke={INK} strokeWidth="7" />)}
-      <Frame of="deal" width={14} fill="#70355a" />
+      <Frame of="deal" width={14} fill="#1a1119" />
       <path d="M470 666h660v94H470z" fill="#8a5c30" stroke={INK} strokeWidth="8" />
     </Stage>
   </>
@@ -138,11 +138,11 @@ const Trivia = () => (
       <rect x="368" y="118" width="864" height="490" fill={INK} stroke="#e6a91f" strokeWidth="10" />
       {[0, 1, 2].map((c) => (
         <g key={c}>
-          <rect x={385 + c * 280} y="136" width="270" height="58" fill="#1d456b" />
+          <rect x={385 + c * 280} y="136" width="270" height="58" fill="#0b13a8" />
           <text x={520 + c * 280} y="177" textAnchor="middle" fontWeight="800" fontSize="34" fill={CREAM}>{['Islands', 'Movies', 'Kitchen'][c]}</text>
           {[0, 1, 2].map((r) => (
             <g key={r}>
-              <rect x={385 + c * 280} y={205 + r * 130} width="270" height="120" fill="#2b5c8a" />
+              <rect x={385 + c * 280} y={205 + r * 130} width="270" height="120" fill="#1220b8" />
               <Sign x={520 + c * 280} y={290 + r * 130} size={70} fill={LAMP}>{(r + 1) * 200}</Sign>
             </g>
           ))}
@@ -169,11 +169,11 @@ const Videoke = () => (
     <VideokeBackdrop />
     <Stage>
       <path d="M720 170L640 40M880 170L960 40" stroke={INK} strokeWidth="12" /><circle cx="640" cy="40" r="14" fill="#e2583f" /><circle cx="960" cy="40" r="14" fill="#e2583f" />
-      <rect x="496" y="164" width="608" height="480" rx="34" fill="#8a5c30" stroke={INK} strokeWidth="10" />
-      <Frame of="tune" width={20} fill="#6f4826" />
-      <path d="M540 566h340v48H540z" fill="#3b2417" stroke={INK} strokeWidth="6" />{[570, 600, 630, 660, 690, 720, 750, 780, 810, 840].map((x) => <path key={x} d={`M${x} 576v28`} stroke="#8a5c30" strokeWidth="6" />)}
+      <rect x="496" y="164" width="608" height="480" rx="34" fill="#2a0b52" stroke="#ff62c8" strokeWidth="10" />
+      <Frame of="tune" width={20} fill="#6ff3ff" />
+      <path d="M540 566h340v48H540z" fill="#0b0614" stroke={INK} strokeWidth="6" />{[570, 600, 630, 660, 690, 720, 750, 780, 810, 840].map((x) => <path key={x} d={`M${x} 576v28`} stroke="#8a5c30" strokeWidth="6" />)}
       {[942, 1022].map((x) => <circle key={x} cx={x} cy="590" r="28" fill={LAMP} stroke={INK} strokeWidth="7" />)}
-      <path d="M560 644h70l-20 56h-70zM970 644h70l20 56h-70z" fill="#6f4826" stroke={INK} strokeWidth="7" />
+      <path d="M560 644h70l-20 56h-70zM970 644h70l20 56h-70z" fill="#43108a" stroke={INK} strokeWidth="7" />
     </Stage>
   </>
 )

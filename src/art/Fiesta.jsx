@@ -1,4 +1,4 @@
-// Fiesta night on the block: banderitas, lanterns and a sari-sari store street.
+// A sunny noon-show set with banderitas and a light-up floor.
 // Shapes extend past 1600x900 so wide or tall TV screens have no black bars.
 const INK = '#17100b'
 const PAPER = ['#c8331f', '#ffd36b', '#2f7a5b', '#fbf5e6', '#f08a24', '#4b86bd']
@@ -21,20 +21,30 @@ function Banderitas({ y, dip, from = -400, to = 2000, shift = 0 }) {
   )
 }
 
+const RAYS = Array.from({ length: 18 }, (_, i) => `rotate(${i * 20} 800 470)`)
+
 export function FiestaBackdrop() {
   return (
     <svg viewBox="0 0 1600 900" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
-      <rect x="-3000" y="-3000" width="7600" height="6900" fill="#2b2350" />
-      <rect x="-3000" y="420" width="7600" height="400" fill="#3f2f66" />
-      {[[120, 190], [420, 110], [760, 170], [1090, 100], [1330, 210], [1520, 130]].map(([x, y], i) => (
-        <circle key={x} cx={x} cy={y} r="4" fill="#ffd36b" className="animate-twinkle" style={{ animationDelay: `${-i * 0.5}s` }} />
+      <defs>
+        <radialGradient id="noon-wall"><stop offset="0" stopColor="#ffe45c" /><stop offset=".45" stopColor="#ff9d1e" /><stop offset="1" stopColor="#e0402a" /></radialGradient>
+        <linearGradient id="noon-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8a2be0" /><stop offset="1" stopColor="#3c0d78" /></linearGradient>
+      </defs>
+      <rect x="-3000" y="-3000" width="7600" height="6900" fill="#e0402a" />
+      <ellipse cx="800" cy="470" rx="1500" ry="1000" fill="url(#noon-wall)" />
+      {/* the sun behind the stage */}
+      {RAYS.map((r) => <path key={r} d="M800 470L590 -2600h420z" fill="#fff3b0" opacity=".3" transform={r} />)}
+      <circle cx="800" cy="470" r="420" fill="#ffd93b" opacity=".55" />
+      {[-40, 1500].map((x, k) => (
+        <g key={x}>
+          <rect x={x} y="120" width="140" height="620" rx="16" fill="#12a5b5" stroke={INK} strokeWidth="6" />
+          {Array.from({ length: 7 }, (_, i) => <circle key={i} cx={x + 70} cy={172 + i * 86} r="24" fill={PAPER[(i + k) % PAPER.length]} stroke={INK} strokeWidth="5" className="animate-twinkle" style={{ animationDelay: `${-i * 0.4}s` }} />)}
+        </g>
       ))}
-      {/* Rooftops along the street */}
-      <path d="M-3000 640h2960l110-90 130 90h150v-70h180v70h230l100-80 120 80h260v-90h190v90h140l120-90 130 90h2700v300H-3000z" fill="#1f193b" stroke={INK} strokeWidth="6" strokeLinejoin="round" />
-      {[[40, 670], [250, 610], [330, 610], [870, 600], [960, 600], [1240, 670]].map(([x, y]) => <rect key={x} x={x} y={y} width="34" height="38" fill="#ffd36b" stroke={INK} strokeWidth="4" />)}
-      <rect x="-3000" y="800" width="7600" height="3100" fill="#4a3324" />
-      <path d="M-3000 800h7600" stroke={INK} strokeWidth="7" />
-      <Banderitas y={-14} dip={46} />
+      <rect x="-3000" y="730" width="7600" height="3200" fill="url(#noon-floor)" />
+      <path d="M-3000 730h7600" stroke="#ffe45c" strokeWidth="10" />
+      <ellipse cx="800" cy="860" rx="640" ry="80" fill="#fff" opacity=".12" />
+      <Banderitas y={-14} dip={40} />
     </svg>
   )
 }

@@ -60,7 +60,7 @@ export function BoardScene({ view, at, muted, sceneRef }) {
   const place = view?.screen === 'menu' ? `menu-${lobby}` : view?.screen
   return (
     <>
-      {hotSeat ? <MillionaireStage view={millionaire} /> : vault ? <VaultBackdrop /> : quiz ? <QuizBackdrop /> : videoke ? <VideokeBackdrop /> : fiesta ? <FiestaBackdrop /> : hall ? <BingoBackdrop /> : survey ? <SurveyStage /> : <Scenery board={false} moon={false} />}
+      {hotSeat ? <MillionaireStage view={millionaire} /> : vault ? <VaultBackdrop banker={['banker_ring', 'offer'].includes(deal?.phase)} /> : quiz ? <QuizBackdrop /> : videoke ? <VideokeBackdrop /> : fiesta ? <FiestaBackdrop /> : hall ? <BingoBackdrop /> : survey ? <SurveyStage /> : <Scenery board={false} moon={false} />}
       <div ref={sceneRef} className="absolute inset-0">
         {classic?.phase === 'over' ? <Champions view={classic} />
           : classic ? <ClassicBoard view={classic} fx={view.fx} at={at} muted={muted} />
@@ -73,7 +73,7 @@ export function BoardScene({ view, at, muted, sceneRef }) {
                         : bingo ? <BingoBoard view={bingo} muted={muted} />
                         : <Lobby game={lobby} />}
       </div>
-      <StageFx view={view} tension={classic || millionaire ? 'off' : tensionLevel(view)} />
+      <StageFx view={view} tension={quick ? tensionLevel(view) : 'off'} />
       {(quick?.won || millionaire?.celebrate || deal?.celebrate || jeopardy?.celebrate || tune?.celebrate || henyo?.celebrate || bingo?.celebrate) && <Confetti />}
       <Wipe place={place} />
     </>

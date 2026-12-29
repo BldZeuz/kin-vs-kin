@@ -190,7 +190,7 @@ export function jeopardyStep(j, a, now) {
         wager: 0,
         lastResult: null,
         clock: null,
-      }, 'start']
+      }, 'clue']
     }
     case 'J_OPEN_BUZZ':
       if (j.phase !== 'clue_read') return null

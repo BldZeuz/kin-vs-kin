@@ -19,9 +19,9 @@ export function ScoreWall({ players, bg = '#0d1d2f' }) {
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 260px))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
       {players.map(({ name, color, text, tone, negative, dim }, i) => {
         const { hex, ink } = paint(color)
-        const [back, front] = TONES[tone] ?? [bg, negative ? '#ff8a73' : '#ffd36b']
+        const [back, front] = TONES[tone] ?? [bg, negative ? '#ff8a73' : '#fff']
         return (
-          <div key={i} className={`flex min-w-0 flex-col border-[4px] border-[#17100b] text-center ${tone === 'on' ? 'ring-4 ring-mustard' : ''} ${dim ? 'opacity-45 saturate-50' : ''}`}>
+          <div key={i} className={`flex min-w-0 flex-col overflow-hidden rounded-[10px] border-[3px] border-white/45 text-center ${tone === 'on' ? 'ring-4 ring-mustard' : ''} ${dim ? 'opacity-45 saturate-50' : ''}`}>
             <div className="truncate px-1 leading-[1.15] font-extrabold" style={{ background: hex, color: ink, fontSize: nameSize }}>{name}</div>
             <div className="flex min-h-0 flex-1 items-center justify-center truncate px-1 leading-none font-extrabold tabular-nums" style={{ background: back, color: front, fontSize: score }}>{text}</div>
           </div>
@@ -41,7 +41,7 @@ export function RankGrid({ items, perColumn = 8, className = '' }) {
       {items.map(({ key, rank, name, color, value, best, dim }) => {
         const { hex, ink } = paint(color)
         return (
-          <li key={key} className={`flex min-w-0 items-stretch border-[4px] border-[#17100b] leading-none font-extrabold text-[#17100b] ${best ? 'bg-mustard' : 'bg-chalk'} ${dim ? 'opacity-60' : ''}`}>
+          <li key={key} className={`flex min-w-0 items-stretch overflow-hidden rounded-[9px] leading-none font-extrabold text-[#17100b] ${best ? 'bg-mustard' : 'bg-chalk'} ${dim ? 'opacity-60' : ''}`}>
             {rank && <span className="flex w-[1.9em] shrink-0 items-center justify-center font-sign">{rank}</span>}
             <span className="flex min-w-0 flex-1 items-center px-2" style={{ background: hex, color: ink }}><span className="truncate leading-[1.2]">{name}</span></span>
             <span className="flex max-w-[58%] shrink-0 items-center px-2 tabular-nums"><span className="truncate leading-[1.2]">{value}</span></span>

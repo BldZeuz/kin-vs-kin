@@ -1,12 +1,16 @@
-import { Enter } from '../components/Enter.jsx'
+import { animate, createTimeline } from 'animejs'
+import { BriefcaseIcon, DealButton, RotaryPhone } from '../art/Vault.jsx'
 import { Person } from '../art/Person.jsx'
-import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
+import { Enter } from '../components/Enter.jsx'
+import { useEnter, useFleeting } from '../components/motion.js'
 import { paint } from '../components/palette.js'
+import { fit, Pill } from '../components/Show.jsx'
 import { formatRung } from '../game/ladder.js'
 import { RankGrid } from './Crowd.jsx'
 
-const fit = (text, steps) => steps.find(([max]) => (text?.length ?? 0) <= max)[1]
+const GOLD = '#ffcf5a'
 const isPrize = (p) => p && (p.amount > 0 || Boolean(p.label))
+const glass = 'rounded-[20px] border-[5px] border-[#ffcf5a] bg-[#1b0a16]/92'
 
 function statusLine(v) {
   switch (v.phase) {
@@ -24,38 +28,23 @@ function statusLine(v) {
   }
 }
 
+// The money boards. A prize goes dark when its case is opened.
+const BAR = { left: 'linear-gradient(#6db4ff, #1c4fc0 55%, #12348a)', right: 'linear-gradient(#ff8f5a, #d42a22 55%, #8f1218)', top: 'linear-gradient(#ffeeb0, #f5b32c 55%, #c1740d)' }
 function PrizeColumn({ items, currency, side }) {
   const n = items.length
-  const rowH = Math.floor(Math.min(72, (790 - (n - 1) * 5) / Math.max(1, n)))
-  const baseFont = n >= 12 ? 24 : n >= 9 ? 28 : 34
+  const rowH = Math.min(66, 690 / Math.max(1, n) - 8)
+  const base = Math.min(36, rowH * 0.66)
   return (
-    <aside
-      aria-label={side === 'left' ? 'Low prizes' : 'High prizes'}
-      className={`absolute top-[56px] ${side === 'left' ? 'left-[22px]' : 'right-[22px]'} flex h-[816px] w-[264px] flex-col justify-center gap-[5px]`}
-    >
+    <aside aria-label={side === 'left' ? 'Low prizes' : 'High prizes'}
+      className={`absolute top-[22px] ${side === 'left' ? 'left-[20px]' : 'right-[20px]'} flex w-[262px] flex-col gap-[8px] rounded-[16px] border-[5px] border-[#d9c08a] bg-[#0f060d] p-[10px]`}>
       {items.map((p) => {
         const text = formatRung(p, currency)
-        const baseColor = side === 'left'
-          ? 'bg-blue text-chalk border-[#17100b]'
-          : p.top
-            ? 'shimmer-sweep bg-tomato text-chalk border-[#17100b]'
-            : 'bg-mustard text-[#17100b] border-[#17100b]'
         return (
-          <div
-            key={p.id}
-            style={{ height: rowH }}
-            className={`flex items-center justify-center border-[4px] px-2.5 text-center font-extrabold leading-none transition-all duration-500 ${
-              p.opened
-                ? 'border-[#3e2a4d] bg-[#191021] text-chalk/30 line-through decoration-tomato decoration-[3px]'
-                : `${baseColor} shadow-[0_4px_0_#17100b]`
-            }`}
-          >
-            <span
-              className="w-full truncate tabular-nums"
-              style={{ fontSize: text.length > 13 ? baseFont - 7 : text.length > 10 ? baseFont - 4 : baseFont }}
-            >
-              {text}
-            </span>
+          <div key={p.id} className="relative overflow-hidden rounded-[7px]" style={{ height: rowH }}>
+            <div className="absolute inset-0 bg-[#2a1822]" />
+            <div className={`absolute inset-0 transition-all duration-700 ${p.opened ? 'scale-x-0 opacity-0' : ''}`} style={{ background: p.top ? BAR.top : BAR[side], transformOrigin: side }} />
+            <div className={`relative flex h-full items-center justify-center px-2 leading-none font-extrabold whitespace-nowrap tabular-nums transition-colors duration-700 ${p.opened ? 'text-white/25' : p.top ? 'text-[#2a1200]' : 'text-white'}`}
+              style={{ fontSize: Math.min(base, 225 / (Math.max(5, text.length) * 0.5)) }}>{text}</div>
           </div>
         )
       })}
@@ -63,208 +52,112 @@ function PrizeColumn({ items, currency, side }) {
   )
 }
 
-function CaseGrid({ v }) {
+function Cases({ v }) {
   const n = v.cases.length
-  const cols = n <= 16 ? 4 : n <= 20 ? 5 : n <= 24 ? 6 : 7
-  const rows = Math.ceil(n / cols)
-  const hasReveal = Boolean(v.lastReveal) && v.phase !== 'pick_own'
-  const availH = hasReveal ? 386 : 476
-  const cellH = Math.floor(Math.min(118, (availH - (rows - 1) * 12) / rows))
-
+  const rows = n <= 12 ? 2 : n <= 21 ? 3 : 4
+  const cols = Math.ceil(n / rows)
+  const size = Math.min(180, 980 / cols - 14, (540 / rows - 24) / 0.767)
   return (
-    <div className="flex h-full flex-col justify-between p-5">
-      <Enter move={v.cases.some((c) => c.state === 'opened') ? 'still' : 'deal'}
-        className="grid gap-3"
-        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-      >
-        {v.cases.map((c) => {
-          const isPlayer = c.state === 'player'
-          const isSel = c.state === 'selected'
-          const isOpen = c.state === 'opened'
-          const revealText = isOpen ? formatRung(c, v.currency) : null
-
-          if (isOpen) {
+    <Enter move={v.cases.some((c) => c.state === 'opened') ? 'still' : 'deal'} className="absolute top-[88px] left-[300px] flex h-[572px] w-[1000px] flex-col justify-evenly">
+      {Array.from({ length: rows }, (_, r) => (
+        <div key={r} className="flex justify-center gap-[14px] border-b-[12px] border-[#7a2a1f] pb-[3px] shadow-[0_4px_0_#ffcf5a]">
+          {v.cases.slice(r * cols, (r + 1) * cols).map((c) => {
+            const text = c.state === 'opened' ? formatRung(c, v.currency) : ''
             return (
-              <div
-                key={c.num}
-                style={{ height: cellH }}
-                className="flex flex-col items-center justify-center border-[4px] border-[#4d2e60] bg-[#191021] px-2 text-center"
-              >
-                <span className="text-[16px] leading-none font-bold text-chalk/45">#{c.num}</span>
-                <span
-                  className="mt-1 w-full truncate font-extrabold leading-tight text-chalk/75 tabular-nums"
-                  style={{ fontSize: fit(revealText, [[7, 26], [11, 21], [999, 17]]) }}
-                >
-                  {revealText}
-                </span>
+              <div key={c.num} className={`transition-transform duration-300 ${c.state === 'selected' ? '-translate-y-2 scale-110' : ''}`} aria-label={`Case ${c.num}${text && `, ${text}`}`}>
+                {c.state === 'player'
+                  ? <div className="grid place-items-center rounded-[10px] border-[3px] border-dashed border-[#ffcf5a]/70 text-center text-[24px] leading-tight font-extrabold text-[#ffcf5a]" style={{ width: size, height: size * 0.767 }}>#{c.num}<br />yours</div>
+                  : (
+                    <BriefcaseIcon num={c.num} size={size} look={c.state === 'opened' ? 'open' : c.state === 'selected' ? 'selected' : 'steel'}>
+                      {text && <text x="60" y="66" textAnchor="middle" fontWeight="800" fontSize={Math.min(27, 100 / (Math.max(3, text.length) * 0.5))} fill="#fff" opacity=".75">{text}</text>}
+                    </BriefcaseIcon>
+                  )}
               </div>
             )
-          }
-
-          return (
-            <div
-              key={c.num}
-              style={{ height: cellH }}
-              className={`relative flex flex-col items-center justify-center border-[5px] border-[#17100b] shadow-[0_5px_0_#17100b] transition-transform ${
-                isPlayer
-                  ? 'bg-plum text-[#ffd36b]'
-                  : isSel
-                    ? 'scale-[1.06] animate-pulse-glow bg-[#ffd36b] text-[#17100b]'
-                    : 'bg-mustard text-[#17100b]'
-              }`}
-            >
-              {/* briefcase handle */}
-              <span className="absolute -top-[9px] left-1/2 h-[10px] w-[36%] -translate-x-1/2 rounded-t-[6px] border-x-[4px] border-t-[4px] border-[#17100b] bg-transparent" />
-              <span className="font-sign leading-none" style={{ fontSize: cellH >= 96 ? 48 : 38 }}>
-                {c.num}
-              </span>
-              {isPlayer && (
-                <span className="mt-0.5 rounded bg-[#17100b] px-2 text-[14px] font-extrabold tracking-wide text-[#ffd36b] uppercase">
-                  Yours
-                </span>
-              )}
-            </div>
-          )
-        })}
-      </Enter>
-
-      {hasReveal && (
-        <div
-          key={`${v.lastReveal.num}-${v.lastReveal.amount}`}
-          className={`mt-3 flex animate-stamp items-center justify-center gap-4 border-[5px] border-[#17100b] px-6 py-2 text-center shadow-[0_5px_0_#17100b] ${
-            v.lastReveal.high ? 'bg-tomato text-chalk' : 'bg-bottle text-chalk'
-          }`}
-        >
-          <span className="text-[28px] font-extrabold">
-            {v.lastReveal.high ? 'Ouch!' : 'Nice!'} Case #{v.lastReveal.num} held
-          </span>
-          <span className="font-sign text-[44px] leading-none text-[#ffd36b] tabular-nums">
-            {formatRung(v.lastReveal, v.currency)}
-          </span>
+          })}
         </div>
-      )}
+      ))}
+    </Enter>
+  )
+}
+
+// The case swings open in the middle of the TV, then gets out of the way.
+function Opened({ v }) {
+  const r = v.lastReveal
+  const text = formatRung(r, v.currency)
+  const here = useFleeting(2600)
+  const ref = useEnter((el) => createTimeline()
+    .add(el, { scale: [0.3, 1], opacity: [0, 1], duration: 380, ease: 'outBack(1.3)' }, 0)
+    .add(el.querySelector('[data-lid]'), { scaleY: [1, -0.72], duration: 460, ease: 'inOutQuad' }, 330)
+    .add(el.querySelector('[data-money]'), { scale: [0.2, 1], opacity: [0, 1], duration: 380, ease: 'outBack(1.6)' }, 560)
+    .add(el, { scale: 0.7, opacity: 0, duration: 260, ease: 'inQuad' }, 2300))
+  return here && (
+    <div ref={ref} className="absolute top-[150px] left-[540px] z-20 h-[430px] w-[520px]">
+      <div className="absolute inset-[-70px] rounded-full" style={{ background: `radial-gradient(${r.high ? '#ff3b3bcc' : '#54e08acc'}, transparent 68%)` }} />
+      <svg viewBox="0 0 520 430" className="absolute inset-0 overflow-visible" aria-hidden="true">
+        <g data-lid="" style={{ transformOrigin: '260px 190px' }}><rect x="30" y="190" width="460" height="200" rx="22" fill="#c7d0da" stroke="#2a2630" strokeWidth="8" /><rect x="58" y="212" width="404" height="156" rx="12" fill="#3a1524" /></g>
+        <rect x="20" y="190" width="480" height="214" rx="22" fill="#dfe6ee" stroke="#2a2630" strokeWidth="8" /><rect x="48" y="214" width="424" height="166" rx="12" fill="#3a1524" />
+        <text x="260" y="164" textAnchor="middle" fontWeight="800" fontSize="46" fill="#fff">Case {r.num}</text>
+      </svg>
+      <div data-money="" className="absolute inset-x-[52px] top-[218px] grid h-[158px] place-items-center text-center leading-none font-extrabold whitespace-nowrap text-white tabular-nums" style={{ fontSize: Math.min(110, 400 / (Math.max(4, text.length) * 0.5)) }}>{text}</div>
     </div>
   )
 }
 
-function BankerRing({ v }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-5 px-8 text-center">
-      <RotaryPhone size={185} ringing />
-      <div className="font-sign text-[66px] leading-none text-[#ffd36b] [text-shadow:5px_5px_0_#17100b]">
-        Banker is calling…
-      </div>
-      {v.lastReveal && (
-        <div className="border-[4px] border-[#17100b] bg-chalk px-6 py-1.5 text-[28px] font-extrabold text-[#17100b]">
-          Last opened: #{v.lastReveal.num} ({formatRung(v.lastReveal, v.currency)})
-        </div>
-      )}
-    </div>
-  )
-}
+const Panel = ({ children, className = '' }) => <div className={`absolute top-[96px] left-[320px] flex h-[540px] w-[960px] flex-col items-center justify-center px-8 text-center ${glass} ${className}`}>{children}</div>
 
+const BankerRing = () => (
+  <Enter move="zoom" className="absolute inset-0">
+    <Panel><RotaryPhone size={250} ringing /><h1 className="mt-10 font-sign text-[76px] leading-none whitespace-nowrap text-[#ffcf5a]">The Banker is calling</h1></Panel>
+  </Enter>
+)
+
+// The offer slams down one piece at a time.
 function OfferCard({ v }) {
-  const offerText = formatRung(v.offer, v.currency)
+  const text = formatRung(v.offer, v.currency)
+  const ref = useEnter((el) => animate(el, { scale: [2.6, 1], opacity: [0, 1], duration: 520, delay: 420, ease: 'outBack(1.2)' }))
   return (
-    <div className="flex h-full animate-drop flex-col items-center justify-center px-8 text-center">
-      <div className="text-[30px] font-extrabold tracking-wide text-[#ffd36b] uppercase">The Banker offers</div>
-      <div
-        className="shimmer-sweep mt-3 animate-stamp border-[6px] border-[#17100b] bg-mustard px-10 py-3 font-sign leading-none text-[#17100b] shadow-[8px_8px_0_#17100b] tabular-nums"
-        style={{ fontSize: fit(offerText, [[8, 108], [13, 82], [20, 62], [999, 46]]) }}
-      >
-        {offerText}
-      </div>
-      {v.offer.swapOffered && (
-        <div className="mt-3 border-[4px] border-[#17100b] bg-bottle px-5 py-1 text-[26px] font-extrabold text-chalk">
-          Swap offer available!
-        </div>
-      )}
-      {v.offer.note && (
-        <p className="mt-4 max-w-[780px] border-[4px] border-[#17100b] bg-chalk px-6 py-2 text-[28px] leading-tight font-extrabold text-[#17100b] text-balance">
-          &ldquo;{v.offer.note}&rdquo;
-        </p>
-      )}
-      {v.offerHistory.length > 0 && (
-        <div className="mt-5 flex flex-wrap justify-center gap-2 text-[20px] font-bold text-chalk/85">
-          <span className="opacity-70">Previous:</span>
-          {v.offerHistory.slice(-5).map((h, i) => (
-            <span key={i} className="border-2 border-[#17100b] bg-[#191021] px-2.5 py-0.5 tabular-nums">
-              {formatRung(h, v.currency)}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
+    <Panel>
+      <p className="text-[42px] leading-none font-extrabold text-white">The Banker&rsquo;s offer</p>
+      <div ref={ref} className="my-6 w-full rounded-[14px] py-5 leading-none font-extrabold whitespace-nowrap text-[#2a1200] tabular-nums" style={{ background: BAR.top, fontSize: Math.min(v.offer.note ? 116 : 158, 860 / (Math.max(5, text.length) * 0.52)) }}>{text}</div>
+      <div className="flex items-center gap-10 font-sign text-[70px] leading-none"><span className="text-[#54e08a]">Deal</span><DealButton lit size={130} /><span className="text-[#ff5a4d]">No Deal</span></div>
+      {v.offer.swapOffered && <p className="mt-4 text-[32px] font-extrabold text-[#ffcf5a]">Or swap your case</p>}
+      {v.offer.note && <p className="mt-4 max-w-[820px] text-[30px] leading-tight font-bold text-balance text-white">&ldquo;{v.offer.note}&rdquo;</p>}
+    </Panel>
   )
 }
 
-function FinalChoice({ v }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-6 px-8 text-center">
-      <div className="font-sign text-[58px] leading-none text-[#ffd36b] [text-shadow:4px_4px_0_#17100b]">
-        Two Briefcases Left!
-      </div>
-      <div className="flex items-center gap-12">
-        <div className="flex flex-col items-center">
-          <BriefcaseIcon num={v.playerCase} look="player" size={190} />
-          <span className="mt-2 border-[4px] border-[#17100b] bg-plum px-5 py-1 text-[26px] font-extrabold text-chalk">
-            Keep yours
-          </span>
-        </div>
-        <span className="font-sign text-[52px] text-chalk">OR</span>
-        <div className="flex flex-col items-center">
-          <BriefcaseIcon num={v.otherCaseNum} look="selected" size={190} />
-          <span className="mt-2 border-[4px] border-[#17100b] bg-mustard px-5 py-1 text-[26px] font-extrabold text-[#17100b]">
-            Swap for #{v.otherCaseNum}
-          </span>
-        </div>
-      </div>
-    </div>
-  )
-}
+const FinalChoice = ({ v }) => (
+  <Panel>
+    <h1 className="font-sign text-[68px] leading-none text-[#ffcf5a]">Two cases left!</h1>
+    <Enter move="deal" className="mt-12 flex items-center gap-16">
+      {[[v.playerCase, 'player', 'Keep yours'], [v.otherCaseNum, 'steel', 'Swap']].map(([num, look, label]) => (
+        <div key={label}><BriefcaseIcon num={num} look={look} size={300} /><p className="mt-3 text-[44px] font-extrabold text-white">{label}</p></div>
+      ))}
+    </Enter>
+  </Panel>
+)
 
-function RevealOwn({ v }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-5 px-8 text-center">
-      <div className="text-[36px] font-extrabold text-chalk">
-        {v.dealt ? 'Let’s see what was inside your case…' : 'The moment of truth!'}
-      </div>
-      <div className="animate-hop">
-        <BriefcaseIcon num={v.playerCase} look="player" size={230} />
-      </div>
-      <div className="font-sign text-[50px] leading-none text-[#ffd36b]">
-        Case #{v.playerCase}
-      </div>
-    </div>
-  )
-}
+const RevealOwn = ({ v }) => (
+  <Panel>
+    <p className="text-[44px] font-extrabold text-white">{v.dealt ? 'What was in your case all along?' : 'The moment of truth!'}</p>
+    <div className="mt-8 animate-heartbeat"><BriefcaseIcon num={v.playerCase} look="player" size={420} /></div>
+  </Panel>
+)
 
 function Ending({ v }) {
   const prize = formatRung(v.payout, v.currency)
   const own = v.ownCase && formatRung(v.ownCase, v.currency)
-  const goodDeal = v.dealt && v.ownCase && v.payout.amount >= v.ownCase.amount
+  const good = v.dealt && v.ownCase && v.payout.amount >= v.ownCase.amount
   return (
-    <div className="flex h-full animate-drop flex-col items-center justify-center px-8 text-center">
-      <div className="font-sign leading-[1.08] text-[#ffd36b] [text-shadow:6px_6px_0_#17100b]" style={{ fontSize: fit(v.player.name, [[8, 92], [12, 74], [999, 58]]) }}>
-        {v.player.name}
-      </div>
-      <div className="text-[36px] font-extrabold text-chalk">
-        {v.dealt ? 'took the deal!' : isPrize(v.payout) ? 'takes home' : 'leaves empty-handed!'}
-      </div>
-      {isPrize(v.payout) && (
-        <div
-          className="mt-4 border-[6px] border-[#17100b] bg-mustard px-10 py-2 font-sign leading-none text-[#17100b] shadow-[8px_8px_0_#17100b] tabular-nums"
-          style={{ fontSize: fit(prize, [[9, 86], [14, 62], [999, 44]]) }}
-        >
-          {prize}
-        </div>
-      )}
-      {v.dealt && own && (
-        <div className={`mt-5 border-[4px] border-[#17100b] px-6 py-2 text-[28px] font-extrabold text-chalk ${goodDeal ? 'bg-bottle' : 'bg-tomato'}`}>
-          Inside case #{v.ownCase.num}: {own} — {goodDeal ? 'Great deal!' : 'What a twist!'}
-        </div>
-      )}
-    </div>
+    <Enter move="zoom" className="absolute inset-0">
+      <Panel>
+        <h1 className="font-sign leading-[1.08] text-white" style={{ fontSize: fit(v.player.name, [[8, 104], [12, 84], [999, 62]]) }}>{v.player.name}</h1>
+        <p className="text-[42px] font-extrabold text-white">{v.dealt ? 'took the deal!' : isPrize(v.payout) ? 'takes home' : 'leaves empty-handed!'}</p>
+        {isPrize(v.payout) && <div className="mt-5 w-full rounded-[14px] py-5 leading-none font-extrabold whitespace-nowrap text-[#2a1200] tabular-nums" style={{ background: BAR.top, fontSize: Math.min(140, 860 / (Math.max(5, prize.length) * 0.52)) }}>{prize}</div>}
+        {v.dealt && own && <p className={`mt-6 rounded-full px-8 text-[34px] leading-[60px] font-extrabold ${good ? 'bg-[#54e08a] text-[#06210f]' : 'bg-[#d42a22] text-white'}`}>Case {v.ownCase.num} had {own}. {good ? 'Great deal!' : 'What a twist!'}</p>}
+      </Panel>
+    </Enter>
   )
 }
 
@@ -279,7 +172,7 @@ function Standings({ v }) {
   const title = !final ? 'Standings so far' : names.length > 2 ? 'It’s a tie!' : names.length ? `${names.join(' & ')} ${names.length > 1 ? 'tie' : 'wins'}!` : 'Finished!'
   return (
     <div className="flex h-full flex-col px-7 py-5">
-      <h1 className="text-center font-sign leading-tight text-[#ffd36b] [text-shadow:5px_5px_0_#17100b]" style={{ fontSize: fit(title, [[16, 72], [24, 56], [999, 44]]) }}>
+      <h1 className="text-center font-sign leading-tight text-[#ffcf5a]" style={{ fontSize: fit(title, [[16, 72], [24, 56], [999, 44]]) }}>
         {title}
       </h1>
       {order.length > 6 ? (
@@ -293,8 +186,8 @@ function Standings({ v }) {
           const best = champions.includes(i)
           const { hex, ink } = paint(v.contestants[i].color)
           return (
-            <li key={i} className={`flex h-[56px] items-center gap-4 border-[5px] border-[#17100b] pr-5 ${best ? 'bg-mustard text-[#17100b]' : 'bg-chalk text-[#17100b]'} ${x ? '' : 'opacity-60'}`}>
-              <span className="flex h-full w-[250px] shrink-0 items-center truncate border-r-[5px] border-[#17100b] px-4 text-[28px] font-extrabold" style={{ background: hex, color: ink }}>
+            <li key={i} className={`flex h-[56px] items-center gap-4 overflow-hidden rounded-[10px] pr-5 text-[#17100b] ${best ? 'bg-[#ffcf5a]' : 'bg-white'} ${x ? '' : 'opacity-60'}`}>
+              <span className="flex h-full w-[250px] shrink-0 items-center truncate px-4 text-[28px] font-extrabold" style={{ background: hex, color: ink }}>
                 {v.contestants[i].name}
               </span>
               <span className="truncate text-[24px] font-bold">
@@ -309,93 +202,39 @@ function Standings({ v }) {
   )
 }
 
+const Tag = ({ label, children }) => <div className="text-center leading-none font-extrabold text-white"><div className="text-[24px] text-[#ffcf5a]">{label}</div><div className="mt-2 text-[40px] whitespace-nowrap tabular-nums">{children}</div></div>
+
 export function DealBoard({ view: v }) {
   const sorted = [...v.board].sort((a, b) => a.amount - b.amount || a.id - b.id)
   const half = Math.floor(sorted.length / 2)
   const topId = sorted.at(-1)?.id
-  const lowItems = sorted.slice(0, half)
-  const highItems = sorted.slice(half).map((p) => ({ ...p, top: p.id === topId }))
   const { hex, ink } = paint(v.player.color)
-  const phoneLit = v.phase === 'banker_ring' || v.phase === 'offer'
   const lastOffer = v.offerHistory.at(-1)
-
+  const cases = ['pick_own', 'pick_open', 'dealt_playout'].includes(v.phase)
+  const status = statusLine(v)
   return (
     <>
-      <PrizeColumn items={lowItems} currency={v.currency} side="left" />
-      <PrizeColumn items={highItems} currency={v.currency} side="right" />
-
-      {/* Top Marquee Header */}
-      <header className="absolute top-[48px] left-[304px] flex h-[108px] w-[992px] items-center justify-between border-[6px] border-[#17100b] bg-plum px-7 shadow-[0_6px_0_#17100b]">
-        <div className="min-w-0">
-          <div className="font-sign text-[44px] leading-none text-[#ffd36b] [text-shadow:3px_3px_0_#17100b]">
-            Briefcase Negotiation
+      <PrizeColumn items={sorted.slice(0, half)} currency={v.currency} side="left" />
+      <PrizeColumn items={sorted.slice(half).map((p) => ({ ...p, top: p.id === topId }))} currency={v.currency} side="right" />
+      {v.phase === 'standings' ? <div className={`absolute top-[96px] left-[320px] h-[740px] w-[960px] ${glass}`}><Standings v={v} /></div>
+        : v.phase === 'over' ? <Ending v={v} />
+          : v.phase === 'banker_ring' ? <BankerRing />
+            : v.phase === 'offer' ? <OfferCard key={`${v.offer.amount}${v.offer.label}`} v={v} />
+              : v.phase === 'final_choice' ? <FinalChoice v={v} />
+                : v.phase === 'reveal_own' ? <RevealOwn v={v} /> : <Cases v={v} />}
+      {v.lastReveal && cases && v.phase !== 'pick_own' && <Opened key={v.lastReveal.num} v={v} />}
+      {v.phase !== 'standings' && (
+        <footer className="absolute top-[664px] left-[320px] flex h-[152px] w-[960px] items-center justify-between gap-6">
+          <div className="flex items-end gap-4 self-end">
+            <Person seed={v.player.seed} size={92} hop={v.celebrate} />
+            <div className="mb-5"><div className="max-w-[270px] truncate rounded-[8px] px-5 text-[36px] leading-[50px] font-extrabold" style={{ background: hex, color: ink }}>{v.player.name}</div>
+              {v.contestants.length > 1 && <div className="mt-1 text-[24px] font-bold text-white">Player {v.turn + 1} of {v.contestants.length}</div>}</div>
           </div>
-          <div className="mt-1 truncate text-[26px] leading-none font-extrabold text-chalk" role="status">
-            {statusLine(v)}
-          </div>
-        </div>
-        <div className="shrink-0">
-          <RotaryPhone size={86} ringing={phoneLit} />
-        </div>
-      </header>
-
-      {/* Center Stage Panel */}
-      <main className="absolute top-[170px] left-[304px] h-[520px] w-[992px] overflow-hidden border-[6px] border-[#17100b] bg-[#2a1a35] shadow-[0_8px_0_#17100b]">
-        {v.phase === 'standings' ? <Standings v={v} />
-          : v.phase === 'over' ? <Ending v={v} />
-            : v.phase === 'banker_ring' ? <BankerRing v={v} />
-              : v.phase === 'offer' ? <OfferCard v={v} />
-                : v.phase === 'final_choice' ? <FinalChoice v={v} />
-                  : v.phase === 'reveal_own' ? <RevealOwn v={v} />
-                    : <CaseGrid v={v} />}
-      </main>
-
-      {/* Bottom Contestant Podium */}
-      <footer className="absolute top-[704px] left-[304px] flex h-[168px] w-[992px] items-center justify-between gap-6 border-[6px] border-[#17100b] bg-[#5c3621] px-6 shadow-[0_8px_0_#17100b]">
-        <div className="flex items-end gap-4">
-          <div className="-mb-[6px] shrink-0 overflow-hidden">
-            <Person seed={v.player.seed} size={86} hop={v.celebrate || v.phase === 'over'} />
-          </div>
-          <div className="mb-3">
-            <div className="max-w-[290px] truncate border-[4px] border-[#17100b] px-4 py-1 text-[32px] leading-tight font-extrabold" style={{ background: hex, color: ink }}>
-              {v.player.name}
-            </div>
-            {v.contestants.length > 1 && (
-              <div className="mt-1 text-[20px] font-bold text-chalk/85">
-                Player {v.turn + 1} of {v.contestants.length}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-5">
-          {v.dealt && (
-            <div className="border-[4px] border-[#17100b] bg-bottle px-5 py-2 text-center text-chalk">
-              <div className="text-[16px] leading-none font-bold uppercase">Deal Locked</div>
-              <div className="mt-0.5 font-sign text-[34px] leading-none text-[#ffd36b] tabular-nums">
-                {formatRung(v.payout, v.currency)}
-              </div>
-            </div>
-          )}
-          {!v.dealt && lastOffer && (
-            <div className="border-[4px] border-[#17100b] bg-[#191021] px-4 py-2 text-center text-chalk">
-              <div className="text-[15px] leading-none font-bold uppercase opacity-75">Last Offer</div>
-              <div className="mt-0.5 text-[28px] leading-none font-extrabold text-[#ffd36b] tabular-nums">
-                {formatRung(lastOffer, v.currency)}
-              </div>
-            </div>
-          )}
-          {v.playerCase !== null && (
-            <div className="flex items-center gap-3 border-[4px] border-[#17100b] bg-plum px-4 py-1.5 text-chalk">
-              <BriefcaseIcon num={v.playerCase} look="player" size={76} />
-              <div className="text-left">
-                <div className="text-[16px] leading-none font-bold uppercase text-[#ffd36b]">Your Case</div>
-                <div className="font-sign text-[38px] leading-tight">#{v.playerCase}</div>
-              </div>
-            </div>
-          )}
-        </div>
-      </footer>
+          {v.dealt ? <Tag label="Deal made">{formatRung(v.payout, v.currency)}</Tag> : lastOffer && <Tag label="Last offer">{formatRung(lastOffer, v.currency)}</Tag>}
+          <div className="flex items-center gap-6"><DealButton lit={v.phase === 'offer'} size={132} />{v.playerCase !== null && <BriefcaseIcon num={v.playerCase} look="player" size={172} />}</div>
+        </footer>
+      )}
+      {status && v.phase !== 'standings' && <div className="absolute bottom-[14px] left-[310px] flex w-[980px] justify-center"><Pill style={{ background: GOLD, color: '#2a1200' }}>{status}</Pill></div>}
     </>
   )
 }

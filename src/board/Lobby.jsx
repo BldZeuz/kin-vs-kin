@@ -3,7 +3,7 @@ import { Person } from '../art/Person.jsx'
 import { PosterArt } from '../art/Posters.jsx'
 import { Lozenge, Seat } from '../art/HotSeat.jsx'
 import { BingoTitle } from '../art/BingoHall.jsx'
-import { Parol } from '../art/Fiesta.jsx'
+import { Equalizer, Record } from '../art/VideokeStage.jsx'
 import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
 import { Enter } from '../components/Enter.jsx'
 import { TeamDesk } from '../components/TeamDesk.jsx'
@@ -51,78 +51,57 @@ const ClimbTitle = () => (
 
 const DealTitle = () => (
   <>
-    <div className="absolute top-[118px] left-[190px] right-[190px] bottom-[150px] flex flex-col items-center justify-center border-[8px] border-[#17100b] bg-plum px-12 text-center shadow-[12px_14px_0_#130c18]">
-      <h1 className="font-sign text-[122px] leading-[1.02] text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">
-        Briefcase<br />Negotiation
-      </h1>
-      <p className="mt-7 bg-[#17100b] px-8 py-2 text-[42px] font-extrabold text-chalk">
-        Pick a case. Beat the Banker.
-      </p>
-      <div className="mt-8 flex items-center gap-10" aria-hidden="true">
-        <BriefcaseIcon num={1} look="gold" size={120} />
-        <RotaryPhone size={120} ringing />
-        <BriefcaseIcon num={16} look="selected" size={120} />
-      </div>
+    <div className="absolute top-[330px] left-0 flex w-full justify-center gap-6" aria-hidden="true">
+      {[1, 2, 3, 4, 5, 6, 7].map((n) => <BriefcaseIcon key={n} num={n} size={190} look={n === 4 ? 'selected' : 'steel'} />)}
     </div>
-    <div className="absolute bottom-[18px] left-[70px]"><Person seed={6} size={170} hop /></div>
-    <div className="absolute right-[70px] bottom-[18px]"><Person seed={3} size={170} hop style={{ animationDelay: '0.25s' }} /></div>
+    <Enter move="zoom" className="absolute top-[90px] left-0 w-full text-center">
+      <h1 className="font-sign text-[116px] leading-[1.1] text-[#ffcf5a] [text-shadow:0_8px_0_#32101f]">Briefcase Negotiation</h1>
+      <p className="mt-2 text-[48px] font-extrabold text-white">Take the money, or play on?</p>
+    </Enter>
+    <div className="absolute bottom-[60px] left-0 flex w-full items-end justify-center gap-24">
+      <Person seed={6} size={230} hop /><RotaryPhone size={230} ringing /><Person seed={3} size={230} hop style={{ animationDelay: '0.25s' }} />
+    </div>
   </>
 )
 
 const TriviaTitle = () => (
   <>
-    <div className="absolute top-[118px] right-[190px] bottom-[150px] left-[190px] flex flex-col items-center justify-center border-[8px] border-[#17100b] bg-blue px-12 text-center shadow-[12px_14px_0_#09131f]">
-      <h1 className="font-sign text-[134px] leading-[1.02] text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">
-        Block Trivia
-      </h1>
-      <p className="mt-6 bg-[#17100b] px-8 py-2 text-[42px] font-extrabold text-chalk">
-        Pick a category. Hit the buzzer.
-      </p>
-      <div className="mt-8 flex items-center gap-5" aria-hidden="true">
-        {['₱200', '₱400', '₱600', '★ DD'].map((label, i) => (
-          <div key={label} className={`flex h-[106px] w-[166px] items-center justify-center border-[6px] border-[#17100b] font-sign text-[44px] shadow-[6px_6px_0_#17100b] ${i === 3 ? 'bg-mustard text-[#17100b]' : 'bg-[#1a3e63] text-[#ffd36b]'}`}>
-            {label}
-          </div>
-        ))}
-      </div>
+    <div className="absolute top-[70px] right-[110px] left-[110px] grid h-[560px] grid-cols-6 grid-rows-4 gap-[9px] rounded-[14px] border-[9px] border-[#02030f] bg-[#02030f]" aria-hidden="true">
+      {Array.from({ length: 24 }, (_, i) => <div key={i} className="grid place-items-center bg-[radial-gradient(circle,#2438e0,#070c78)] text-[70px] font-extrabold text-[#ffcf5a]/45">{(i < 6 || i > 17) && (Math.floor(i / 6) + 1) * 200}</div>)}
     </div>
-    <div className="absolute bottom-[18px] left-[70px]"><Person seed={2} size={170} hop /></div>
-    <div className="absolute right-[70px] bottom-[18px]"><Person seed={8} size={170} hop style={{ animationDelay: '0.25s' }} /></div>
+    <Enter move="zoom" className="absolute top-[230px] left-0 w-full text-center">
+      <h1 className="font-sign text-[210px] leading-[1.1] text-white [text-shadow:0_0_50px_#02041f,0_9px_0_#02041f]">Block Trivia</h1>
+    </Enter>
+    <div className="absolute bottom-[34px] left-0 flex w-full items-end justify-center gap-16">
+      {[2, 8, 5].map((seed, i) => <Person key={seed} seed={seed} size={200} hop style={{ animationDelay: `${i * 0.2}s` }} />)}
+    </div>
   </>
 )
 
 const VideokeTitle = () => (
   <>
-    <div className="absolute top-[118px] right-[190px] bottom-[150px] left-[190px] flex flex-col items-center justify-center border-[8px] border-[#17100b] bg-[#145c63] px-12 text-center shadow-[12px_14px_0_#081216]">
-      <h1 className="font-sign text-[112px] leading-[1.02] text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">
-        Videoke<br />Showdown
-      </h1>
-      <p className="mt-6 bg-[#17100b] px-8 py-2 text-[40px] font-extrabold text-chalk">
-        Grab the mic. Name that tune.
-      </p>
-      <div className="mt-7 flex flex-wrap justify-center gap-3" aria-hidden="true">
-        {['Buzz-In', 'Bid-a-Note', 'Reverse Clip', 'Continue Lyrics', 'Guess Lyrics'].map((m, i) => (
-          <span key={m} className={`border-[4px] border-[#17100b] px-4 py-1 text-[24px] font-extrabold shadow-[4px_4px_0_#17100b] ${i === 2 ? 'bg-tomato text-chalk' : 'bg-mustard text-[#17100b]'}`}>
-            {m}
-          </span>
-        ))}
-      </div>
+    <Enter move="zoom" className="absolute top-[80px] left-0 flex w-full flex-col items-center text-center">
+      <h1 className="font-sign text-[180px] leading-[1.02] text-white [text-shadow:0_0_44px_#ff2fb0,0_8px_0_#160632]">Videoke<br />Showdown</h1>
+      <p className="mt-6 text-[50px] font-extrabold text-[#6ff3ff]">Name that song!</p>
+    </Enter>
+    <div className="absolute bottom-[52px] left-0 flex w-full items-end justify-center gap-12">
+      <Person seed={3} size={230} hop /><Record size={250} playing /><Equalizer playing height={190} width={24} /><Person seed={9} size={230} hop style={{ animationDelay: '0.25s' }} />
     </div>
-    <div className="absolute bottom-[18px] left-[70px]"><Person seed={3} size={170} hop /></div>
-    <div className="absolute right-[70px] bottom-[18px]"><Person seed={9} size={170} hop style={{ animationDelay: '0.25s' }} /></div>
   </>
 )
 
 const HenyoTitle = () => (
   <>
-    <div className="absolute top-[118px] right-[190px] bottom-[150px] left-[190px] flex flex-col items-center justify-center border-[8px] border-[#17100b] bg-[#f08a24] px-12 text-center shadow-[12px_14px_0_#120e24]">
-      <h1 className="font-sign text-[138px] leading-[1.04] text-chalk [text-shadow:7px_7px_0_#17100b]">Oo, Hindi,<br />Pwede!</h1>
-      <p className="mt-9 bg-[#17100b] px-8 py-2 text-[42px] font-extrabold text-[#ffd36b]">Don&rsquo;t look at the TV. Guess the word!</p>
-      <div className="absolute top-[36px] left-[44px]"><Parol size={130} /></div>
-      <div className="absolute top-[36px] right-[44px]"><Parol size={130} /></div>
-    </div>
-    <div className="absolute bottom-[18px] left-[70px]"><Person seed={5} size={170} hop /></div>
-    <div className="absolute right-[70px] bottom-[18px]"><Person seed={2} size={170} hop style={{ animationDelay: '0.25s' }} /></div>
+    <Enter move="zoom" className="absolute top-[100px] left-0 w-full text-center font-sign text-[190px] leading-[1.08] text-white [text-shadow:0_9px_0_#17100b]">
+      <h1><span className="text-[#1f9d55]">Oo,</span> <span className="text-[#d42a22]">Hindi,</span><br /><span className="text-[#45108c]">Pwede!</span></h1>
+    </Enter>
+    {[['left', 5], ['right', 2]].map(([side, seed], i) => (
+      <div key={side} className="absolute bottom-[50px]" style={{ [side]: 170 }}>
+        {i === 0 && <div className="absolute -top-[6px] left-1/2 z-10 grid h-[90px] w-[140px] -translate-x-1/2 -rotate-3 place-items-center rounded-[10px] border-[6px] border-[#17100b] bg-white font-sign text-[62px] text-[#e0402a]">?</div>}
+        <Person seed={seed} size={290} hop style={{ animationDelay: `${i * 0.25}s` }} />
+      </div>
+    ))}
+    <p className="absolute bottom-[90px] left-1/2 -translate-x-1/2 rounded-full bg-[#ffe45c] px-10 text-[42px] leading-[72px] font-extrabold whitespace-nowrap text-[#17100b]">Guess the secret word!</p>
   </>
 )
 

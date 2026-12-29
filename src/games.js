@@ -31,7 +31,7 @@ export const GAMES = [
   },
   {
     id: 'deal', name: 'Briefcase Negotiation', players: '1 to 30 players', tagline: 'Pick a case, open the rest, and decide when to take the Banker’s offer.',
-    bg: '#70355a', ink: '#fbf5e6', accent: '#ffd36b',
+    bg: '#a3301c', ink: '#fbf5e6', accent: '#ffd36b',
     rules: [
       ['Opening cases', 'Pick one lucky briefcase to keep. Each round, open cases to knock prizes off the board.'],
       ['The Banker', 'After each round the Banker calls with an offer. Take the Deal to lock in your prize, or say No Deal and keep opening.'],
@@ -40,7 +40,7 @@ export const GAMES = [
   },
   {
     id: 'jeopardy', name: 'Block Trivia', players: '2 to 30 players', tagline: 'Pick a category, buzz in first, and risk it all on Daily Doubles and the Final clue.',
-    bg: '#2b5c8a', ink: '#fbf5e6', accent: '#ffd36b',
+    bg: '#1220b8', ink: '#fbf5e6', accent: '#ffd36b',
     rules: [
       ['The board', 'Pick a category and value. Higher values are harder clues. Clear the board to reach Double Block, where every value doubles.'],
       ['Buzzing & Daily Doubles', 'Use phone buzzers or press keys 1–9 when the buzzers open. Right answers add points and give you the board; Daily Doubles let you wager.'],
@@ -49,7 +49,7 @@ export const GAMES = [
   },
   {
     id: 'tune', name: 'Videoke Showdown', players: '2 to 30 players', tagline: 'Five music mini-games: Classic Buzz-In, Bid-a-Note, Reverse Clip, Continue the Lyrics, and Guess by Lyrics.',
-    bg: '#145c63', ink: '#fbf5e6', accent: '#ffd36b',
+    bg: '#7a1d8f', ink: '#fbf5e6', accent: '#ffd36b',
     rules: [
       ['Five modes', 'Pick one mode per match: Classic Buzz-In, Bid-a-Note (bid down seconds), Reverse Clip (backwards audio), Continue the Lyrics, or Guess by Lyrics.'],
       ['Audio & lyrics', 'Drop your own MP3s in public/songs/, use the built-in synth melodies & folk/classic lyrics, or play songs from Spotify/YouTube on your own speaker.'],
@@ -67,7 +67,7 @@ export const GAMES = [
   },
   {
     id: 'bingo', name: 'Bingo', players: '1 to 100 players', tagline: 'Scan the TV, type your name, and play with your own card on your phone.',
-    bg: '#e07a94', ink: '#17100b', accent: '#fbf5e6',
+    bg: '#b3195f', ink: '#fbf5e6', accent: '#ffd24a',
     rules: [
       ['Joining', 'Guests scan the code on the TV and type their name. Each one gets a numbered card that nobody else has.'],
       ['Calling', 'You draw the numbers and the TV shows them. Players tap the numbers they have. You choose one or more winning patterns, the number of cards each, and how many can play.'],

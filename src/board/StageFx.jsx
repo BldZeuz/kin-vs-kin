@@ -16,7 +16,6 @@ const STINGERS = {
   deal: { text: 'DEAL!', cls: 'bg-bottle text-[#ffd36b] border-[#17100b]' },
   nodeal: { text: 'NO DEAL!', cls: 'bg-tomato text-chalk border-[#17100b]' },
   safe: { text: '★ SAFE!', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
-  dailyDouble: { text: '★ DAILY DOUBLE! ★', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
   dup: { text: 'DUPLICATE!', cls: 'bg-tomato text-chalk border-[#17100b]' },
   timeup: { text: 'TIME’S UP!', cls: 'bg-tomato text-chalk border-[#17100b]' },
   applause: { text: 'CHEERS!', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },

@@ -44,6 +44,7 @@ File names are matched case-insensitively by slot name (for example: `strike.mp3
 | File name | When it plays |
 | --- | --- |
 | `ring` | Banker telephone rings |
+| `offer` | The Banker's offer appears |
 | `caseLow` | Low prize opened (relief!) |
 | `caseHigh` | High prize opened (ouch!) |
 | `deal` | Player takes the Banker's deal |
@@ -52,13 +53,20 @@ File names are matched case-insensitively by slot name (for example: `strike.mp3
 ### Block Trivia
 | File name | When it plays |
 | --- | --- |
+| `clue` | A clue fills the screen |
 | `dailyDouble` | Daily Double tile uncovered |
 | `boardFill` | Trivia board opens / advances to Double Block |
 
 ### Videoke Showdown
 | File name | When it plays |
 | --- | --- |
+| `bid` | A lower bid in Bid a note |
 | `bidLock` | Bid-a-Note seconds locked in |
+
+### Bingo
+| File name | When it plays |
+| --- | --- |
+| `ball` | A called ball lands |
 
 ### Host Soundboard (SFX Button)
 | File name | Description |

@@ -28,8 +28,8 @@ export const SOUNDBOARD_CUES = [
 export const SOUND_SLOTS = [
   'flop', 'round', 'steal', 'start', 'buzz', 'reveal', 'points', 'miss', 'dup', 'strike', 'timeup', 'tick', 'award', 'stealWin', 'stealFail', 'win',
   'lights', 'option', 'right', 'lock', 'lifeline', 'safe', 'wrong', 'walk',
-  'ring', 'caseLow', 'caseHigh', 'deal', 'nodeal',
-  'dailyDouble', 'boardFill', 'bidLock',
+  'ring', 'offer', 'caseLow', 'caseHigh', 'deal', 'nodeal',
+  'clue', 'dailyDouble', 'boardFill', 'bid', 'bidLock', 'ball',
   'applause', 'drumroll', 'airhorn', 'sad', 'rimshot', 'tension',
   'bgm_tension',
 ]
@@ -327,7 +327,6 @@ const knock = (at = 0) => {
   noise(at, 0.07, 920, 0.42)
   note(195, at, 0.09, { to: 105, vol: 0.26, wet: 0.08, attack: 0.004 })
 }
-const chimeRun = (notes, gap, len = 0.42, vol = 0.2) => notes.forEach((f, i) => bell(f, i * gap, len, vol))
 
 // ---- upgraded cue library --------------------------------------------------
 const SOUNDS = {
@@ -502,56 +501,100 @@ const SOUNDS = {
     chord([349, 440, 523], 0.88, 0.9, 0.09)
     clapBurst(0.6, 1.9, 0.26)
   },
+  // An old desk telephone: two bells hammered in quick turns.
   ring: () => {
-    for (const start of [0, 0.58]) {
-      for (let i = 0; i < 6; i++) {
-        const at = start + i * 0.062
-        bell(1120, at, 0.06, 0.14)
-        note(440, at, 0.052, { type: 'square', vol: 0.06, wet: 0.12 })
-        note(480, at, 0.052, { type: 'triangle', vol: 0.09, wet: 0.12 })
+    for (const start of [0, 0.75]) {
+      for (let i = 0; i < 11; i++) {
+        const at = start + i * 0.045
+        ding(i % 2 ? 1480 : 1245, at, 0.16, 0.24)
+        noise(at, 0.012, 3200, 0.1)
       }
     }
+    subHit(80, 46, 0, 1.2, 0.2)
   },
+  // The latches click, then relief...
   caseLow: () => {
-    chimeRun([587, 784, 1047], 0.055, 0.42, 0.2)
-    brass(587, 0.04, 0.2, 0.08)
+    knock(0); knock(0.12)
+    whoosh(0.2, 0.3, 0.2)
+    chord([523, 659, 784], 0.55, 0.22, 0.09)
+    chord([587, 740, 880, 1175], 0.75, 0.75, 0.09)
+    ding(1760, 0.75, 1.1, 0.14)
+    clapBurst(0.8, 1.1, 0.18)
   },
+  // ...or a groan as a big prize goes.
   caseHigh: () => {
-    subHit(150, 42, 0, 0.58, 0.44)
-    brass(185, 0, 0.52, 0.18, { to: 88 })
-    brass(138, 0.08, 0.52, 0.15, { to: 65 })
-    noise(0, 0.26, 480, 0.36)
+    knock(0); knock(0.12)
+    whoosh(0.2, 0.3, 0.2)
+    subHit(150, 36, 0.55, 0.9, 0.5)
+    chord([233, 277, 330, 392], 0.55, 0.3, 0.1)
+    chord([208, 247, 294, 349], 0.85, 1.1, 0.1)
+  },
+  // The number slams onto the screen.
+  offer: () => {
+    whoosh(0, 0.42, 0.32)
+    subHit(120, 34, 0.44, 1.1, 0.55)
+    cymbal(0.44, 1.1, 0.12)
+    chord([110, 165, 220, 262], 0.44, 1.3, 0.12)
+    for (let i = 0; i < 4; i++) subHit(74, 44, 1.1 + i * 0.32 + (i % 2) * 0.08, 0.2, 0.32)
   },
   deal: () => {
-    bell(1568, 0, 0.55, 0.2)
-    bell(2093, 0.05, 0.6, 0.18)
-    brass(523, 0.1, 0.16, 0.15)
-    brass(659, 0.22, 0.16, 0.16)
-    brass(784, 0.34, 0.5, 0.18)
-    clapBurst(0.2, 1.3, 0.24)
+    subHit(140, 50, 0, 0.35, 0.4)
+    chord([392, 494, 587], 0.04, 0.16, 0.11)
+    chord([440, 554, 659], 0.22, 0.16, 0.11)
+    chord([523, 659, 784, 1047], 0.4, 1.4, 0.12)
+    cymbal(0.4, 1.4, 0.14)
+    cheer(0.45, 2.2, 0.07)
+    clapBurst(0.5, 2.2, 0.26)
   },
+  // The glass lid slams shut.
   nodeal: () => {
-    subHit(160, 68, 0, 0.24, 0.3)
-    brass(294, 0, 0.16, 0.17)
-    brass(440, 0.14, 0.38, 0.19)
-    brass(587, 0.14, 0.38, 0.12)
+    noise(0, 0.09, 1900, 0.5)
+    subHit(170, 44, 0, 0.5, 0.52)
+    chord([196, 294, 392], 0.12, 0.16, 0.12)
+    chord([233, 349, 466, 587], 0.32, 0.8, 0.12)
+    clapBurst(0.4, 1.3, 0.2)
+  },
+  // A clue fills the screen.
+  clue: () => {
+    whoosh(0, 0.26, 0.24)
+    ding(659, 0.18, 0.6, 0.2)
+    ding(988, 0.18, 0.9, 0.16)
+    subHit(110, 58, 0.18, 0.25, 0.24)
   },
   dailyDouble: () => {
-    subHit(140, 52, 0, 0.45, 0.36)
-    chimeRun([523, 784, 1047, 1319, 1568, 2093], 0.04, 0.32, 0.16)
-    brass(523, 0.16, 0.18, 0.15)
-    brass(659, 0.24, 0.18, 0.15)
-    brass(784, 0.32, 0.48, 0.19)
-    cymbal(0.32, 0.85, 0.14)
+    for (let i = 0; i < 12; i++) ding([784, 988, 1175, 1568][i % 4] * (i > 7 ? 2 : 1), i * 0.055, 0.3, 0.12)
+    whoosh(0, 0.7, 0.26)
+    subHit(130, 40, 0.7, 0.8, 0.48)
+    chord([523, 659, 784, 988], 0.7, 0.2, 0.11)
+    chord([587, 740, 880, 1175], 0.94, 1.3, 0.12)
+    cymbal(0.7, 1.4, 0.14)
+    clapBurst(0.95, 1.5, 0.2)
   },
+  // The values pop onto the wall in a quick ripple.
   boardFill: () => {
-    chimeRun([523, 659, 784, 1047, 1319, 1568], 0.055, 0.28, 0.17)
+    const steps = [523, 784, 659, 1047, 880, 1319, 1175, 1568]
+    for (let i = 0; i < 16; i++) ding(steps[i % 8] * (i > 7 ? 1.5 : 1), i * 0.07, 0.22, 0.26)
+    ding(2093, 1.16, 1, 0.16)
+  },
+  // One step down the bidding ladder.
+  bid: () => {
+    ding(1175, 0, 0.3, 0.2)
+    ding(880, 0.09, 0.5, 0.2)
+    snareHit(0.09, 0.16)
   },
   bidLock: () => {
-    subHit(125, 48, 0, 0.42, 0.36)
-    brass(294, 0, 0.16, 0.15)
-    brass(440, 0.12, 0.32, 0.18)
-    bell(880, 0.14, 0.38, 0.16)
+    snareHit(0, 0.2); snareHit(0.12, 0.24)
+    subHit(130, 42, 0.24, 0.6, 0.46)
+    chord([294, 440, 587], 0.24, 0.18, 0.12)
+    chord([330, 494, 659, 988], 0.46, 0.8, 0.12)
+    cymbal(0.46, 0.8, 0.12)
+  },
+  // A ball rattles down the chute and lands.
+  ball: () => {
+    for (let i = 0; i < 6; i++) knock(i * 0.075 + i * i * 0.006)
+    subHit(120, 60, 0.68, 0.25, 0.3)
+    ding(1047, 0.68, 0.7, 0.22)
+    ding(1568, 0.78, 1.1, 0.2)
   },
 
   // ---- Party Soundboard Cues ----

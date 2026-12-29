@@ -1,4 +1,5 @@
 import { Person } from './Person.jsx'
+import { RotaryPhone } from './Vault.jsx'
 
 const INK = '#17100b'
 const LAMP = '#ffd36b'
@@ -48,132 +49,77 @@ const Climb = () => (
   </svg>
 )
 
+const steel = (x, y, w, n, fill = '#c3ccd8') => (
+  <g key={n} transform={`translate(${x} ${y}) scale(${w / 100})`}>
+    <path d="M34 14V4h32v10" fill="none" stroke={INK} strokeWidth="7" /><rect x="2" y="12" width="96" height="58" rx="7" fill={fill} stroke={INK} strokeWidth="5" />
+    <circle cx="50" cy="42" r="20" fill="#1a1119" /><text x="50" y="52" textAnchor="middle" fontWeight="800" fontSize="28" fill="#fff">{n}</text>
+  </g>
+)
 const Deal = () => (
-  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" className={art} aria-hidden="true">
-    <path d="M0 0h400v300H0z" fill="#22162b" />
-    <path d="M64 300V116Q64 24 200 24T336 116V300z" fill="#321f3f" stroke={INK} strokeWidth="6" />
-    {[70, 115, 160, 200, 240, 285, 330].map((x, i) => <circle key={x} cx={x} cy="22" r="6" fill={i % 2 ? LAMP : '#e2583f'} />)}
-    <path d="M0 258h400v42H0z" fill="#3b2417" stroke={INK} strokeWidth="5" />
-    {/* glowing open briefcase */}
-    <path d="M120 132l80-90 80 90z" fill={LAMP} opacity=".22" />
-    <path d="M140 120V98q0-10 10-10h100q10 0 10 10v22z" fill="#c8331f" stroke={INK} strokeWidth="5" />
-    <rect x="116" y="128" width="168" height="106" rx="8" fill="#e6a91f" stroke={INK} strokeWidth="6" />
-    <rect x="134" y="144" width="132" height="74" rx="4" fill="none" stroke={INK} strokeWidth="3" opacity=".35" />
-    <text x="200" y="198" textAnchor="middle" fontFamily="Shrikhand" fontSize="54" fill={INK}>7</text>
-    {/* vintage phone on right */}
-    <path d="M300 186Q334 166 368 186l6 12-16 2-4-8q-20-8-38 0l-4 8-16-2z" fill="#c8331f" stroke={INK} strokeWidth="4" />
-    <path d="M306 202h56l8 36h-72z" fill="#c8331f" stroke={INK} strokeWidth="4" />
-    <circle cx="334" cy="218" r="12" fill="#fbf5e6" stroke={INK} strokeWidth="3" />
-    <People seeds={[6]} x={20} y={168} size={82} />
+  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
+    <path d="M0 0h400v300H0z" fill="#5b1430" /><ellipse cx="200" cy="120" rx="230" ry="170" fill="#c4511b" /><ellipse cx="200" cy="120" rx="130" ry="110" fill="#ffb03a" />
+    {[0, 1, 2, 3].map((i) => steel(22 + i * 92, 28, 80, i + 1))}
+    <path d="M0 252h400v48H0z" fill="#1d0a18" stroke="#ffcf5a" strokeWidth="4" />
+    {steel(114, 98, 172, 7, '#ffcf5a')}
+    <People seeds={[6]} x={14} y={148} size={104} />
+    <g transform="translate(296 150)"><RotaryPhone size={96} ringing /></g>
   </svg>
 )
 
 const Trivia = () => (
   <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
-    <path d="M0 0h400v300H0z" fill="#102338" />
-    <path d="M0 0h400v26H0z" fill="#1c3b5e" stroke={INK} strokeWidth="4" />
-    {[35, 90, 145, 200, 255, 310, 365].map((x) => <circle key={x} cx={x} cy="13" r="5" fill={LAMP} />)}
-    {/* Clue board frame */}
-    <rect x="44" y="42" width="312" height="178" fill="#17100b" stroke={INK} strokeWidth="6" />
-    {[0, 1, 2].map((c) => (
-      <g key={c}>
-        <rect x={54 + c * 98} y="52" width="90" height="30" fill="#1d456b" stroke={INK} strokeWidth="3" />
-        <rect x={68 + c * 98} y="63" width="62" height="8" rx="2" fill="#fbf5e6" opacity="0.85" />
-        {[0, 1, 2].map((r) => {
-          const dd = c === 1 && r === 1
-          return (
-            <g key={r}>
-              <rect x={54 + c * 98} y={88 + r * 42} width="90" height="36" fill={dd ? '#e6a91f' : '#2b5c8a'} stroke={INK} strokeWidth="3" />
-              <text x={99 + c * 98} y={114 + r * 42} textAnchor="middle" fontFamily="Shrikhand" fontSize="22" fill={dd ? INK : LAMP}>
-                {dd ? '★' : (r + 1) * 200}
-              </text>
-            </g>
-          )
-        })}
-      </g>
-    ))}
-    {/* Podiums and players */}
-    <path d="M0 248h400v52H0z" fill="#3b2417" stroke={INK} strokeWidth="5" />
-    <rect x="46" y="232" width="96" height="58" fill="#c8331f" stroke={INK} strokeWidth="5" />
-    <rect x="258" y="232" width="96" height="58" fill="#e6a91f" stroke={INK} strokeWidth="5" />
-    <People seeds={[2]} x={62} y={180} size={66} />
-    <People seeds={[8]} x={274} y={180} size={66} />
+    <path d="M0 0h400v300H0z" fill="#3a1fa8" />
+    {Array.from({ length: 9 }, (_, i) => <path key={i} d={`M${14 + i * 46} 0v240`} stroke="#a78fff" strokeWidth="8" opacity=".5" />)}
+    <path d="M36 22h328v196H36z" fill="#02030f" />
+    {Array.from({ length: 16 }, (_, i) => {
+      const x = 42 + (i % 4) * 80; const y = 28 + Math.floor(i / 4) * 47
+      return <g key={i}><path d={`M${x} ${y}h76v43h-76z`} fill="#1220b8" />{i > 3 ? <text x={x + 38} y={y + 32} textAnchor="middle" fontWeight="800" fontSize="30" fill="#ffcf5a">{Math.floor(i / 4) * 200}</text> : <path d={`M${x + 14} ${y + 21}h48`} stroke="#fff" strokeWidth="8" />}</g>
+    })}
+    <path d="M0 252h400v48H0z" fill="#1a0f52" stroke="#c9bcff" strokeWidth="4" />
+    {[[2, 44, '#c8331f'], [8, 158, '#2f7a5b'], [5, 272, '#e6a91f']].map(([seed, x, fill]) => <g key={seed}><People seeds={[seed]} x={x + 12} y={172} size={64} /><path d={`M${x} 238h88v70H${x}z`} fill={fill} stroke={INK} strokeWidth="5" /></g>)}
   </svg>
 )
 
 const Videoke = () => (
   <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
-    <path d="M0 0h400v300H0z" fill="#0b262c" />
-    {/* neon marquee top */}
-    <path d="M0 0h400v26H0z" fill="#145c63" stroke={INK} strokeWidth="4" />
-    {[35, 90, 145, 200, 255, 310, 365].map((x, i) => <circle key={x} cx={x} cy="13" r="5" fill={i % 2 ? '#e2583f' : LAMP} />)}
-    {/* glow */}
-    <circle cx="200" cy="146" r="118" fill="#1e808a" opacity="0.35" />
-    {/* vinyl record */}
-    <circle cx="176" cy="146" r="96" fill="#17100b" stroke={INK} strokeWidth="6" />
-    <circle cx="176" cy="146" r="76" fill="none" stroke="#2c3e45" strokeWidth="3" />
-    <circle cx="176" cy="146" r="58" fill="none" stroke="#2c3e45" strokeWidth="3" />
-    <circle cx="176" cy="146" r="34" fill="#e6a91f" stroke={INK} strokeWidth="4" />
-    <circle cx="176" cy="146" r="9" fill="#0b262c" />
-    {/* retro mic */}
-    <g transform="translate(262 72) rotate(12)">
-      <rect x="0" y="0" width="46" height="72" rx="23" fill="#d9e2e2" stroke={INK} strokeWidth="5" />
-      <path d="M6 24h34M4 36h38M6 48h34" stroke={INK} strokeWidth="3" />
-      <rect x="16" y="72" width="14" height="76" fill="#3b2417" stroke={INK} strokeWidth="5" />
-    </g>
-    {/* music notes */}
-    <text x="64" y="88" fontFamily="Shrikhand" fontSize="54" fill={LAMP} stroke={INK} strokeWidth="2">♪</text>
-    <text x="322" y="138" fontFamily="Shrikhand" fontSize="48" fill="#e2583f" stroke={INK} strokeWidth="2">♫</text>
-    {/* stage floor & singers */}
-    <path d="M0 246h400v54H0z" fill="#3b2417" stroke={INK} strokeWidth="5" />
-    <People seeds={[3]} x={16} y={178} size={74} />
-    <People seeds={[9]} x={306} y={178} size={74} />
+    <path d="M0 0h400v300H0z" fill="#3b0d6b" /><ellipse cx="200" cy="140" rx="210" ry="150" fill="#a0208f" />
+    <path d="M60 0L20 260h110zM340 0l40 260H270z" fill="#6ff3ff" opacity=".25" />
+    {[150, 172, 194].map((r, i) => <circle key={r} cx="200" cy="160" r={r} fill="none" stroke={i % 2 ? '#6ff3ff' : '#ff62c8'} strokeWidth="5" />)}
+    <path d="M0 252h400v48H0z" fill="#1c0640" stroke="#6ff3ff" strokeWidth="4" />
+    <circle cx="200" cy="138" r="100" fill="#0b0614" stroke="#ff62c8" strokeWidth="5" />{[82, 66, 50].map((r) => <circle key={r} cx="200" cy="138" r={r} fill="none" stroke="#43305e" strokeWidth="3" />)}
+    <circle cx="200" cy="138" r="36" fill="#ffd24a" /><path d="M188 154v-32l30-7v32" fill="none" stroke="#160632" strokeWidth="6" /><circle cx="182" cy="154" r="8" fill="#160632" /><circle cx="212" cy="147" r="8" fill="#160632" />
+    {[40, 74, 54, 90, 62, 84, 46, 70].map((h, i) => <path key={i} d={`M${132 + i * 20} 292v-${h * 0.7}`} stroke={i % 2 ? '#6ff3ff' : '#ff62c8'} strokeWidth="12" />)}
+    <People seeds={[3]} x={6} y={156} size={104} /><People seeds={[9]} x={290} y={156} size={104} />
   </svg>
 )
 
 const Henyo = () => (
   <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
-    <path d="M0 0h400v300H0z" fill="#2b2350" />
-    {/* banderitas */}
-    <path d="M-10 14q210 50 420 0" fill="none" stroke={INK} strokeWidth="4" />
-    {[20, 65, 110, 155, 200, 245, 290, 335, 380].map((x, i) => (
-      <path key={x} d={`M${x - 14} ${14 + 25 * (1 - ((x - 200) / 210) ** 2)}h28l-14 28z`} fill={['#c8331f', LAMP, '#2f7a5b', '#fbf5e6'][i % 4]} stroke={INK} strokeWidth="3" />
-    ))}
-    {/* what the teller may say */}
-    <g fontFamily="Shrikhand" textAnchor="middle" fill={INK} stroke={INK}>
-      <path d="M150 74h226v116H232l-26 30 2-30h-58z" fill="#fbf5e6" strokeWidth="6" strokeLinejoin="round" />
-      <g stroke="none">
-        <text x="263" y="110" fontSize="32" fill="#2f7a5b">Oo!</text>
-        <text x="263" y="144" fontSize="32" fill="#c8331f">Hindi!</text>
-        <text x="263" y="178" fontSize="32">Pwede!</text>
-      </g>
-    </g>
-    <path d="M0 262h400v38H0z" fill="#4a3324" stroke={INK} strokeWidth="5" />
-    {/* the guesser, with a question mark on the forehead */}
-    <People seeds={[5]} x={18} y={146} size={124} />
-    <People seeds={[2]} x={280} y={200} size={72} />
-    <rect x="44" y="92" width="74" height="50" fill={LAMP} stroke={INK} strokeWidth="5" transform="rotate(-5 81 117)" />
-    <text x="81" y="132" textAnchor="middle" fontFamily="Shrikhand" fontSize="42" fill={INK}>?</text>
+    <path d="M0 0h400v300H0z" fill="#f47a1c" />
+    {Array.from({ length: 12 }, (_, i) => <path key={i} d="M200 160L165 -260h70z" fill="#ffe45c" opacity=".7" transform={`rotate(${i * 30} 200 160)`} />)}
+    <path d="M0 252h400v48H0z" fill="#6a1fc0" stroke="#ffe45c" strokeWidth="5" />
+    <People seeds={[5]} x={18} y={94} size={164} /><People seeds={[2]} x={284} y={166} size={96} />
+    <g transform="rotate(-4 100 84)"><path d="M28 56h144v68H28z" fill="#fff" stroke={INK} strokeWidth="6" /><text x="100" y="104" textAnchor="middle" fontFamily="Shrikhand" fontSize="56" fill="#d42a22">?</text></g>
+    {[['Oo!', '#1f9d55', 64], ['Hindi!', '#d42a22', 112], ['Pwede!', '#2269c9', 160]].map(([t, fill, y]) => <g key={t}><rect x="228" y={y - 22} width="150" height="44" rx="10" fill={fill} stroke="#fff" strokeWidth="4" /><text x="303" y={y + 11} textAnchor="middle" fontFamily="Shrikhand" fontSize="30" fill="#fff">{t}</text></g>)}
   </svg>
 )
 
-const BALLS = [['B', 7, '#2b5c8a', 74, 84], ['N', 38, '#fbf5e6', 200, 66], ['O', 71, '#e6a91f', 326, 84]]
+const BALLS = [['B', 7, '#2b5c8a', 74, 78], ['N', 38, '#fbf5e6', 200, 64], ['O', 71, '#e6a91f', 326, 78]]
 const Bingo = () => (
   <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className={art} aria-hidden="true">
-    <path d="M0 0h400v300H0z" fill="#bcdccd" />
-    <path d="M0 168h400v132H0z" fill="#7fb8a3" stroke={INK} strokeWidth="5" />
-    {/* a card, partly marked */}
+    <path d="M0 0h400v300H0z" fill="#b3195f" />
+    {Array.from({ length: 10 }, (_, i) => <path key={i} d={`M${i * 44} 0h20v300h-20z`} fill="#7d0f45" opacity=".6" />)}
+    {Array.from({ length: 11 }, (_, i) => <circle key={i} cx={i * 40} cy="10" r="6" fill="#fff3c0" />)}
     <g transform="rotate(-5 200 210)">
-      <path d="M112 126h176v176H112z" fill={INK} />
-      {Array.from({ length: 25 }, (_, i) => <rect key={i} x={116 + (i % 5) * 34} y={130 + Math.floor(i / 5) * 34} width="32" height="32" fill="#fbf5e6" />)}
-      {[0, 6, 12, 18, 9, 16].map((i) => <circle key={i} cx={132 + (i % 5) * 34} cy={146 + Math.floor(i / 5) * 34} r="13" fill="#c8331f" />)}
+      <path d="M112 126h176v176H112z" fill="#2b0522" />
+      {Array.from({ length: 25 }, (_, i) => <rect key={i} x={116 + (i % 5) * 34} y={130 + Math.floor(i / 5) * 34} width="32" height="32" fill={i % 6 ? '#fff' : '#ffd24a'} />)}
+      {[0, 6, 12, 18, 24].map((i) => <circle key={i} cx={132 + (i % 5) * 34} cy={146 + Math.floor(i / 5) * 34} r="13" fill="#c8331f" />)}
     </g>
     {BALLS.map(([letter, number, fill, x, y]) => (
       <g key={letter} textAnchor="middle" fill={INK} fontWeight="800">
-        <circle cx={x} cy={y} r="54" fill={fill} stroke={INK} strokeWidth="5" />
-        <circle cx={x} cy={y} r="35" fill="#fbf5e6" stroke={INK} strokeWidth="4" />
-        <text x={x} y={y - 9} fontSize="19">{letter}</text>
-        <text x={x} y={y + 20} fontSize="33">{number}</text>
+        <circle cx={x} cy={y} r="54" fill={fill} stroke={INK} strokeWidth="5" /><circle cx={x} cy={y} r="35" fill="#fbf5e6" stroke={INK} strokeWidth="4" />
+        <ellipse cx={x - 22} cy={y - 34} rx="14" ry="8" fill="#fff" opacity=".7" transform={`rotate(-35 ${x - 22} ${y - 34})`} />
+        <text x={x} y={y - 9} fontSize="19">{letter}</text><text x={x} y={y + 20} fontSize="33">{number}</text>
       </g>
     ))}
   </svg>

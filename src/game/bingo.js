@@ -114,7 +114,7 @@ export function rollTimes(ms) {
   return times
 }
 
-const land = (b, number) => [{ ...b, called: [...b.called, number], rolling: null, miss: null }, 'reveal']
+const land = (b, number) => [{ ...b, called: [...b.called, number], rolling: null, miss: null }, 'ball']
 
 export function startBingo(a) {
   return {

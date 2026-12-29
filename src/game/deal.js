@@ -305,7 +305,7 @@ export function dealStep(d, a) {
         note: String(a.note ?? '').trim(),
         swapOffered: Boolean(a.swapOffered),
       }
-      return [{ ...d, phase: 'offer', offer }, 'start']
+      return [{ ...d, phase: 'offer', offer }, 'offer']
     }
     case 'D_TAKE_DEAL': {
       if (d.phase !== 'offer' || !d.offer) return null

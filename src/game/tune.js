@@ -143,7 +143,7 @@ export function tuneStep(t, a, now) {
       const p = a.player
       if (!Number.isInteger(p) || p < 0 || p >= t.players.length) return null
       const sec = Math.max(1, Math.min(t.bidMax, Math.round(Number(a.sec) || t.bid.sec - 1)))
-      return [{ ...t, bid: { ...t.bid, bidder: p, sec } }, 'flop']
+      return [{ ...t, bid: { ...t.bid, bidder: p, sec } }, 'bid']
     }
     case 'T_LOCK_BID': {
       if (t.phase !== 'bidding' || !song) return null
