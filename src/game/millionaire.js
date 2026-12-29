@@ -223,13 +223,13 @@ export function millionaireStep(m, a, now) {
       const showAll = a.showAll ?? true
       const shownOptions = showAll ? 4 : 0
       const clock = showAll && m.turnSec > 0 ? newClock(m.turnSec * 1000, now) : null
-      return [{ ...m, phase: 'question', shownOptions, selected: null, eliminated: [], audience: null, clock, phoneClock: null }, 'start']
+      return [{ ...m, phase: 'question', shownOptions, selected: null, eliminated: [], audience: null, clock, phoneClock: null }, 'lights']
     }
     case 'M_REVEAL_OPTION': {
       if (m.phase !== 'question' || m.shownOptions >= 4) return null
       const shownOptions = a.all ? 4 : Math.min(4, m.shownOptions + 1)
       const clock = shownOptions === 4 && m.turnSec > 0 && !m.clock ? newClock(m.turnSec * 1000, now) : m.clock
-      return [{ ...m, shownOptions, clock }, 'flop']
+      return [{ ...m, shownOptions, clock }, 'option']
     }
     case 'M_SELECT': {
       if (m.phase !== 'question' && m.phase !== 'locked') return null
@@ -256,7 +256,7 @@ export function millionaireStep(m, a, now) {
         return [{
           ...m, cleared, phase: 'result', payout: rungObj,
           lastOutcome: 'correct', clock: null, phoneClock: null,
-        }, rungObj.safe ? 'safe' : 'award']
+        }, rungObj.safe ? 'safe' : 'right']
       }
       return [{
         ...m, phase: 'result', lastOutcome: 'wrong', payout: safePayout(m),

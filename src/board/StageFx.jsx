@@ -8,14 +8,14 @@ import { useEnter, useFleeting } from '../components/motion.js'
 const PAPER = ['#c8331f', '#e6a91f', '#fbf5e6', '#2f7a5b', '#4b86bd', '#ffd36b', '#70355a']
 
 const RED_FLASH = new Set(['strike', 'wrong', 'caseHigh', 'dup', 'timeup'])
-const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'bidLock', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
+const GOLD_FLASH = new Set(['reveal', 'points', 'award', 'right', 'stealWin', 'stealFail', 'safe', 'deal', 'dailyDouble', 'bidLock', 'win', 'lifeline', 'caseLow', 'applause', 'airhorn'])
 const SPARK_FX = new Set(['safe', 'dailyDouble', 'lifeline', 'caseLow'])
 const CANNON_FX = new Set(['award', 'stealWin', 'win', 'deal', 'safe', 'applause', 'airhorn'])
 
 const STINGERS = {
   deal: { text: 'DEAL!', cls: 'bg-bottle text-[#ffd36b] border-[#17100b]' },
   nodeal: { text: 'NO DEAL!', cls: 'bg-tomato text-chalk border-[#17100b]' },
-  safe: { text: '★ SAFE FLOOR!', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
+  safe: { text: '★ SAFE!', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
   dailyDouble: { text: '★ DAILY DOUBLE! ★', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
   dup: { text: 'DUPLICATE!', cls: 'bg-tomato text-chalk border-[#17100b]' },
   timeup: { text: 'TIME’S UP!', cls: 'bg-tomato text-chalk border-[#17100b]' },
@@ -171,6 +171,7 @@ export function tensionLevel(view) {
   if (['offer', 'final_choice', 'reveal_own'].includes(deal?.phase)) return 'high'
   if (['dd_wager', 'dd_clue', 'final_clue'].includes(jeopardy?.phase)) return 'high'
   if (['bid_play', 'answer'].includes(tune?.phase)) return 'high'
+  if (millionaire?.phase === 'question' && !millionaire.clock) return 'mild'
   if (quick?.phase === 'run' || henyo?.clock?.running) return 'mild'
   if (deal?.phase === 'banker_ring') return 'mild'
   if (jeopardy?.phase === 'clue_buzz') return 'mild'

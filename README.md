@@ -42,12 +42,12 @@ Five questions in 20 seconds, then the same five for a second player in 25. Reac
 Host keys for both: `A` / `L` for who called first; `Enter` to check an answer, `Enter` again to confirm it.
 
 ### Top of the Block
-One to 30 players take turns climbing a building. Each floor is a harder question with four answers and a bigger prize.
+One to 30 players take turns in the hot seat. Each question has four answers, is harder than the last, and is worth more.
 
-- **Right:** up one floor. **Wrong:** down to the last safe floor passed, and the climb ends. Players can also walk away with what they have.
+- **Right:** up one step on the money ladder. **Wrong:** down to the last safe amount passed, and the turn ends. Players can also walk away with what they have.
 - **Help, once each per player:** 50:50, Call a Neighbor (a timed call), Ask the Block (a show of hands you count) and Switch (a new question).
 - The highest prize wins. Equal prizes share the win.
-- In the setup you can change the number of floors (5 to 15), the prizes, the safe floors and the clocks, and add your own questions.
+- In the setup you can change the number of questions (5 to 15), the prizes, the safe amounts and the clocks, and add your own questions.
 
 Host keys: `A` to `D` pick the final answer; `Enter` presses the red button. **Fix something** holds live corrections.
 

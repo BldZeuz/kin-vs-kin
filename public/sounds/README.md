@@ -31,9 +31,12 @@ File names are matched case-insensitively by slot name (for example: `strike.mp3
 ### Top of the Block
 | File name | When it plays |
 | --- | --- |
+| `lights` | Top of the Block question appears |
+| `option` | One answer appears |
+| `right` | Right answer in Top of the Block |
 | `lock` | Final answer locked in |
 | `lifeline` | Lifeline activated (50:50, Call, Ask, Switch) |
-| `safe` | Safe floor reached |
+| `safe` | Safe amount reached |
 | `wrong` | Wrong answer ends the climb |
 | `walk` | Player walks away with prize |
 

@@ -21,11 +21,11 @@ export const GAMES = [
     ],
   },
   {
-    id: 'millionaire', name: 'Top of the Block', players: '1 to 30 players', tagline: 'One right answer lifts you one floor. The top prize is on the roof.',
-    bg: '#1f4d3a', ink: '#fbf5e6', accent: '#ffd36b',
+    id: 'millionaire', name: 'Top of the Block', players: '1 to 30 players', tagline: 'Four answers, one is right. Climb the money ladder to the top prize.',
+    bg: '#14236b', ink: '#fbf5e6', accent: '#ffc05a',
     rules: [
       ['Climbing', 'Each question has four answers and is worth more than the last. Lock in the final answer, then reveal it.'],
-      ['Safe floors', 'A wrong answer ends the climb and drops the player to the last safe floor they cleared. Walking away keeps the full prize.'],
+      ['Safe amounts', 'A wrong answer ends the game and drops the player to the last safe amount they passed. Walking away keeps the full prize.'],
       ['Lifelines', '50:50 removes two wrong answers. Call a Neighbor gives 30 seconds of help. Ask the Block is a show of hands. Switch brings a new question.'],
     ],
   },

@@ -30,6 +30,7 @@
   --animate-twinkle: twinkle 3.2s steps(2, jump-none) infinite alternate;
   --animate-pop: pop 0.3s cubic-bezier(0.2, 1.6, 0.5, 1) both;
   --animate-unroll: unroll 0.5s ease-out both;
+  --animate-grow: grow 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) both;
   --animate-ring: ring 0.4s ease-in-out infinite;
   --animate-stamp: stamp 0.48s cubic-bezier(0.2, 1.5, 0.4, 1) both;
   --animate-pulse-glow: pulse-glow 1.6s ease-in-out infinite alternate;
@@ -64,6 +65,7 @@
   @keyframes twinkle { from { opacity: 1; } to { opacity: 0.55; } }
   @keyframes pop { from { transform: scale(0.8); } to { transform: none; } }
   @keyframes unroll { from { transform: scaleX(0); } to { transform: none; } }
+  @keyframes grow { from { transform: scaleY(0); } to { transform: none; } }
   @keyframes ring {
     0%, 100% { transform: rotate(0deg) translateY(0); }
     15% { transform: rotate(-9deg) translateY(-5px); }

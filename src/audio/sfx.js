@@ -27,7 +27,7 @@ export const SOUNDBOARD_CUES = [
 
 export const SOUND_SLOTS = [
   'flop', 'round', 'steal', 'start', 'buzz', 'reveal', 'points', 'miss', 'dup', 'strike', 'timeup', 'tick', 'award', 'stealWin', 'stealFail', 'win',
-  'lock', 'lifeline', 'safe', 'wrong', 'walk',
+  'lights', 'option', 'right', 'lock', 'lifeline', 'safe', 'wrong', 'walk',
   'ring', 'caseLow', 'caseHigh', 'deal', 'nodeal',
   'dailyDouble', 'boardFill', 'bidLock',
   'applause', 'drumroll', 'airhorn', 'sad', 'rimshot', 'tension',
@@ -443,32 +443,64 @@ const SOUNDS = {
     cheer(0.7, 2.4, 0.07)
     clapBurst(0.55, 2.6, 0.28)
   },
-  lock: () => {
-    subHit(115, 48, 0, 0.65, 0.42)
-    brass(147, 0.04, 0.58, 0.12, { to: 140 })
-    note(220, 0.06, 0.65, { type: 'triangle', vol: 0.14, wet: 0.35 })
-    knock(0)
+  // The studio goes dark: a long fall onto a low, open chord.
+  lights: () => {
+    whoosh(0, 0.95, 0.24, 3400, 180)
+    ;[784, 659, 523, 392, 330, 262].forEach((f, i) => note(f, i * 0.1, 0.5, { type: 'triangle', vol: 0.1, wet: 0.5, attack: 0.004 }))
+    subHit(110, 34, 0.72, 1.3, 0.46)
+    ;[98, 147, 196, 233].forEach((f) => brass(f, 0.72, 1.3, 0.08, { wet: 0.45 }))
   },
-  lifeline: () => chimeRun([523, 659, 784, 988, 1047, 1319], 0.055, 0.48, 0.18),
+  option: () => {
+    whoosh(0, 0.12, 0.12, 700, 2600)
+    ding(1047, 0.07, 0.3, 0.12)
+  },
+  // Final answer: a hard stop, then a tone that hangs there.
+  lock: () => {
+    knock(0)
+    subHit(120, 34, 0, 1.1, 0.5)
+    ;[147, 175, 208, 247].forEach((f) => brass(f, 0.02, 0.2, 0.12, { wet: 0.4 }))
+    ;[294, 349, 415].forEach((f) => note(f, 0.2, 1.7, { type: 'sine', vol: 0.05, wet: 0.6, attack: 0.3 }))
+    ding(587, 0.02, 1.5, 0.12)
+  },
+  right: () => {
+    ;[784, 988, 1175].forEach((f, i) => ding(f, i * 0.09, 0.9, 0.2))
+    chord([392, 494, 587], 0.3, 0.14)
+    chord([440, 554, 659], 0.47, 0.14)
+    chord([523, 659, 784, 1047], 0.64, 0.9, 0.12)
+    subHit(140, 50, 0.64, 0.6, 0.4)
+    cymbal(0.64, 1.1, 0.15)
+    cheer(0.6, 1.5, 0.05)
+    clapBurst(0.55, 1.8, 0.26)
+  },
+  lifeline: () => {
+    whoosh(0, 0.4, 0.2)
+    ;[523, 659, 784, 1047, 1319].forEach((f, i) => ding(f, 0.1 + i * 0.07, 0.6, 0.16))
+    subHit(130, 60, 0.42, 0.3, 0.22)
+  },
+  // A guaranteed amount: a bigger win, with a drum run into it.
   safe: () => {
-    brass(392, 0, 0.14, 0.15)
-    brass(494, 0.1, 0.14, 0.15)
-    brass(587, 0.2, 0.16, 0.16)
-    brass(784, 0.32, 0.55, 0.19)
-    chimeRun([784, 988, 1175, 1568], 0.07, 0.5, 0.14)
-    clapBurst(0.25, 0.95, 0.18)
+    ;[784, 988, 1175].forEach((f, i) => ding(f, i * 0.09, 0.9, 0.2))
+    for (let i = 0; i < 8; i++) snareHit(0.28 + i * 0.055, 0.08 + i * 0.022)
+    chord([392, 494, 587], 0.34, 0.2)
+    chord([440, 554, 659], 0.56, 0.2)
+    chord([494, 622, 740], 0.78, 0.2)
+    chord([523, 659, 784, 1047, 1319], 1, 1.3, 0.12)
+    subHit(140, 44, 1, 0.8, 0.46)
+    cymbal(1, 1.5, 0.2)
+    cheer(0.9, 2.1, 0.07)
+    clapBurst(0.85, 2.3, 0.28)
   },
   wrong: () => {
-    brass(196, 0, 0.42, 0.18, { to: 104 })
-    brass(147, 0.16, 0.6, 0.18, { to: 74 })
-    subHit(125, 38, 0, 0.68, 0.45)
-    noise(0, 0.25, 580, 0.4)
+    subHit(120, 32, 0, 1.2, 0.52)
+    ;[311, 294, 277, 233].forEach((f, i) => brass(f, i * 0.2, i === 3 ? 1.1 : 0.2, 0.16, { to: f * (i === 3 ? 0.8 : 0.98), wet: 0.4 }))
+    ;[117, 139, 165].forEach((f) => brass(f, 0.6, 1.1, 0.1, { to: f * 0.9, wet: 0.4 }))
+    whoosh(0, 0.7, 0.2, 2400, 160)
   },
   walk: () => {
-    [330, 392, 494, 523].forEach((f, i) => {
-      bell(f, i * 0.11, 0.55, 0.16)
-      brass(f * 0.5, i * 0.11, 0.28, 0.09)
-    })
+    ;[392, 494, 587, 784].forEach((f, i) => ding(f, i * 0.12, 0.8, 0.16))
+    chord([262, 330, 392], 0.5, 0.35, 0.09)
+    chord([349, 440, 523], 0.88, 0.9, 0.09)
+    clapBurst(0.6, 1.9, 0.26)
   },
   ring: () => {
     for (const start of [0, 0.58]) {

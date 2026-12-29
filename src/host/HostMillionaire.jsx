@@ -91,15 +91,15 @@ function Corrections({ m, q, editKey, dispatch }) {
           {[0, 30, 45, 60].map((s) => <Btn key={s} look={m.turnSec === s ? 'yes' : 'plain'} aria-pressed={m.turnSec === s} onClick={() => dispatch({ type: 'M_SET_TIMER', seconds: s })}>{s ? `${s}s` : 'No limit'}</Btn>)}
         </div>
         <div>
-          <h3 className="mb-2 text-lg font-bold">Floors and prizes</h3>
+          <h3 className="mb-2 text-lg font-bold">Questions and prizes</h3>
           <ol className="space-y-1.5">
             {m.ladder.map((r, i) => (
               <li key={i} className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto_auto] items-center gap-2 sm:grid-cols-[1.75rem_7rem_minmax(0,1fr)_auto_auto]">
                 <span className="text-right font-extrabold tabular-nums">{i + 1}</span>
-                <NumberField aria-label={`Amount for floor ${i + 1}`} className="w-full text-right" value={r.amount} onCommit={(amount) => dispatch({ type: 'M_EDIT_RUNG', index: i, patch: { amount } })} />
-                <input aria-label={`Prize name for floor ${i + 1}`} placeholder="Prize name" maxLength={22} className="min-w-0 border-2 border-bark px-2 py-1 font-bold max-sm:order-last max-sm:col-span-full placeholder:font-medium placeholder:text-bark/60" defaultValue={r.label} onBlur={(e) => { if (e.target.value.trim() !== r.label) dispatch({ type: 'M_EDIT_RUNG', index: i, patch: { label: e.target.value } }) }} />
+                <NumberField aria-label={`Amount for question ${i + 1}`} className="w-full text-right" value={r.amount} onCommit={(amount) => dispatch({ type: 'M_EDIT_RUNG', index: i, patch: { amount } })} />
+                <input aria-label={`Prize name for question ${i + 1}`} placeholder="Prize name" maxLength={22} className="min-w-0 border-2 border-bark px-2 py-1 font-bold max-sm:order-last max-sm:col-span-full placeholder:font-medium placeholder:text-bark/60" defaultValue={r.label} onBlur={(e) => { if (e.target.value.trim() !== r.label) dispatch({ type: 'M_EDIT_RUNG', index: i, patch: { label: e.target.value } }) }} />
                 <label className="flex items-center gap-1 font-bold"><input type="checkbox" className="h-5 w-5 accent-bottle" checked={r.safe} onChange={(e) => dispatch({ type: 'M_EDIT_RUNG', index: i, patch: { safe: e.target.checked } })} />Safe</label>
-                <Btn disabled={i === m.rung && m.phase !== 'over'} aria-label={`Move to floor ${i + 1}`} onClick={() => dispatch({ type: 'M_JUMP_RUNG', rung: i })}>Go</Btn>
+                <Btn disabled={i === m.rung && m.phase !== 'over'} aria-label={`Move to question ${i + 1}`} onClick={() => dispatch({ type: 'M_JUMP_RUNG', rung: i })}>Go</Btn>
               </li>
             )).reverse()}
           </ol>
@@ -137,7 +137,7 @@ function Scores({ m }) {
         return (
           <li key={i} className={`flex items-center gap-3 pr-3 ${m.phase === 'standings' && best.includes(i) ? 'bg-mustard' : ''}`}>
             <span className="w-32 truncate px-3 py-1.5 font-extrabold" style={{ background: hex, color: ink }}>{p.name}</span>
-            <span className="ml-auto font-extrabold">{x ? formatRung(x.payout, m.currency) : i === turnOf(m) ? 'Climbing now' : 'Waiting'}</span>
+            <span className="ml-auto font-extrabold">{x ? formatRung(x.payout, m.currency) : i === turnOf(m) ? 'Playing now' : 'Waiting'}</span>
           </li>
         )
       })}
@@ -167,8 +167,8 @@ export function HostMillionaire({ state, dispatch, onReplay }) {
     intro: ['Show question', { type: 'M_SHOW_QUESTION' }],
     question: m.shownOptions < 4 && [`Show answer ${LETTERS[m.shownOptions]}`, { type: 'M_REVEAL_OPTION' }],
     locked: ['Reveal the answer', { type: 'M_REVEAL_RESULT' }],
-    result: [ended ? `Finish ${m.player.name}’s climb` : m.rung + 2 === m.ladder.length ? 'On to the rooftop' : `Up to floor ${m.rung + 2}`, { type: 'M_NEXT' }],
-    walked: [`Finish ${m.player.name}’s climb`, { type: 'M_NEXT' }],
+    result: [ended ? `Finish ${m.player.name}’s turn` : m.rung + 2 === m.ladder.length ? 'On to the last question' : `On to question ${m.rung + 2}`, { type: 'M_NEXT' }],
+    walked: [`Finish ${m.player.name}’s turn`, { type: 'M_NEXT' }],
     over: people.length > 1 && [isLastTurn(m) ? 'Show final standings' : 'Show standings', { type: 'M_STANDINGS' }],
   }[m.phase]
   const nextPlayer = () => {
@@ -194,7 +194,7 @@ export function HostMillionaire({ state, dispatch, onReplay }) {
       <div className="flex flex-wrap items-stretch border-4 border-bark bg-white">
         <div className="min-w-48 flex-1 px-4 py-2" style={{ background: hex, color: ink }}>
           <div className="truncate text-2xl font-extrabold">{m.player.name}</div>
-          <div className="font-bold">{people.length > 1 && `Player ${turnOf(m) + 1} of ${people.length}. `}{playing ? `Floor ${m.rung + 1} of ${m.ladder.length}` : 'Climb finished'}</div>
+          <div className="font-bold">{people.length > 1 && `Player ${turnOf(m) + 1} of ${people.length}. `}{playing ? `Question ${m.rung + 1} of ${m.ladder.length}` : 'Turn finished'}</div>
         </div>
         {[['If they walk away', money(playing && m.phase !== 'result' && m.phase !== 'walked' ? currentPayout(m) : m.payout)], ['If they get it wrong', money(safePayout(m))]].slice(0, playing ? 2 : 0).map(([label, value]) => (
           <div key={label} className="border-l-4 border-bark px-4 py-2"><div className="text-sm font-bold">{label}</div><div className="text-2xl font-extrabold tabular-nums">{value}</div></div>
@@ -207,7 +207,7 @@ export function HostMillionaire({ state, dispatch, onReplay }) {
           <section className="border-4 border-bark bg-white p-5">
             {m.phase === 'over' && (
               <>
-                <h1 className="text-3xl font-extrabold">{m.won ? `${m.player.name} made it to the rooftop and wins ${money(m.payout)}!` : `${m.player.name} takes home ${money(m.payout)}.`}</h1>
+                <h1 className="text-3xl font-extrabold">{m.won ? `${m.player.name} wins the top prize: ${money(m.payout)}!` : `${m.player.name} takes home ${money(m.payout)}.`}</h1>
                 <div className="mt-5 flex flex-wrap gap-3">
                   {main ? <Btn autoFocus look="main" big onClick={() => dispatch(main[1])}>{main[0]}</Btn> : <><Btn autoFocus look="main" big onClick={() => onReplay(m.config)}>Play again</Btn><Btn big onClick={() => dispatch({ type: 'QUIT' })}>Back to all games</Btn></>}
                 </div>
@@ -229,7 +229,7 @@ export function HostMillionaire({ state, dispatch, onReplay }) {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0 flex-1 basis-80">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-lg font-bold">For {prize}{m.ladder[m.rung].safe && ', a safe floor'}{m.phase === 'intro' && '. The TV does not show the question yet.'}</p>
+                      <p className="text-lg font-bold">For {prize}{m.ladder[m.rung].safe && ', a safe amount'}{m.phase === 'intro' && '. The TV does not show the question yet.'}</p>
                       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show in">
                         <span className="text-sm font-bold">Show in</span>
                         {MILLIONAIRE_LANGS.map((l) => (

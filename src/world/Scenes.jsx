@@ -2,7 +2,7 @@ import { BingoBackdrop } from '../art/BingoHall.jsx'
 import { FiestaBackdrop, Parol } from '../art/Fiesta.jsx'
 import { Person } from '../art/Person.jsx'
 import { QuizBackdrop } from '../art/QuizStage.jsx'
-import { Rooftop, Tower } from '../art/Rooftop.jsx'
+import { HotSeatStage, Lozenge, Seat } from '../art/HotSeat.jsx'
 import { Scenery } from '../art/Scenery.jsx'
 import { BoardFrame, SurveyStage } from '../art/SurveyStage.jsx'
 import { RotaryPhone, VaultBackdrop } from '../art/Vault.jsx'
@@ -95,23 +95,18 @@ const FiveFront = () => <Stage><Guy seed={9} x={380} y={560} size={230} hop /><G
 
 const Climb = () => (
   <>
-    <Rooftop />
-    <div className="absolute top-0 left-[-582px] h-[900px] w-[1600px]"><Tower /></div>
+    <HotSeatStage />
     <Stage>
-      <Frame of="millionaire" width={16} fill="#e6a91f" />
-      <path d="M654 478h292v24H654z" fill="#e6a91f" stroke={INK} strokeWidth="6" />
-      {[672, 712, 752, 792, 832, 872, 912].map((x) => <path key={x} d={`M${x} 440v38`} stroke="#e6a91f" strokeWidth="7" />)}
-      {[[2, 716], [7, 786], [10, 856]].map(([seed, x]) => <Guy key={seed} seed={seed} x={x} y={36} size={68} hop={seed === 7} />)}
+      <path d="M700 -900V320M900 -900V320" stroke="#a9c0ff" strokeWidth="5" />
+      <Frame of="millionaire" width={16} fill="#a9c0ff" />
     </Stage>
+    <Lozenge x={330} y={560} w={940} h={104}><div className="w-full text-center text-[44px] font-extrabold">Is that your final answer?</div></Lozenge>
+    {['Yes!', 'Maybe', 'Ask my kin', 'Phone, please'].map((text, i) => <Lozenge key={text} x={i % 2 ? 815 : 330} y={i < 2 ? 686 : 770} w={455} h={68} tails={false} look={i ? 'dark' : 'picked'}><span className="text-[34px] font-extrabold">{'ABCD'[i]}: {text}</span></Lozenge>)}
   </>
 )
 
 const ClimbFront = () => (
-  <Stage>
-    <path d="M452 540V-900M596 540V-900" stroke={INK} strokeWidth="6" />
-    <Guy seed={4} x={466} y={360} size={116} hop />
-    <path d="M440 500h170v84H440z" fill="#e6a91f" stroke={INK} strokeWidth="8" /><path d="M462 528h126M462 556h126" stroke={INK} strokeWidth="6" />
-  </Stage>
+  <><Seat x={360} seed={2} hop /><Seat x={990} seed={9} /></>
 )
 
 const Deal = () => (

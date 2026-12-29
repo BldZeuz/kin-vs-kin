@@ -35,21 +35,16 @@ const Five = () => (
 
 const Climb = () => (
   <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" className={art} aria-hidden="true">
-    <path d="M0 0h400v300H0z" fill="#0f2a2c" /><circle cx="72" cy="58" r="24" fill="#f3e3b5" />
-    {[[0, 214, 60], [64, 176, 48], [116, 230, 54], [330, 200, 70]].map(([x, y, w]) => <path key={x} d={`M${x} ${y}h${w}v120h-${w}z`} fill="#1b4345" />)}
-    {[[14, 230], [36, 252], [78, 194], [92, 224], [130, 246], [350, 220], [372, 246]].map(([x, y]) => <path key={x} d={`M${x} ${y}h9v13h-9z`} fill="#e3b04b" />)}
-    <path d="M172 82h146v230H172z" fill="#8f3a26" stroke={INK} strokeWidth="6" />
-    <path d="M162 70h166v16H162z" fill="#e6a91f" stroke={INK} strokeWidth="5" />
-    {[0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3].map((c) => (
-      <path key={`${r}${c}`} d={`M${188 + c * 30} ${100 + r * 40}h20v24h-20z`} fill={r > 1 ? LAMP : '#3b2417'} stroke={INK} strokeWidth="4" />
-    )))}
-    <path d="M166 34Q206 60 246 36T328 34" fill="none" stroke="#fbf5e6" strokeWidth="2" />
-    {[178, 204, 232, 260, 288, 314].map((x, i) => <circle key={x} cx={x} cy={i % 2 ? 50 : 45} r="5" fill={LAMP} />)}
-    <path d="M166 70V30M328 70V30" stroke={INK} strokeWidth="5" />
-    <People seeds={[2, 7, 10]} x={184} y={16} gap={42} size={34} />
-    <path d="M140 70V170M100 70V170M100 70h72" stroke={INK} strokeWidth="4" />
-    <People seeds={[4]} x={96} y={110} size={46} />
-    <path d="M86 162h66v26H86z" fill="#e6a91f" stroke={INK} strokeWidth="5" />
+    <path d="M0 0h400v300H0z" fill="#071033" /><circle cx="200" cy="90" r="120" fill="#2448c0" opacity=".55" />
+    {[[30, -24], [120, -10], [280, 10], [370, 24]].map(([x, a]) => <path key={x} d={`M${x - 6} -10h12l46 240h-104z`} fill="#7ea8ff" opacity=".3" transform={`rotate(${a} ${x} 0)`} />)}
+    <ellipse cx="200" cy="176" rx="170" ry="20" fill="#0f1f66" stroke="#a9c0ff" strokeWidth="3" />
+    <People seeds={[2]} x={96} y={66} size={66} /><People seeds={[9]} x={238} y={66} size={66} />
+    {[94, 236].map((x) => <g key={x}><path d={`M${x + 4} 140h62l-7 38h-48z`} fill="#0c1a5c" stroke="#a9c0ff" strokeWidth="3" /><path d={`M${x - 3} 130h76v11h-76z`} fill="#dfe8ff" stroke={INK} strokeWidth="3" /></g>)}
+    {[[40, 194, 320, 40, '#0a1448'], [22, 246, 170, 26, '#ff9f1c'], [208, 246, 170, 26, '#0a1448'], [22, 280, 170, 26, '#0a1448'], [208, 280, 170, 26, '#0a1448']].map(([x, y, w, h, fill]) => (
+      <g key={`${x}${y}`}><path d={`M0 ${y + h / 2}h400`} stroke="#a9c0ff" strokeWidth="2" /><path d={`M${x} ${y + h / 2}l${h / 2} -${h / 2}h${w - h}l${h / 2} ${h / 2}l-${h / 2} ${h / 2}h-${w - h}z`} fill={fill} stroke="#a9c0ff" strokeWidth="3" /></g>
+    ))}
+    <path d="M78 214h244M112 226" stroke="#fff" strokeWidth="8" />
+    {[[46, 266], [232, 266], [46, 300], [232, 300]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="19" fontWeight="800" fill={i ? '#ff9f1c' : INK}>{'ABCD'[i]}</text>)}
   </svg>
 )
 

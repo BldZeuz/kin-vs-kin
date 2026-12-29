@@ -21,7 +21,7 @@ const LIFELINES = [
   ['fifty', '50:50', 'Removes two wrong answers.'],
   ['phone', 'Call a Neighbor', 'A timed call or chat with one person.'],
   ['audience', 'Ask the Block', 'A show of hands from the room.'],
-  ['switchQ', 'Switch', 'A new question for the same floor.'],
+  ['switchQ', 'Switch', 'A new question for the same prize.'],
 ]
 const defaults = () => ({
   contestants: [newPlayer(0)], ...fromPreset(PRESETS.family), custom: [], turnSec: 0, phoneSec: 30, lang: savedMLang(),
@@ -43,7 +43,7 @@ function Floors({ cfg, patch }) {
   const safe = ladder.flatMap((r, i) => (r.safe ? [i + 1] : []))
   return (
     <section className={panel}>
-      <h2 className="font-sign text-3xl">The building</h2>
+      <h2 className="font-sign text-3xl">The money ladder</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {Object.values(PRESETS).map((p) => <Btn key={p.id} look={same(p) ? 'yes' : 'plain'} aria-pressed={same(p)} onClick={() => patch(fromPreset(p))}>{p.name}</Btn>)}
       </div>
@@ -55,19 +55,19 @@ function Floors({ cfg, patch }) {
         <label className="text-sm font-bold">Top prize<NumberField className="mt-1 w-full" min={1} value={high} onCommit={(n) => rebuild({ high: n })} /></label>
         <label className="text-sm font-bold">Questions, {MIN_RUNGS} to {MAX_RUNGS}<NumberField className="mt-1 w-full" min={MIN_RUNGS} max={MAX_RUNGS} value={ladder.length} onCommit={(n) => rebuild({ count: n })} /></label>
       </div>
-      <p className="mt-4 text-lg">{ladder.length} questions, from <b>{formatRung(ladder[0], currency)}</b> to <b>{formatRung(ladder.at(-1), currency)}</b>. {safe.length ? <>Safe floors: <b>{safe.join(', ')}</b>.</> : 'No safe floors.'}</p>
+      <p className="mt-4 text-lg">{ladder.length} questions, from <b>{formatRung(ladder[0], currency)}</b> to <b>{formatRung(ladder.at(-1), currency)}</b>. {safe.length ? <>Safe after question <b>{safe.join(', ')}</b>.</> : 'No safe amounts.'}</p>
       <details className="mt-3 border-2 border-bark bg-chalk px-4 py-2">
-        <summary className="text-lg font-bold">Change each floor</summary>
+        <summary className="text-lg font-bold">Change each prize</summary>
         <p className="my-2">A prize can be anything. Type a name such as &ldquo;Free dinner&rdquo; and the TV shows that instead of the amount.</p>
         <ol className="space-y-1.5">
           {ladder.map((r, i) => (
             <li key={i} className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[2rem_7rem_minmax(0,1fr)_auto]">
               <span className="text-right font-extrabold tabular-nums">{i + 1}</span>
-              <NumberField aria-label={`Amount for floor ${i + 1}`} className="w-full text-right" value={r.amount} onCommit={(amount) => edit(i, { amount })} />
-              <input aria-label={`Prize name for floor ${i + 1}`} placeholder="Prize name (optional)" maxLength={22} className={`${small} min-w-0 max-sm:order-last max-sm:col-span-full placeholder:font-medium placeholder:text-bark/60`} value={r.label} onChange={(e) => edit(i, { label: e.target.value })} />
+              <NumberField aria-label={`Amount for question ${i + 1}`} className="w-full text-right" value={r.amount} onCommit={(amount) => edit(i, { amount })} />
+              <input aria-label={`Prize name for question ${i + 1}`} placeholder="Prize name (optional)" maxLength={22} className={`${small} min-w-0 max-sm:order-last max-sm:col-span-full placeholder:font-medium placeholder:text-bark/60`} value={r.label} onChange={(e) => edit(i, { label: e.target.value })} />
               {i < ladder.length - 1
                 ? <label className="flex items-center gap-1.5 font-bold"><input type="checkbox" className="h-5 w-5 accent-bottle" checked={r.safe} onChange={(e) => edit(i, { safe: e.target.checked })} />Safe</label>
-                : <span className="text-sm font-bold">Rooftop</span>}
+                : <span className="text-sm font-bold">Top prize</span>}
             </li>
           )).reverse()}
         </ol>
@@ -93,10 +93,10 @@ function OwnQuestions({ cfg, patch }) {
   return (
     <details className="border-4 border-bark bg-white px-5 py-3">
       <summary className="text-xl font-bold">Add your own questions{custom.length > 0 && ` (${custom.length} added)`}</summary>
-      <p className="my-2">Perfect for family jokes. Yours replaces the built-in question on the floor you choose.</p>
+      <p className="my-2">Perfect for family jokes. Yours replaces the built-in question at the step you choose.</p>
       <div className="mb-2 flex flex-wrap gap-3">
         {several && <label className="font-bold">For <select className={small} value={player} onChange={(e) => setDraft({ ...draft, player: Number(e.target.value) })}>{contestants.map((_, i) => <option key={i} value={i}>{who(i)}</option>)}</select></label>}
-        <label className="font-bold">On <select className={small} value={floor} onChange={(e) => setDraft({ ...draft, floor: Number(e.target.value) })}>{ladder.map((r, i) => <option key={i} value={i}>Floor {i + 1}, {formatRung(r, cfg.currency)}</option>)}</select></label>
+        <label className="font-bold">On <select className={small} value={floor} onChange={(e) => setDraft({ ...draft, floor: Number(e.target.value) })}>{ladder.map((r, i) => <option key={i} value={i}>Question {i + 1}, {formatRung(r, cfg.currency)}</option>)}</select></label>
       </div>
       <QuestionFields draft={draft} onChange={setDraft} name="own-right" />
       <div className="mt-2 flex flex-wrap items-center gap-3"><Btn look="yes" disabled={!ready} onClick={save}>Save question</Btn>{!ready && <span className="text-sm">Needs a question and four different answers.</span>}</div>
@@ -105,7 +105,7 @@ function OwnQuestions({ cfg, patch }) {
           const idle = q.floor >= ladder.length || q.player >= contestants.length
           return (
             <li key={`${q.player}-${q.floor}`} className={`flex items-center gap-3 border-2 border-bark/30 px-2 py-1 ${idle ? 'opacity-50' : ''}`}>
-              <span className="min-w-0 flex-1 truncate"><b>{several && `${who(q.player)}, `}floor {q.floor + 1}{idle && ' (not used)'}:</b> {q.question}</span>
+              <span className="min-w-0 flex-1 truncate"><b>{several && `${who(q.player)}, `}question {q.floor + 1}{idle && ' (not used)'}:</b> {q.question}</span>
               <button type="button" className="font-bold underline" onClick={() => patch({ custom: custom.filter((x) => x !== q) })}>Remove</button>
             </li>
           )
@@ -125,10 +125,10 @@ export function MillionaireSetup({ dispatch, back, initialConfig }) {
   }
   return (
     <form onSubmit={start}>
-      <h1 className="mb-6 font-sign text-5xl text-bottle">Top of the Block</h1>
+      <h1 className="mb-6 font-sign text-5xl text-[#14236b]">Top of the Block</h1>
       <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
-        <PlayerList title="Who’s climbing?" list={cfg.contestants} onChange={(contestants) => patch({ contestants })}>
-          {cfg.contestants.length > 1 ? 'Players climb one after another, in this order. The highest prize wins.' : 'Add more players to compete for the highest prize.'}
+        <PlayerList title="Who’s playing?" list={cfg.contestants} onChange={(contestants) => patch({ contestants })}>
+          {cfg.contestants.length > 1 ? 'Players take the hot seat one after another, in this order. The highest prize wins.' : 'Add more players to compete for the highest prize.'}
         </PlayerList>
         <div className="space-y-6">
           <Floors cfg={cfg} patch={patch} />
@@ -160,7 +160,7 @@ export function MillionaireSetup({ dispatch, back, initialConfig }) {
           </Btn>
         ))}
       </div>
-      <div className="mt-4 flex gap-3"><Btn look="main" big type="submit">Start the climb</Btn><Btn big onClick={back}>Back</Btn></div>
+      <div className="mt-4 flex gap-3"><Btn look="main" big type="submit">Start the game</Btn><Btn big onClick={back}>Back</Btn></div>
     </form>
   )
 }

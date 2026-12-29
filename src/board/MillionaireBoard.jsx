@@ -1,13 +1,15 @@
-import { Person } from '../art/Person.jsx'
-import { Billboard, Lift, Tower, floorTop } from '../art/Rooftop.jsx'
+import { animate, createTimeline } from 'animejs'
+import { HotSeatStage, LINE, Lozenge, moodOf, ORANGE, Seat } from '../art/HotSeat.jsx'
 import { Enter } from '../components/Enter.jsx'
 import { Clock } from '../components/Clock.jsx'
+import { useEnter, useFleeting } from '../components/motion.js'
 import { paint } from '../components/palette.js'
 import { formatRung } from '../game/ladder.js'
 import { RankGrid } from './Crowd.jsx'
+import { MoneyLadder } from './MoneyLadder.jsx'
 
 const LETTERS = ['A', 'B', 'C', 'D']
-const INK = '#17100b'
+const HOST_SEED = 9
 const icon = { fill: 'none', stroke: 'currentColor', strokeWidth: 5, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const LIFELINES = [
   ['fifty', '50:50', <g key="f"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" strokeWidth="5" /><path d="M24 5A19 19 0 0 1 24 43z" fill="currentColor" /></g>],
@@ -22,79 +24,116 @@ const isPrize = (p) => p.amount > 0 || Boolean(p.label)
 function statusLine(v) {
   const prize = formatRung(v.payout, v.currency)
   switch (v.phase) {
-    case 'intro': return `${v.player.name}, ready to climb?`
+    case 'intro': return v.rung === v.ladder.length - 1 ? `${v.player.name}, this is for the top prize!` : `${v.player.name}, are you ready?`
     case 'question':
       if (v.phoneClock) return v.phoneClock.left === 0 ? 'The call is over!' : 'Calling a neighbor!'
       if (v.clock?.left === 0) return 'Time’s up!'
-      return v.shownOptions < 4 ? `Floor ${v.rung + 1}` : `${v.player.name}, what is your answer?`
+      return v.shownOptions < 4 ? `For ${formatRung(v.ladder[v.rung], v.currency)}` : `${v.player.name}, what is your answer?`
     case 'locked': return `${LETTERS[v.selected]} is the final answer`
     case 'result':
-      if (v.lastOutcome === 'wrong') return isPrize(v.payout) ? `Down to the safe floor: ${prize}` : 'Not this time!'
-      return v.ladder[v.rung].safe ? `Safe floor! ${prize} is locked in` : `Right! Up to ${prize}`
+      if (v.lastOutcome === 'wrong') return isPrize(v.payout) ? `Leaves with the safe amount: ${prize}` : 'Not this time!'
+      return v.ladder[v.rung].safe ? `${prize} is safe now` : `Right! Up to ${prize}`
     case 'walked': return `Walks away with ${prize}`
     default: return ''
   }
 }
 
-function Option({ i, opt, selected, correct, percent }) {
-  const revealed = correct !== null
-  const right = revealed && correct === i
-  const wrong = revealed && selected === i && !right
-  const picked = !revealed && selected === i
-  const out = opt?.eliminated && !right
-  const look = right
-    ? 'shimmer-sweep animate-pulse-glow bg-[#2f7a5b] text-chalk'
-    : wrong
-      ? 'bg-tomato text-chalk'
-      : picked
-        ? 'shimmer-sweep animate-pulse-glow bg-mustard text-[#17100b]'
-        : 'bg-chalk text-[#17100b]'
-  if (!opt || out) {
-    return (
-      <div className="flex items-center border-[5px] border-[#17100b] bg-[#173b2c] px-5 text-[#5c8573]" aria-label={out ? `${LETTERS[i]} removed` : undefined}>
-        <span className="font-sign text-[44px]">{LETTERS[i]}</span>
-      </div>
-    )
-  }
+// The right answer blinks green, then stays green.
+function Blink({ w, h }) {
+  const ref = useEnter((el) => animate(el, { opacity: [0, 1], duration: 150, loop: 6, alternate: true, ease: 'linear' }))
+  return <div ref={ref} className="absolute inset-0"><Lozenge x={0} y={0} w={w} h={h} look="right" tails={false} /></div>
+}
+
+const W = 655
+const H = 78
+function Option({ i, opt, selected, correct }) {
+  const right = correct === i
+  const picked = selected === i
+  const gone = !opt || (opt.eliminated && !right)
+  const wrong = correct !== null && picked && !right
+  const place = { x: i % 2 ? 815 : 130, y: i < 2 ? 692 : 786, w: W, h: H }
   return (
-    <div className={`relative flex items-center gap-4 overflow-hidden border-[5px] border-[#17100b] pr-4 transition-colors ${percent !== null ? 'pb-[34px]' : ''} ${look} ${right || picked ? 'animate-pop' : ''}`}>
-      <span className="relative flex w-[72px] shrink-0 items-center justify-center font-sign text-[44px]">{LETTERS[i]}</span>
-      <span className="relative min-w-0 flex-1 leading-[1.08] font-extrabold text-balance wrap-anywhere" style={{ fontSize: fit(opt.text, [[16, 44], [26, 38], [44, 31], [999, 25]]) }}>{opt.text}</span>
-      {(right || wrong) && <span className="relative font-sign text-[44px]" role="img" aria-label={right ? 'Right answer' : 'Wrong answer'}>{right ? '✓' : '✕'}</span>}
-      {percent !== null && (
-        <span className="absolute right-0 bottom-0 left-0 flex h-[34px] items-center border-t-4 border-[#17100b] bg-[#dfe9e2] text-[#17100b]">
-          <span className="h-full origin-left animate-unroll bg-[#8fbfb4]" style={{ width: `${percent}%` }} />
-          <span className="absolute right-3 text-[26px] font-extrabold tabular-nums">{percent}%</span>
-        </span>
+    <Lozenge {...place} tails={false} look={picked ? 'picked' : 'dark'} aria-label={opt && gone ? `${LETTERS[i]} removed` : undefined}>
+      {right && <Blink w={W} h={H} />}
+      {!gone && (
+        <Enter move="type" className={`relative flex min-w-0 flex-1 items-center gap-4 ${right ? 'text-white' : ''}`} style={{ '--i': i }}>
+          <span className="text-[40px] font-extrabold" style={{ color: picked || right ? 'currentColor' : ORANGE }}>{LETTERS[i]}:</span>
+          <span className="min-w-0 flex-1 leading-[1.02] font-extrabold text-balance wrap-anywhere" style={{ fontSize: fit(opt.text, [[24, 40], [34, 32], [60, 27], [999, 21]]) }}>{opt.text}</span>
+          {(right || wrong) && <span className="text-[44px] leading-none font-extrabold" role="img" aria-label={right ? 'Right answer' : 'Wrong answer'}>{right ? '✓' : '✕'}</span>}
+        </Enter>
       )}
-    </div>
+    </Lozenge>
   )
 }
 
-function Question({ v }) {
-  return (
-    <div className="flex h-full flex-col gap-4 p-4">
-      <h1 key={v.question} className="flex h-[186px] animate-pop items-center justify-center px-4 text-center leading-[1.08] font-extrabold text-balance text-chalk"
-        style={{ fontSize: fit(v.question, [[45, 62], [75, 54], [110, 44], [999, 36]]) }}>{v.question}</h1>
-      <Enter key={`answers ${v.question}`} move="answers" className="grid flex-1 grid-cols-2 grid-rows-2 gap-4">
-        {v.options.map((opt, i) => <Option key={i} i={i} opt={opt} selected={v.selected} correct={v.correct} percent={v.audience ? v.audience[i] : null} />)}
-      </Enter>
-    </div>
-  )
-}
+const Question = ({ v }) => (
+  <>
+    <Lozenge key={v.question} x={130} y={546} w={1340} h={128}>
+      <Enter move="type" className="w-full text-center leading-[1.08] font-extrabold text-balance text-white" role="heading" aria-level="1"
+        style={{ fontSize: fit(v.question, [[52, 50], [110, 42], [160, 35], [999, 29]]) }}>{v.question}</Enter>
+    </Lozenge>
+    {[731, 825].map((y) => <div key={y} className="absolute h-[4px]" style={{ top: y - 2, left: -3000, width: 7600, background: LINE }} />)}
+    {v.options.map((opt, i) => <Option key={`${i} ${v.question}`} i={i} opt={opt} selected={v.selected} correct={v.correct} />)}
+  </>
+)
 
-function NextFloor({ v }) {
+// What the next question is worth.
+function Stake({ v }) {
   const rung = v.ladder[v.rung]
   const prize = formatRung(rung, v.currency)
-  const roof = v.rung === v.ladder.length - 1
   return (
-    <div key={v.rung} className="flex h-full animate-drop flex-col items-center justify-center text-center">
-      <div className="font-sign text-[138px] leading-none text-[#ffd36b] [text-shadow:6px_6px_0_#17100b]">{roof ? 'The rooftop' : `Floor ${v.rung + 1}`}</div>
-      <div className="mt-9 bg-[#17100b] px-10 py-3 leading-tight font-extrabold text-chalk" style={{ fontSize: fit(prize, [[12, 78], [999, 54]]) }}>{prize}</div>
-      {rung.safe && <div className="mt-7 animate-stamp border-[4px] border-[#17100b] bg-mustard px-6 py-1 text-[38px] font-extrabold text-[#17100b] shadow-[5px_5px_0_#17100b]">★ Safe floor</div>}
+    <Enter key={v.rung} move="zoom" className="absolute inset-0">
+      <div className="absolute inset-x-0 top-[566px] text-center text-[52px] leading-none font-extrabold text-white">Question {v.rung + 1}</div>
+      <Lozenge x={330} y={640} w={940} h={150}><div className="w-full text-center leading-none font-extrabold" style={{ color: ORANGE, fontSize: fit(prize, [[12, 100], [999, 58]]) }}>{prize}</div></Lozenge>
+      {rung.safe && <div className="absolute inset-x-0 top-[808px] text-center text-[38px] leading-none font-extrabold text-white">A right answer makes this amount safe</div>}
+    </Enter>
+  )
+}
+
+// The new total, shown for a moment after the green blink.
+function Won({ prize }) {
+  const here = useFleeting(4300)
+  const ref = useEnter((el) => createTimeline()
+    .add(el, { scaleX: [0, 1], opacity: [0, 1], duration: 460, ease: 'outExpo' }, 1000)
+    .add(el, { opacity: 0, scale: 1.12, duration: 320, ease: 'inQuad' }, 3900))
+  return here && (
+    <div ref={ref} className="absolute inset-0 z-20">
+      <Lozenge x={230} y={362} w={720} h={118} look="gold"><div className="w-full text-center leading-none font-extrabold" style={{ fontSize: fit(prize, [[12, 84], [999, 50]]) }}>{prize}</div></Lozenge>
     </div>
   )
 }
+
+function Votes({ percents }) {
+  return (
+    <Enter move="slide" className="absolute top-[130px] left-[34px] flex h-[366px] w-[290px] items-end justify-around rounded-[14px] border-[4px] bg-[#040822] px-3 pt-3 pb-2" style={{ borderColor: LINE }} aria-label="How the block voted">
+      {percents.map((p, i) => (
+        <div key={i} className="flex h-full w-[58px] flex-col items-center justify-end font-extrabold text-white">
+          <span className="text-[26px] leading-tight tabular-nums">{p}%</span>
+          <span className="w-full origin-bottom animate-grow rounded-t-[4px]" style={{ height: `${p * 0.68}%`, minHeight: 4, background: `linear-gradient(#7fb0ff, #2348c8)` }} />
+          <span className="text-[34px] leading-[42px]" style={{ color: ORANGE }}>{LETTERS[i]}</span>
+        </div>
+      ))}
+    </Enter>
+  )
+}
+
+const Lifelines = ({ v }) => (
+  <ul className="absolute top-[22px] left-[34px] flex gap-3" aria-label="Lifelines">
+    {LIFELINES.filter(([key]) => v.lifelines[key].enabled).map(([key, label, art]) => {
+      const { used } = v.lifelines[key]
+      return (
+        <li key={key} className={`flex w-[118px] flex-col items-center text-[24px] leading-none font-extrabold transition-opacity duration-500 ${used ? 'text-white/45' : 'text-white'}`}>
+          <svg viewBox="-16 0 80 48" className="mb-1.5 w-full overflow-visible" aria-hidden="true">
+            <ellipse cx="24" cy="24" rx="38" ry="23" fill={used ? '#0a1130' : '#1c3fc4'} stroke={LINE} strokeWidth="2.5" />
+            <g transform="translate(9.6 9.6) scale(.6)">{art}</g>
+            {used && <path d="M-6 8L54 40M54 8L-6 40" stroke="#ff3b3b" strokeWidth="5" strokeLinecap="round" />}
+          </svg>
+          {label}{used && <span className="sr-only"> used</span>}
+        </li>
+      )
+    })}
+  </ul>
+)
 
 const NamePlate = ({ player, className = '' }) => {
   const { hex, ink } = paint(player.color)
@@ -107,10 +146,10 @@ function Standings({ v }) {
   const value = (x) => (x ? x.payout.amount : -1)
   const order = v.contestants.map((_, i) => i).sort((a, b) => Number(champions.includes(b)) - Number(champions.includes(a)) || value(results[b]) - value(results[a]) || a - b)
   const names = champions.map((i) => v.contestants[i].name)
-  const title = !final ? 'So far' : names.length > 2 ? 'It’s a tie!' : names.length ? `${names.join(' & ')} ${names.length > 1 ? 'tie' : 'wins'}!` : 'The roof wins!'
+  const title = !final ? 'So far' : names.length > 2 ? 'It’s a tie!' : names.length ? `${names.join(' & ')} ${names.length > 1 ? 'tie' : 'wins'}!` : 'No winner this time!'
   return (
     <div className="flex h-full flex-col px-8 py-5">
-      <h1 className="animate-drop text-center font-sign leading-[1.15] whitespace-nowrap text-[#ffd36b] [text-shadow:5px_5px_0_#17100b]" style={{ fontSize: fit(title, [[16, 92], [24, 68], [999, 48]]) }}>{title}</h1>
+      <h1 className="animate-drop text-center font-sign leading-[1.15] whitespace-nowrap text-[#ffc05a]" style={{ fontSize: fit(title, [[16, 92], [24, 68], [999, 48]]) }}>{title}</h1>
       {order.length > 6 ? (
         <RankGrid className="mt-2" perColumn={order.length > 16 ? 10 : 8} items={order.map((i) => ({
           key: i, name: v.contestants[i].name, color: v.contestants[i].color, best: champions.includes(i), dim: !results[i],
@@ -124,7 +163,7 @@ function Standings({ v }) {
           return (
             <li key={i} className={`flex h-[60px] items-center gap-5 border-[5px] border-[#17100b] pr-5 ${best ? 'bg-mustard' : 'bg-chalk'} text-[#17100b] ${x ? '' : 'opacity-60'}`}>
               <NamePlate player={v.contestants[i]} className="-my-[5px] -ml-[5px] w-[330px] shrink-0 text-[36px] leading-[50px]" />
-              <span className="text-[30px] font-bold whitespace-nowrap">{!x ? (i === v.turn + 1 ? 'Up next' : 'Still to climb') : x.won ? 'Rooftop' : x.floor ? `Floor ${x.floor}` : 'Ground floor'}</span>
+              <span className="text-[30px] font-bold whitespace-nowrap">{!x ? (i === v.turn + 1 ? 'Up next' : 'Still to play') : x.won ? 'Won it all' : `${x.floor} right`}</span>
               {x && <span className="ml-auto text-[40px] font-extrabold whitespace-nowrap">{prize}</span>}
             </li>
           )
@@ -137,82 +176,41 @@ function Standings({ v }) {
 function Ending({ v }) {
   const prize = formatRung(v.payout, v.currency)
   return (
-    <div className="flex h-full animate-drop flex-col items-center justify-center text-center">
-      <div className="max-w-full font-sign leading-[1.1] text-[#ffd36b] [text-shadow:6px_6px_0_#17100b]" style={{ fontSize: fit(v.player.name, [[7, 150], [10, 120], [999, 92]]) }}>{v.player.name}</div>
-      <div className="mt-2 text-[52px] font-extrabold text-chalk">{v.won ? 'made it to the rooftop!' : isPrize(v.payout) ? 'takes home' : 'gave it a good try!'}</div>
-      {isPrize(v.payout) && <div className="mt-7 border-[6px] border-[#17100b] bg-mustard px-12 leading-[1.3] font-extrabold text-[#17100b]" style={{ fontSize: fit(prize, [[10, 104], [999, 64]]) }}>{prize}</div>}
-    </div>
+    <Enter move="zoom" className="absolute inset-0">
+      <div className="absolute inset-x-0 top-[548px] text-center leading-none font-extrabold text-white" style={{ fontSize: fit(v.player.name, [[12, 80], [999, 60]]) }}>{v.player.name}</div>
+      <div className="absolute inset-x-0 top-[636px] text-center text-[42px] leading-none font-extrabold text-white">{v.won ? 'wins the top prize!' : isPrize(v.payout) ? 'takes home' : 'gave it a good try!'}</div>
+      {isPrize(v.payout) && <Lozenge x={280} y={700} w={1040} h={160} look="gold"><div className="w-full text-center leading-none font-extrabold" style={{ fontSize: fit(prize, [[12, 116], [999, 64]]) }}>{prize}</div></Lozenge>}
+    </Enter>
   )
-}
-
-// Finished players wait beside the floor they reached.
-function Parked({ v }) {
-  const n = v.ladder.length
-  const floorOf = (x) => (x.won ? n - 1 : Math.max(0, x.floor - 1))
-  const crowd = {}
-  for (const x of v.standings.results) if (x) crowd[floorOf(x)] = (crowd[floorOf(x)] ?? 0) + 1
-  const at = {}
-  return v.contestants.map((p, i) => {
-    const x = v.standings.results[i]
-    if (!x) return null
-    const floor = floorOf(x)
-    // A busy floor squeezes together instead of spreading over the sign.
-    const step = Math.min(x.won ? 44 : 26, (x.won ? 220 : 130) / Math.max(1, crowd[floor] - 1))
-    const spot = (at[floor] = (at[floor] ?? -1) + 1)
-    const best = v.standings.champions.includes(i)
-    const top = floorTop(floor, n) + (x.won ? 14 : 0)
-    return (
-      <div key={i} className="absolute" style={{ left: (x.won ? 1208 : 1134) + spot * (x.won ? step : -step), top: Math.min(top - (x.won ? 0 : 30), 790), zIndex: 40 - spot }}>
-        <Person seed={p.seed} size={54} hop={best} />
-        {!x.won && <span className="absolute top-[86px] -left-[6px] h-[14px] border-4 border-[#17100b] bg-mustard" style={{ width: 70 + spot * step }} />}
-      </div>
-    )
-  })
 }
 
 export function MillionaireBoard({ view: v, at, muted }) {
   const clock = v.phoneClock ?? v.clock
-  const resting = v.phase === 'over' || v.phase === 'standings'
-  const now = formatRung(v.phase === 'result' || v.phase === 'walked' ? v.payout : v.currentPayout, v.currency)
-  const reached = v.phase === 'over' && v.won ? v.ladder.length - 1 : Math.min(v.rung, v.ladder.length - 1)
+  const now = formatRung(['result', 'walked', 'over'].includes(v.phase) ? v.payout : v.currentPayout, v.currency)
+  const { hex, ink } = paint(v.player.color)
+  const line = statusLine(v)
   return (
     <>
-      <Tower ladder={v.ladder} rung={resting ? null : v.rung} cleared={v.phase === 'standings' ? 0 : v.cleared} currency={v.currency} party={v.celebrate} />
-      {v.phase === 'standings' ? <Parked v={v} /> : <Lift player={v.player} rung={reached} n={v.ladder.length} hop={v.lastOutcome === 'correct'} />}
-      <Billboard>
-        {v.phase === 'standings' ? <Standings v={v} /> : v.phase === 'over' ? <Ending v={v} /> : v.phase === 'intro' ? <NextFloor v={v} /> : <Question v={v} />}
-      </Billboard>
-      {!resting && (
+      <MoneyLadder ladder={v.ladder} rung={v.phase === 'standings' || (v.phase === 'over' && !v.won) ? null : v.rung} cleared={v.phase === 'standings' ? 0 : v.cleared} currency={v.currency} />
+      {v.phase === 'standings' ? (
+        <div className="absolute top-[34px] left-[40px] h-[830px] w-[1120px] rounded-[18px] border-[5px] bg-[#040822]/90" style={{ borderColor: LINE }}><Standings v={v} /></div>
+      ) : (
         <>
-          <div className="absolute top-[662px] left-[34px] flex h-[134px] w-[1024px] items-center justify-between">
-            <div className="w-[300px]">
-              <NamePlate player={v.player} className="text-[34px] leading-[44px]" />
-              <div className="-mt-[5px] flex h-[74px] items-center justify-between border-[5px] border-[#17100b] bg-chalk px-4">
-                <span className="text-[26px] leading-none font-bold">Now at</span>
-                <span className="font-extrabold whitespace-nowrap text-[#17100b]" style={{ fontSize: fit(now, [[8, 42], [14, 30], [999, 19]]) }}>{now}</span>
-              </div>
-            </div>
-            <ul className="flex gap-4" aria-label="Lifelines">
-              {LIFELINES.filter(([key]) => v.lifelines[key].enabled).map(([key, label, art]) => {
-                const { used } = v.lifelines[key]
-                return (
-                  <li key={key} className={`w-[100px] text-center text-[26px] leading-none font-extrabold ${used ? 'text-chalk/60' : 'text-chalk'}`}>
-                    <svg viewBox="0 0 48 48" className={`mx-auto mb-2 h-[88px] w-[88px] rounded-full border-[5px] border-[#17100b] p-[12px] ${used ? 'bg-[#33504f] text-[#17100b]' : 'bg-mustard text-[#17100b]'}`} aria-hidden="true">
-                      {art}
-                      {used && <path d="M4 44L44 4" stroke="#e2583f" strokeWidth="6" />}
-                    </svg>
-                    {label}{used && <span className="sr-only"> used</span>}
-                  </li>
-                )
-              })}
-            </ul>
-            <div className="flex w-[150px] justify-center">{clock && <Clock clock={clock} at={at} size={134} muted={muted} />}</div>
-          </div>
-          <div className="absolute bottom-[14px] left-[34px] flex w-[1024px] justify-center" key={statusLine(v)}>
-            <div className="max-w-full animate-pop truncate border-[5px] bg-chalk px-8 text-[38px] leading-[50px] font-extrabold" style={{ borderColor: INK }} role="status">{statusLine(v)}</div>
-          </div>
+          <Seat x={350} seed={v.player.seed} hop={v.celebrate || (v.phase === 'result' && v.lastOutcome === 'correct')}>
+            <div className="truncate rounded-[8px] px-2 text-[30px] leading-[42px] font-extrabold" style={{ background: hex, color: ink }}>{v.player.name}</div>
+            <div className="mt-2 leading-none font-extrabold whitespace-nowrap text-white" style={{ fontSize: fit(now, [[9, 36], [15, 24], [999, 16]]) }}>{now}</div>
+          </Seat>
+          <Seat x={650} seed={HOST_SEED}><div className="rounded-[8px] bg-[#dfe8ff] text-[30px] leading-[42px] font-extrabold text-[#04081c]">Host</div></Seat>
+          {v.phase !== 'over' && <Lifelines v={v} />}
+          {v.phase !== 'over' && v.audience && <Votes percents={v.audience} />}
+          {v.phase !== 'over' && clock && <div className="absolute top-[330px] left-[990px]"><Clock clock={clock} at={at} size={150} muted={muted} /></div>}
+          {v.phase === 'over' ? <Ending v={v} /> : v.phase === 'intro' ? <Stake v={v} /> : <Question v={v} />}
+          {v.phase === 'result' && v.lastOutcome === 'correct' && <Won key={v.rung} prize={now} />}
+          {line && <div className="absolute top-[486px] left-[130px] flex w-[1000px] justify-center"><div key={line} role="status" className="max-w-full animate-pop truncate rounded-full bg-[#dfe8ff] px-8 text-[32px] leading-[46px] font-extrabold text-[#04081c]">{line}</div></div>}
         </>
       )}
     </>
   )
 }
+
+export const MillionaireStage = ({ view }) => <HotSeatStage mood={moodOf(view)} />

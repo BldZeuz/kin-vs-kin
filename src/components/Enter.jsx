@@ -6,6 +6,8 @@ const MOVES = {
   // A tile opening up into a full card.
   zoom: (el) => animate(el, { scale: [0.25, 1], opacity: [0, 1], duration: 460, ease: 'outBack(1.15)' }),
   slide: (el) => animate(el, { x: [260, 0], opacity: [0, 1], duration: 480, ease: 'outExpo' }),
+  // Words arriving on a quiz panel. Set --i to make one wait for the others.
+  type: (el) => animate(el, { opacity: [0, 1], x: [-46, 0], duration: 380, delay: Number(el.style.getPropertyValue('--i')) * 110, ease: 'outQuart' }),
   // A ball rolling in and settling.
   roll: (el) => animate(el, { x: [-520, 0], rotate: [-400, 0], duration: 720, ease: 'outBack(1.1)' }),
   // The pieces inside arrive one after another.

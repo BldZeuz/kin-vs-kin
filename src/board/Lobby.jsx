@@ -1,10 +1,11 @@
 import { BoardFrame, StatusBar } from '../art/SurveyStage.jsx'
 import { Person } from '../art/Person.jsx'
 import { PosterArt } from '../art/Posters.jsx'
-import { Billboard, Lift, Tower } from '../art/Rooftop.jsx'
+import { Lozenge, Seat } from '../art/HotSeat.jsx'
 import { BingoTitle } from '../art/BingoHall.jsx'
 import { Parol } from '../art/Fiesta.jsx'
 import { BriefcaseIcon, RotaryPhone } from '../art/Vault.jsx'
+import { Enter } from '../components/Enter.jsx'
 import { TeamDesk } from '../components/TeamDesk.jsx'
 import { GAMES, SITE, gameById } from '../games.js'
 
@@ -40,14 +41,11 @@ const QuickTitle = () => (
 
 const ClimbTitle = () => (
   <>
-    <Tower />
-    <Lift player={{ seed: 4 }} rung={5} n={11} />
-    <Billboard>
-      <div className="flex h-full flex-col items-center justify-center text-center">
-        <h1 className="font-sign text-[158px] leading-[1.02] text-[#ffd36b] [text-shadow:7px_7px_0_#17100b]">Top of<br />the Block</h1>
-        <p className="mt-8 bg-[#17100b] px-8 py-2 text-[44px] font-extrabold text-chalk">How high can you climb?</p>
-      </div>
-    </Billboard>
+    <Seat x={530} seed={2} /><Seat x={820} seed={9} />
+    <Enter move="zoom" className="absolute inset-0">
+      <Lozenge x={170} y={500} w={1260} h={196}><h1 className="w-full text-center font-sign text-[124px] leading-none text-[#ffc05a]">Top of the Block</h1></Lozenge>
+      <Lozenge x={400} y={728} w={800} h={88}><p className="w-full text-center text-[42px] font-extrabold">Is that your final answer?</p></Lozenge>
+    </Enter>
   </>
 )
 
