@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { updateSaved } from '../game/bingo.js'
+import { bingoStats, recordRound } from '../game/bingoStats.js'
 import { initialState, reduce } from '../game/engine.js'
+import { loadRounds, saveRounds } from '../host/bingoRounds.js'
 import { connect } from './socket.js'
 import { publicState } from './publicState.js'
 
@@ -58,10 +60,11 @@ export function useHostSync(state, code, onWrongCode, dispatch) {
   useEffect(() => {
     if (!code) return
     const push = () => socket.current.send({ type: 'state', state: publicState(latest.current, Date.now()) })
+    const pushStats = () => socket.current.send({ type: 'stats', stats: bingoStats(loadRounds()) })
     socket.current = connect('host', {
       onOpen: (ws) => ws.send(JSON.stringify({ type: 'hello', code })),
       onMessage: (m) => {
-        if (m.type === 'welcome') { setStatus((s) => ({ ...s, online: true })); push() }
+        if (m.type === 'welcome') { setStatus((s) => ({ ...s, online: true })); push(); pushStats() }
         if (m.type === 'buzz') {
           if (latest.current.screen === 'jeopardy') dispatch({ type: 'J_BUZZ', player: m.family })
           else if (latest.current.screen === 'tune') dispatch({ type: 'T_BUZZ', player: m.family })
@@ -87,5 +90,15 @@ export function useHostSync(state, code, onWrongCode, dispatch) {
   useEffect(() => {
     socket.current?.send({ type: 'state', state: publicState(state, Date.now()) })
   }, [state])
+  // Keeps the statistics page up to date while bingo is played.
+  const { bingo } = state
+  useEffect(() => {
+    if (!bingo) return
+    const before = loadRounds()
+    const rounds = recordRound(before, bingo, Date.now())
+    if (rounds === before) return
+    saveRounds(rounds)
+    socket.current?.send({ type: 'stats', stats: bingoStats(rounds) })
+  }, [bingo])
   return status
 }

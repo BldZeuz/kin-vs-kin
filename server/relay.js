@@ -13,8 +13,10 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
   const boards = new Set()
   const buzzers = new Map() // socket -> family or player number, or null while choosing
   const cards = new Map() // bingo phone socket -> its player id
+  const statsPages = new Set()
   let host = null
   let last = null
+  let stats = null // the host's bingo statistics, for /statistics
 
   const tellHost = () => host && send(host, { type: 'boards', count: boards.size })
   const stateMessage = () => ({ type: 'state', state: last?.state ?? null, age: last ? now() - last.at : 0, hostOnline: Boolean(host) })
@@ -85,6 +87,11 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
       ws.on('pong', () => { ws.alive = true })
       if (url.searchParams.get('role') === 'buzzer') return addBuzzer(ws)
       if (url.searchParams.get('role') === 'card') return addCardPhone(ws)
+      if (url.searchParams.get('role') === 'stats') {
+        statsPages.add(ws)
+        send(ws, { type: 'stats', stats })
+        return void ws.on('close', () => statsPages.delete(ws))
+      }
       if (url.searchParams.get('role') !== 'host') {
         boards.add(ws)
         send(ws, stateMessage())
@@ -107,6 +114,9 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
         } else if (msg.type === 'state' && ws === host) {
           last = { state: msg.state, at: now() }
           tellBoards()
+        } else if (msg.type === 'stats' && ws === host) {
+          stats = msg.stats ?? null
+          statsPages.forEach((page) => send(page, { type: 'stats', stats }))
         }
       })
       ws.on('close', () => {

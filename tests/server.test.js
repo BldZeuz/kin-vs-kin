@@ -115,6 +115,20 @@ describe('screens', () => {
     await hasState(await open('board'), 1)
     await vi.waitFor(() => expect(host.log.at(-1)).toEqual({ type: 'boards', count: 2 }))
   })
+  it('shows statistics from the host only, and does not count that page as a TV', async () => {
+    const [host, page, board, fake] = [await open('host'), await open('stats'), await open('board'), await open('host')]
+    say(host, { type: 'hello', code: 'GOOD22' })
+    say(fake, { type: 'stats', stats: { rounds: 99 } })
+    say(page, { type: 'stats', stats: { rounds: 98 } })
+    say(board, { type: 'stats', stats: { rounds: 97 } })
+    say(host, { type: 'stats', stats: { rounds: 3 } })
+    await vi.waitFor(() => expect(page.log.at(-1)).toEqual({ type: 'stats', stats: { rounds: 3 } }))
+    const late = await open('stats')
+    await vi.waitFor(() => expect(late.log).toEqual([{ type: 'stats', stats: { rounds: 3 } }]))
+    expect(page.log.map((m) => m.stats?.rounds ?? null)).toEqual([null, 3])
+    expect(board.log.some((m) => m.type === 'stats')).toBe(false)
+    expect(host.log.filter((m) => m.type === 'boards').at(-1).count).toBe(1)
+  })
   it('ignores boards and hosts without the code', async () => {
     const [host, board, fake] = [await open('host'), await open('board'), await open('host')]
     say(board, { type: 'hello', code: 'GOOD22' })

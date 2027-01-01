@@ -177,6 +177,7 @@ function TopBar({ state, dispatch, status, info, game, customSounds, historyStat
           <BuzzerSetup info={info} counts={status.buzzers} families={state.screen === 'jeopardy' ? state.jeopardy?.players : state.screen === 'tune' ? state.tune?.players : state.classic?.families} />
         )}
         {playing && state.screen !== 'bingo' && <Btn disabled={!state.past.length} onClick={() => dispatch({ type: 'UNDO' })}>Undo</Btn>}
+        {(!game || game.id === 'bingo') && <Btn onClick={() => window.open('/statistics', 'kvk-stats')}>{game ? 'Statistics' : 'Bingo statistics'}</Btn>}
         <HistoryPopover historyStatus={historyStatus} cloudSetUp={Boolean(info?.cloudHistory)} />
         <Soundboard state={state} dispatch={dispatch} customCount={customSounds} />
         <Btn aria-pressed={state.muted} onClick={() => dispatch({ type: 'MUTE' })}>{state.muted ? 'Sound is off' : 'Sound is on'}</Btn>

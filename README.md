@@ -85,6 +85,7 @@ Up to 100 players, each with a card on their own phone.
 - **Who rolls:** you, unless you choose someone. Tap a name in the Players list and tick **Let this player roll**. Choose one person, or several to take turns in the order they joined. **Let everyone roll, in turns** chooses them all. You can still roll for them or skip someone.
 - **Let players change their card:** players can swap their card on their phone until the first number rolls. After that the cards are locked.
 - **Winning:** players press **Bingo!** on their phone and the game checks the card. Then keep playing for the next winner, or start a new round.
+- **Statistics:** open `/statistics`, or press **Statistics** on the host screen. It shows each player's wins, the most called numbers and the latest rounds, and updates while you play. Anyone with the address can see it, like the TV board. Rounds (the last 300) are saved in the host's browser, so the host screen must have been opened since the server started.
 
 Without Render, phones must be on the same Wi-Fi as this computer.
 
