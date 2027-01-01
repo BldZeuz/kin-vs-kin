@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardFor, FREE, letterOf, MAX_CARDS, MAX_GUESTS, PATTERNS, readyCard, rollTimes, updateSaved, winningCells } from '../src/game/bingo.js'
+import { cardFor, customId, FREE, isCustom, letterOf, MAX_CARDS, MAX_GUESTS, MAX_PATTERNS, patternOf, PATTERNS, readyCard, rollTimes, updateSaved, winningCells } from '../src/game/bingo.js'
 import { initialState, reduce } from '../src/game/engine.js'
 import { publicState } from '../src/sync/publicState.js'
 
@@ -167,5 +167,30 @@ describe('playing bingo', () => {
     expect(publicState(s, 0).bingo.link).toEqual(link)
     expect(JSON.stringify(publicState(run(s, { type: 'B_START' }), 0))).not.toContain('ABCDE')
     expect(JSON.stringify(publicState(s, 0)).length).toBeLessThan(32000)
+  })
+})
+
+describe('patterns the host draws', () => {
+  const plus = customId([7, 11, 12, 13, 17], '  Plus   sign ')
+  it('keeps its squares and name in the id', () => {
+    expect(patternOf(plus)).toMatchObject({ name: 'Plus sign', hint: 'Fill these 4 squares', ways: [[7, 11, 12, 13, 17]] })
+    expect(patternOf(customId(Array.from({ length: 25 }, (_, i) => i), '')).ways[0]).toHaveLength(25)
+  })
+  it('refuses a pattern that is empty, only the free square, or damaged', () => {
+    for (const id of [customId([], 'A'), customId([12], 'A'), 'my:zzzzzz:A', 'my:3:', 'my::A', null, 7]) expect(isCustom(id)).toBe(false)
+  })
+  it('wins only when every drawn square is called, and reaches the TV', () => {
+    let s = run(start(1, { patterns: [plus] }), { type: 'B_START' })
+    expect(s.bingo.patterns).toEqual([plus])
+    const card = cardFor(s.bingo.seed, s.bingo.players[0].cards[0])
+    for (const i of [7, 11, 13]) s = run(s, { type: 'B_CALL', number: card[i] })
+    expect(run(s, { type: 'B_CLAIM', id: 'p1' }).bingo.phase).toBe('play')
+    s = run(s, { type: 'B_CALL', number: card[17] }, { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo.phase).toBe('win')
+    expect(publicState(s).bingo).toMatchObject({ patterns: [plus], winners: [{ cells: [7, 11, 12, 13, 17] }] })
+  })
+  it('picks at most eight', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => customId([i], `P${i}`))
+    expect(start(1, { patterns: ids }).bingo.patterns).toHaveLength(MAX_PATTERNS)
   })
 })

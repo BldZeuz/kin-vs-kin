@@ -23,10 +23,30 @@ export const PATTERNS = [
   { id: 'frame', name: 'Frame', hint: 'Every square around the edge', ways: [ALL.filter((i) => i < 5 || i > 19 || i % 5 === 0 || i % 5 === 4)] },
   { id: 'full', name: 'Blackout', hint: 'The whole card', ways: [ALL] },
 ]
-export const patternOf = (id) => PATTERNS.find((p) => p.id === id) ?? PATTERNS[0]
+export const PATTERN_NAME = 14
+export const MAX_PATTERNS = 8 // how many fit on the TV at once
+
+// A pattern the host drew. Its id holds the squares and the name, so the TV and
+// the phones can show it without being sent anything else.
+export function customId(squares, name) {
+  const bits = squares.reduce((sum, i) => sum | (1 << i), 0)
+  return `my:${bits.toString(36)}:${String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, PATTERN_NAME).trim() || 'My pattern'}`
+}
+function customPattern(id) {
+  const [, code, name] = /^my:([0-9a-z]{1,6}):(.+)$/.exec(id) ?? []
+  const bits = parseInt(code, 36)
+  const way = ALL.filter((i) => bits & (1 << i))
+  const numbers = way.filter((i) => i !== FREE).length
+  // The free square alone would win before the first number.
+  if (!numbers || customId(way, name) !== id) return null
+  return { id, name, hint: numbers === 1 ? 'Fill this square' : `Fill these ${numbers} squares`, ways: [way] }
+}
+export const isCustom = (id) => typeof id === 'string' && customPattern(id) !== null
+export const patternOf = (id) => PATTERNS.find((p) => p.id === id) ?? customPattern(id) ?? PATTERNS[0]
 // Keeps the menu order, drops anything unknown, and never leaves the list empty.
 const tidyPatterns = (ids, or) => {
-  const picked = PATTERNS.map((p) => p.id).filter((id) => Array.isArray(ids) && ids.includes(id))
+  if (!Array.isArray(ids)) return or
+  const picked = [...PATTERNS.map((p) => p.id).filter((id) => ids.includes(id)), ...new Set(ids.filter(isCustom))].slice(0, MAX_PATTERNS)
   return picked.length ? picked : or
 }
 export const patternNames = (ids) => ids.map((id) => patternOf(id).name).join(' + ')

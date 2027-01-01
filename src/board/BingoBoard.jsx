@@ -13,11 +13,12 @@ const site = (url) => url.replace(/^https?:\/\//, '')
 
 function Pattern({ v, size = 110 }) {
   if (v.patterns.length > 1) {
+    const many = v.patterns.length > 5
     return (
-      <div className="flex shrink-0 items-center gap-6">
+      <div className={`flex shrink-0 items-center ${many ? 'gap-3' : 'gap-6'}`}>
         <p className="text-[28px] leading-[1.05] font-extrabold">Any one<br />of these<br />wins</p>
         {v.patterns.map((id) => (
-          <div key={id} className="flex flex-col items-center gap-1 text-[22px] leading-none font-extrabold whitespace-nowrap"><PatternGrid pattern={id} size={size - 22} />{patternOf(id).name}</div>
+          <div key={id} className="flex flex-col items-center gap-1 leading-none font-extrabold whitespace-nowrap" style={{ fontSize: many ? 15 : 22 }}><PatternGrid pattern={id} size={many ? 66 : size - 22} />{patternOf(id).name}</div>
         ))}
       </div>
     )

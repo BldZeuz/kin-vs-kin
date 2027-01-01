@@ -1,15 +1,34 @@
 import { PatternGrid } from '../components/BingoBits.jsx'
-import { MAX_CARDS, MAX_GUESTS, PATTERNS, ROLLS } from '../game/bingo.js'
+import { useState } from 'react'
+import { isCustom, MAX_CARDS, MAX_GUESTS, MAX_PATTERNS, PATTERNS, patternOf, ROLLS } from '../game/bingo.js'
+import { myPatterns, saveMyPatterns } from './myPatterns.js'
+import { PatternMaker } from './PatternMaker.jsx'
 import { NumberField } from './ui.jsx'
 
 // The same controls before the game and during it. `locked` stops changes that
 // would be unfair once numbers are being called.
 export function BingoLimits({ value, onChange, locked = false, patternLocked = false }) {
   const { patterns } = value
+  const [saved, setSaved] = useState(myPatterns)
+  const [making, setMaking] = useState(null) // 'new', or the id being changed
+  // Includes drawn patterns this game uses but this browser has not saved.
+  const mine = [...new Set([...saved, ...patterns.filter(isCustom)])]
+  const full = patterns.length >= MAX_PATTERNS
+  // `id` is the finished pattern, or null to delete the one being changed.
+  const finish = (id) => {
+    const old = making === 'new' ? null : making
+    const list = old ? mine.map((x) => (x === old ? id : x)) : [...mine, id]
+    const next = [...new Set(list.filter(Boolean))]
+    saveMyPatterns(next)
+    setSaved(next)
+    setMaking(null)
+    const picked = old ? patterns.map((x) => (x === old ? id : x)).filter(Boolean) : full ? patterns : [...patterns, id]
+    if (!patternLocked && picked.join() !== patterns.join()) onChange({ patterns: picked.length ? [...new Set(picked)] : ['line'] })
+  }
   // One pattern always stays picked, or nobody could win.
   const flip = (id) => {
     const next = patterns.includes(id) ? patterns.filter((p) => p !== id) : [...patterns, id]
-    if (next.length) onChange({ patterns: next })
+    if (next.length && next.length <= MAX_PATTERNS) onChange({ patterns: next })
   }
   return (
     <div className="space-y-5">
@@ -23,15 +42,20 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
         </label>
       </div>
       <div role="group" aria-label="Winning patterns">
-        <p className="mb-2"><b>Winning patterns</b><br />Pick one or more, and tap again to remove. Completing any one of them wins.</p>
+        <p className="mb-2"><b>Winning patterns</b><br />Pick one or more, and tap again to remove. Completing any one of them wins.{full && ` ${MAX_PATTERNS} is the most you can pick.`}</p>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
-          {PATTERNS.map((p) => (
-            <button key={p.id} type="button" disabled={patternLocked} aria-pressed={patterns.includes(p.id)} onClick={() => flip(p.id)}
-              className={`flex items-center gap-2 border-2 border-bark p-2 text-left font-extrabold disabled:cursor-not-allowed ${patterns.includes(p.id) ? 'bg-mustard' : 'bg-white enabled:hover:bg-chalk disabled:opacity-50'}`}>
+          {[...PATTERNS, ...mine.map(patternOf)].map((p) => (
+            <div key={p.id} className="flex">
+            <button type="button" disabled={patternLocked || (full && !patterns.includes(p.id))} aria-pressed={patterns.includes(p.id)} onClick={() => flip(p.id)}
+              className={`flex min-w-0 flex-1 items-center gap-2 border-2 border-bark p-2 text-left font-extrabold disabled:cursor-not-allowed ${patterns.includes(p.id) ? 'bg-mustard' : 'bg-white enabled:hover:bg-chalk disabled:opacity-50'}`}>
               <PatternGrid pattern={p.id} size={40} /><span className="flex-1">{p.name}</span>{patterns.includes(p.id) && <span aria-hidden="true">✓</span>}
             </button>
+            {isCustom(p.id) && !patternLocked && <button type="button" aria-label={`Change ${p.name}`} onClick={() => setMaking(p.id)} className="border-2 border-l-0 border-bark bg-white px-2 font-bold hover:bg-chalk">Edit</button>}
+            </div>
           ))}
+          {!patternLocked && <button type="button" onClick={() => setMaking('new')} className="min-h-[60px] border-2 border-dashed border-bark bg-white p-2 font-extrabold hover:bg-chalk">+ Make your own</button>}
         </div>
+        {making && !patternLocked && <PatternMaker key={making} id={making === 'new' ? null : making} onDone={finish} onCancel={() => setMaking(null)} />}
       </div>
       <div role="group" aria-label="Suspense roll">
         <p className="mb-2"><b>Suspense roll</b><br />The TV rolls through numbers and slows down before each one lands.</p>
