@@ -1,4 +1,4 @@
-import { cardFor, cardLabel, FREE, LETTERS, letterOf, patternOf } from '../game/bingo.js'
+import { cardFor, cardLabel, LETTERS, letterOf, LUCKY, patternOf } from '../game/bingo.js'
 
 const INK = '#17100b'
 export const LETTER_COLORS = [['#2b5c8a', '#fbf5e6'], ['#c8331f', '#fbf5e6'], ['#fbf5e6', INK], ['#2f7a5b', '#fbf5e6'], ['#e6a91f', INK]]
@@ -22,17 +22,18 @@ export function Ball({ number, size, plain = !number, className = '' }) {
 // A tiny card that shows which squares win.
 export function PatternGrid({ pattern, size = 80 }) {
   const { ways } = patternOf(pattern)
+  const lucky = pattern === 'lucky'
   const on = pattern === 'line' ? [10, 11, 12, 13, 14] : ways[0]
   return (
-    <div className="grid shrink-0 grid-cols-5 gap-px border-2 border-[#17100b] bg-[#17100b]" style={{ width: size, height: size }} aria-hidden="true">
-      {Array.from({ length: 25 }, (_, i) => <span key={i} style={{ background: on.includes(i) ? '#c8331f' : '#fbf5e6' }} />)}
+    <div className="grid shrink-0 grid-cols-5 gap-px border-2 border-[#17100b] bg-[#17100b]" style={{ width: size, height: lucky ? size * 0.62 : size }} aria-hidden="true">
+      {Array.from({ length: lucky ? LUCKY : 25 }, (_, i) => <span key={i} style={{ background: on.includes(i) ? '#c8331f' : '#fbf5e6' }} />)}
     </div>
   )
 }
 
 // `marked` and `winning` list numbers and squares; `onTap` makes it playable.
-export function BingoCard({ seed, no, marked = [], winning = [], onTap, title = true, className = '' }) {
-  const card = cardFor(seed, no)
+export function BingoCard({ seed, no, lucky, marked = [], winning = [], onTap, title = true, className = '' }) {
+  const card = cardFor(seed, no, lucky)
   return (
     <div className={`@container border-4 border-[#17100b] bg-[#17100b] ${className}`}>
       {title && <div className="bg-[#fbf5e6] py-[1cqw] text-center text-[7cqw] leading-tight font-extrabold text-[#17100b]">Card {cardLabel(no)}</div>}
@@ -41,7 +42,7 @@ export function BingoCard({ seed, no, marked = [], winning = [], onTap, title = 
           <div key={l} className="grid place-items-center py-[1.5cqw] font-sign text-[11cqw] leading-none" style={{ background: LETTER_COLORS[i][0], color: LETTER_COLORS[i][1] }}>{l}</div>
         ))}
         {card.map((n, i) => {
-          const free = i === FREE
+          const free = n === 0
           const wins = winning.includes(i)
           const on = free || wins || marked.includes(n)
           const inside = (

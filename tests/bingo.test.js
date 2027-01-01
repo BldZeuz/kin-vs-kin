@@ -311,3 +311,38 @@ describe('choosing who rolls', () => {
     expect([turn(s), publicState(s, 0).bingo.players.every((p) => p.auto)]).toEqual([null, true])
   })
 })
+
+describe('Lucky 15', () => {
+  const lucky = (n, more) => start(n, { lucky: true, ...more })
+  it('makes cards of 15 different numbers, three under each letter, all unique', () => {
+    const sets = new Set()
+    for (let no = 1; no <= MAX_GUESTS * MAX_CARDS; no++) {
+      const card = cardFor(8, no, true)
+      expect(new Set(card).size).toBe(15)
+      card.forEach((n, i) => expect('BINGO'.indexOf(letterOf(n))).toBe(i % 5))
+      sets.add([...card].sort((a, b) => a - b).join())
+    }
+    expect(sets.size).toBe(MAX_GUESTS * MAX_CARDS)
+  })
+  it('wins on the fifteenth number and not before', () => {
+    let s = run(lucky(2), { type: 'B_START' })
+    const card = cardFor(s.bingo.seed, 1, true)
+    s = run(call(s, card.slice(0, 14)), { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo).toMatchObject({ phase: 'play', miss: { id: 'p1' } })
+    s = run(call(s, card), { type: 'B_CLAIM', id: 'p1' })
+    expect(s.bingo).toMatchObject({ phase: 'win', winners: [{ id: 'p1', patterns: ['lucky'] }] })
+    expect(publicState(s, 0).bingo).toMatchObject({ lucky: true, patterns: ['lucky'] })
+    expect(publicState(s, 0).bingo.winners[0].cells).toHaveLength(15)
+    expect(run(s, { type: 'B_UNCALL', number: card[12] }).bingo).toMatchObject({ phase: 'play', winners: [] })
+  })
+  it('can change only before the start, and keeps the chosen patterns for classic', () => {
+    let s = run(start(1, { patterns: ['x'] }), { type: 'B_LIMITS', lucky: true }, { type: 'B_START' }, { type: 'B_LIMITS', lucky: false })
+    expect(s.bingo.lucky).toBe(true)
+    s = run(s, { type: 'B_NEW_ROUND', seed: 3 })
+    expect(s.bingo.lucky).toBe(true)
+    expect(publicState(run(s, { type: 'B_LIMITS', lucky: false }), 0).bingo).toMatchObject({ lucky: false, patterns: ['x'] })
+  })
+  it('cannot be chosen as a classic pattern', () => {
+    expect(start(1, { patterns: ['lucky'] }).bingo.patterns).toEqual(['line'])
+  })
+})

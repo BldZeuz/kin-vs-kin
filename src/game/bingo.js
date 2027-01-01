@@ -23,6 +23,10 @@ export const PATTERNS = [
   { id: 'frame', name: 'Frame', hint: 'Every square around the edge', ways: [ALL.filter((i) => i < 5 || i > 19 || i % 5 === 0 || i % 5 === 4)] },
   { id: 'full', name: 'Blackout', hint: 'The whole card', ways: [ALL] },
 ]
+// Lucky 15: a card of 15 numbers, three under each letter, and no free square.
+export const LUCKY = 15
+const LUCKY_WIN = { id: 'lucky', name: 'Lucky 15', hint: 'Fill all 15 numbers', ways: [ALL.slice(0, LUCKY)] }
+
 export const PATTERN_NAME = 14
 export const MAX_PATTERNS = 8 // how many fit on the TV at once
 
@@ -42,7 +46,7 @@ function customPattern(id) {
   return { id, name, hint: numbers === 1 ? 'Fill this square' : `Fill these ${numbers} squares`, ways: [way] }
 }
 export const isCustom = (id) => typeof id === 'string' && customPattern(id) !== null
-export const patternOf = (id) => PATTERNS.find((p) => p.id === id) ?? customPattern(id) ?? PATTERNS[0]
+export const patternOf = (id) => id === LUCKY_WIN.id ? LUCKY_WIN : PATTERNS.find((p) => p.id === id) ?? customPattern(id) ?? PATTERNS[0]
 // Keeps the menu order, drops anything unknown, and never leaves the list empty.
 const tidyPatterns = (ids, or) => {
   if (!Array.isArray(ids)) return or
@@ -66,27 +70,28 @@ function randomFrom(seed) {
   }
 }
 
-function drawCard(random) {
+function drawCard(random, lucky) {
   const byColumn = [0, 1, 2, 3, 4].map((c) => {
     const pool = Array.from({ length: 15 }, (_, i) => c * 15 + i + 1)
-    return Array.from({ length: 5 }, () => pool.splice(Math.floor(random() * pool.length), 1)[0])
+    return Array.from({ length: lucky ? 3 : 5 }, () => pool.splice(Math.floor(random() * pool.length), 1)[0])
   })
-  return ALL.map((i) => (i === FREE ? 0 : byColumn[i % 5][Math.floor(i / 5)]))
+  return (lucky ? ALL.slice(0, LUCKY) : ALL).map((i) => (i === FREE && !lucky ? 0 : byColumn[i % 5][Math.floor(i / 5)]))
 }
 
 const decks = new Map()
 
 // Card `no` (from 1) of a round. No two cards share the same set of numbers, so
 // two cards can never be the same, even in a different order.
-export function cardFor(seed, no) {
-  let deck = decks.get(seed)
+export function cardFor(seed, no, lucky = false) {
+  const name = `${seed} ${Boolean(lucky)}`
+  let deck = decks.get(name)
   if (!deck) {
     if (decks.size > 4) decks.clear()
     deck = { random: randomFrom(seed), taken: new Set(), cards: [] }
-    decks.set(seed, deck)
+    decks.set(name, deck)
   }
   while (deck.cards.length < no) {
-    const card = drawCard(deck.random)
+    const card = drawCard(deck.random, lucky)
     const key = [...card].sort((a, b) => a - b).join()
     if (deck.taken.has(key)) continue
     deck.taken.add(key)
@@ -98,17 +103,21 @@ export function cardFor(seed, no) {
 // The squares that make the bingo, or null.
 export function winningCells(card, called, pattern) {
   const has = new Set(called)
-  return patternOf(pattern).ways.find((way) => way.every((i) => i === FREE || has.has(card[i]))) ?? null
+  return patternOf(pattern).ways.find((way) => way.every((i) => card[i] === 0 || has.has(card[i]))) ?? null
 }
 
+const cardOf = (b, no) => cardFor(b.seed, no, b.lucky)
+// What wins in this game. Lucky 15 leaves the chosen patterns alone for later.
+export const winsWith = (b) => (b.lucky ? [LUCKY_WIN.id] : b.patterns)
+
 // The chosen patterns a card has complete now and has not won with before.
-const newPatterns = (b, no) => b.patterns.filter((id) => !b.winners.some((w) => w.card === no && w.patterns.includes(id))
-  && winningCells(cardFor(b.seed, no), b.called, id))
+const newPatterns = (b, no) => winsWith(b).filter((id) => !b.winners.some((w) => w.card === no && w.patterns.includes(id))
+  && winningCells(cardOf(b, no), b.called, id))
 
 // The first card of a player that wins right now with any of the chosen patterns.
 export const readyCard = (b, player) => player.cards.find((no) => newPatterns(b, no).length) ?? null
 
-export const winnerCells = (b, w) => [...new Set(w.patterns.flatMap((id) => winningCells(cardFor(b.seed, w.card), b.called, id) ?? []))]
+export const winnerCells = (b, w) => [...new Set(w.patterns.flatMap((id) => winningCells(cardOf(b, w.card), b.called, id) ?? []))]
 
 // Games saved before several patterns could be chosen.
 export const updateSaved = (b) => (b.patterns ? b : {
@@ -137,6 +146,7 @@ const clamp = (n, lo, hi, or) => (Number.isFinite(Number(n)) ? Math.min(hi, Math
 const tidyLimits = (a, old = {}) => ({
   cardsEach: clamp(a.cardsEach, 1, MAX_CARDS, old.cardsEach ?? 1),
   maxPlayers: clamp(a.maxPlayers, 1, MAX_GUESTS, old.maxPlayers ?? 50),
+  lucky: Boolean(a.lucky ?? old.lucky),
   patterns: tidyPatterns(a.patterns, old.patterns ?? ['line']),
   roll: ROLLS.includes(a.roll) ? a.roll : old.roll ?? 0,
   autoMark: a.autoMark === undefined ? Boolean(old.autoMark) : Boolean(a.autoMark),
@@ -230,7 +240,10 @@ export function bingoStep(b, a) {
       // Switching it for everyone replaces the choices made for single players.
       if (next.autoMark !== b.autoMark) next.players = next.players.map((p) => ({ ...p, auto: undefined }))
       if (next.playersRoll !== Boolean(b.playersRoll)) next.players = next.players.map((p) => ({ ...p, rolls: undefined }))
-      if (b.phase !== 'join') next.cardsEach = b.cardsEach
+      if (b.phase !== 'join') {
+        next.cardsEach = b.cardsEach
+        next.lucky = Boolean(b.lucky)
+      }
       return [next.cardsEach === b.cardsEach ? next : dealTo(next, null, next.cardsEach), null]
     }
     case 'B_OPEN':
@@ -259,7 +272,7 @@ export function bingoStep(b, a) {
       if (!b.called.includes(a.number)) return null
       const called = b.called.filter((n) => n !== a.number)
       const winners = b.winners
-        .map((w) => ({ ...w, at: Math.min(w.at, called.length), patterns: w.patterns.filter((id) => winningCells(cardFor(b.seed, w.card), called, id)) }))
+        .map((w) => ({ ...w, at: Math.min(w.at, called.length), patterns: w.patterns.filter((id) => winningCells(cardOf(b, w.card), called, id)) }))
         .filter((w) => w.patterns.length)
       const next = { ...b, called, winners, miss: null }
       return [{ ...next, phase: b.phase === 'win' && !winnersNow(next).length ? 'play' : b.phase }, 'flop']

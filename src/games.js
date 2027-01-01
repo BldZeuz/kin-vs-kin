@@ -69,6 +69,7 @@ export const GAMES = [
     id: 'bingo', name: 'Bingo', players: '1 to 100 players', tagline: 'Scan the TV, type your name, and play with your own card on your phone.',
     bg: '#b3195f', ink: '#fbf5e6', accent: '#ffd24a',
     rules: [
+      ['Two modes', 'Classic bingo: cards with 24 numbers, and you choose the winning patterns. Lucky 15: cards with 15 numbers, and the first to fill all 15 wins.'],
       ['Joining', 'Guests scan the code on the TV and type their name. Each one gets a numbered card that nobody else has.'],
       ['Calling', 'You draw the numbers and the TV shows them. Players tap the numbers they have. You choose one or more winning patterns or draw your own, the number of cards each, and how many can play. You can also let one person, a few or everyone roll from their phones, or change their card before the first roll.'],
       ['Winning', 'Players press BINGO on their phone. The game checks the card, so a wrong call is turned away. Then keep playing for the next winner, or start a new round.'],

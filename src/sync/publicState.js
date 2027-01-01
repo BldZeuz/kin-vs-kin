@@ -6,7 +6,7 @@ import { champions, contestantsOf, currentPayout, currentQuestion, isLastTurn, q
 import { dealChampions, dealContestants, dealIsLastTurn, dealTurn, othersUnopened, prizeById } from '../game/deal.js'
 import { activeClueObj, categoryTitleInLang, clueInLang, currentBoard, ddMaxWager, finalInLang, jeopardyChampions } from '../game/jeopardy.js'
 import { blankMask, currentSong, tuneChampions } from '../game/tune.js'
-import { cardsLocked, isFull, marksItself, roller, winnerCells, winnersNow } from '../game/bingo.js'
+import { cardsLocked, isFull, marksItself, roller, winnerCells, winnersNow, winsWith } from '../game/bingo.js'
 import { henyoChampions, henyoRanking } from '../game/henyo.js'
 
 const publicClock = (c, now) => c && { left: clockLeft(c, now), total: c.total, running: c.since !== null }
@@ -318,7 +318,8 @@ function bingoView(b) {
     phase: b.phase,
     round: b.round,
     seed: b.seed,
-    patterns: b.patterns,
+    lucky: Boolean(b.lucky),
+    patterns: winsWith(b),
     called: b.called,
     // Only that it is rolling: the number itself stays with the host until it lands.
     rolling: b.rolling ? { ms: b.rolling.ms } : null,

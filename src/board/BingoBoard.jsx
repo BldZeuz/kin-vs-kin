@@ -166,7 +166,7 @@ function Winners({ v }) {
         {shown.map((w) => (
           <div key={w.card} style={{ width }}>
             {!one && <p className="mb-2 truncate text-center text-[40px] leading-tight font-extrabold">{w.name}{v.patterns.length > 1 && <span className="block truncate text-[26px]">{patternNames(w.patterns)}</span>}</p>}
-            <BingoCard seed={v.seed} no={w.card} marked={v.called} winning={w.cells} />
+            <BingoCard seed={v.seed} no={w.card} lucky={v.lucky} marked={v.called} winning={w.cells} />
           </div>
         ))}
       </Enter>

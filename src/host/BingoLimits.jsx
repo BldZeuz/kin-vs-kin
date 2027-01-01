@@ -5,6 +5,11 @@ import { myPatterns, saveMyPatterns } from './myPatterns.js'
 import { PatternMaker } from './PatternMaker.jsx'
 import { NumberField } from './ui.jsx'
 
+const MODES = [
+  { lucky: false, name: 'Classic bingo', text: 'Cards with 24 numbers and a free square. You choose the winning patterns.' },
+  { lucky: true, name: 'Lucky 15', text: 'Cards with 15 numbers. The first to fill all 15 wins.' },
+]
+
 // The same controls before the game and during it. `locked` stops changes that
 // would be unfair once numbers are being called.
 export function BingoLimits({ value, onChange, locked = false, patternLocked = false }) {
@@ -32,6 +37,20 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
   }
   return (
     <div className="space-y-5">
+      <div role="group" aria-label="Game mode">
+        <p className="mb-2"><b>Game mode</b>{locked && <><br />You can change this before the next round starts.</>}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {MODES.map((m) => {
+            const on = Boolean(value.lucky) === m.lucky
+            return (
+              <button key={m.name} type="button" disabled={locked} aria-pressed={on} onClick={() => onChange({ lucky: m.lucky })}
+                className={`border-2 border-bark p-3 text-left disabled:cursor-not-allowed ${on ? 'bg-mustard' : 'bg-white enabled:hover:bg-chalk disabled:opacity-50'}`}>
+                <b className="text-xl font-extrabold">{m.name}{on && <span aria-hidden="true"> ✓</span>}</b><br />{m.text}
+              </button>
+            )
+          })}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-x-8 gap-y-3">
         <label className="font-bold">Cards for each player, 1 to {MAX_CARDS}
           {locked ? <span className="block text-xl font-extrabold">{value.cardsEach}</span>
@@ -41,7 +60,7 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
           <NumberField className="mt-1 block w-24" min={1} max={MAX_GUESTS} value={value.maxPlayers} onCommit={(maxPlayers) => onChange({ maxPlayers })} />
         </label>
       </div>
-      <div role="group" aria-label="Winning patterns">
+      {!value.lucky && <div role="group" aria-label="Winning patterns">
         <p className="mb-2"><b>Winning patterns</b><br />Pick one or more, and tap again to remove. Completing any one of them wins.{full && ` ${MAX_PATTERNS} is the most you can pick.`}</p>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
           {[...PATTERNS, ...mine.map(patternOf)].map((p) => (
@@ -56,7 +75,7 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
           {!patternLocked && <button type="button" onClick={() => setMaking('new')} className="min-h-[60px] border-2 border-dashed border-bark bg-white p-2 font-extrabold hover:bg-chalk">+ Make your own</button>}
         </div>
         {making && !patternLocked && <PatternMaker key={making} id={making === 'new' ? null : making} onDone={finish} onCancel={() => setMaking(null)} />}
-      </div>
+      </div>}
       <div role="group" aria-label="Suspense roll">
         <p className="mb-2"><b>Suspense roll</b><br />The TV rolls through numbers and slows down before each one lands.</p>
         <div className="flex flex-wrap gap-2">

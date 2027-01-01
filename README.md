@@ -78,6 +78,7 @@ Two or more pairs (up to 30). The guesser faces away from the TV and asks questi
 ### Bingo
 Up to 100 players, each with a card on their own phone.
 
+- **Two modes:** Classic bingo has 24 numbers and a free square on each card, and you choose the winning patterns. In Lucky 15 each card has 15 numbers, and the first to fill them all wins.
 - **Joining:** guests scan the code on the TV and type their name. Each gets a numbered card. No two cards hold the same set of numbers. Closing the page keeps the card.
 - **Your limits:** cards for each player (1 to 6), the most players, open or close joining, and one or more winning patterns (any line, four corners, big X, letter M, frame or blackout). **Make your own** lets you tap the squares on a small card and name it; your patterns are saved in that browser. With several, completing any one of them wins (pick up to 8), and a card can win once with each. You can also rename or remove a player, change their cards, or have the game mark the numbers for that player only.
 - **Calling:** press **Call the next number** or `Space` for a random number, or tap the number you drew from your own tambiolo. The TV shows the last number and every number called. Turn on **Suspense roll** (3, 5 or 8 seconds) to make the TV roll through numbers before each one lands; press the button again to land it early.
