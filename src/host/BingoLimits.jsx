@@ -67,6 +67,14 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
         </div>
       </div>
       <label className="flex gap-3">
+        <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-bottle" checked={Boolean(value.playersRoll)} onChange={(e) => onChange({ playersRoll: e.target.checked })} />
+        <span><b>Let players roll</b><br />Players take turns pressing a Roll button on their phone. You can still roll for them or skip a turn.</span>
+      </label>
+      <label className="flex gap-3">
+        <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-bottle" checked={Boolean(value.changeCards)} onChange={(e) => onChange({ changeCards: e.target.checked })} />
+        <span><b>Let players change their card</b><br />They can swap for another card on their phone. Cards lock when the first number rolls.</span>
+      </label>
+      <label className="flex gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-bottle" checked={value.autoMark} onChange={(e) => onChange({ autoMark: e.target.checked })} />
         <span><b>Mark cards automatically for everyone</b><br />Off: players tap their own numbers. To help one person only, tap their name in the Players list.</span>
       </label>

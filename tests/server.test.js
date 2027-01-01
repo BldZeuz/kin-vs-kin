@@ -205,6 +205,12 @@ describe('screens', () => {
     await vi.waitFor(() => expect(got()).toHaveLength(2))
     expect(got()).toContainEqual({ type: 'bingo-join', id: idOne, name: 'Nene' })
     expect(got()).toContainEqual({ type: 'bingo-claim', id: idTwo })
+    await new Promise((r) => setTimeout(r, 320)) // one message each 300 ms
+    say(one, { type: 'roll', id: idTwo, number: 7 })
+    say(two, { type: 'change', id: idOne })
+    await vi.waitFor(() => expect(got()).toHaveLength(4))
+    expect(got()).toContainEqual({ type: 'bingo-roll', id: idOne })
+    expect(got()).toContainEqual({ type: 'bingo-change', id: idTwo })
     expect(await closed).toBe(4003)
     expect(JSON.stringify(one.log)).not.toContain('b'.repeat(32))
   })

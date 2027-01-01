@@ -69,6 +69,8 @@ export function useHostSync(state, code, onWrongCode, dispatch) {
         }
         if (m.type === 'bingo-join') dispatch({ type: 'B_JOIN', id: m.id, name: m.name })
         if (m.type === 'bingo-claim') dispatch({ type: 'B_CLAIM', id: m.id })
+        if (m.type === 'bingo-roll') dispatch({ type: 'B_ROLL', id: m.id, pick: crypto.getRandomValues(new Uint32Array(1))[0] })
+        if (m.type === 'bingo-change') dispatch({ type: 'B_CHANGE', id: m.id })
         if (m.type === 'buzzers') setStatus((s) => ({ ...s, buzzers: m.counts }))
         if (m.type === 'boards') setStatus((s) => ({ ...s, boards: m.count }))
       },

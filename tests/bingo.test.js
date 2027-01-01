@@ -211,3 +211,68 @@ describe('marking cards automatically', () => {
     expect(autos(run(s, { type: 'B_LIMITS', autoMark: true }))).toEqual([true, true, true])
   })
 })
+
+describe('players rolling', () => {
+  const roll = (i, pick = 0) => ({ type: 'B_ROLL', id: `p${i}`, pick })
+  const turn = (s) => publicState(s, 0).bingo.turn?.id ?? null
+  it('takes turns in joining order and ignores everyone else', () => {
+    let s = run(start(3, { playersRoll: true }), roll(1))
+    expect(s.bingo.called).toEqual([])
+    s = run(s, { type: 'B_START' }, roll(2))
+    expect([s.bingo.called, turn(s)]).toEqual([[], 'p1'])
+    s = run(s, roll(1), roll(1))
+    expect([s.bingo.called, turn(s)]).toEqual([[1], 'p2'])
+    s = run(s, roll(2, 4294967295), roll(3))
+    expect([s.bingo.called.length, turn(s)]).toEqual([3, 'p1'])
+  })
+  it('is off unless the host allows it', () => {
+    const s = run(start(2), { type: 'B_START' }, roll(1))
+    expect([s.bingo.called, turn(s)]).toEqual([[], null])
+  })
+  it('keeps the turn through the suspense, and after a cancelled roll', () => {
+    let s = run(start(2, { playersRoll: true, roll: 3 }), { type: 'B_START' }, roll(1), roll(1), roll(2))
+    expect([s.bingo.rolling?.number, turn(s)]).toEqual([1, 'p1'])
+    expect(JSON.stringify(publicState(s, 0).bingo.rolling)).toBe('{"ms":3000}')
+    expect(turn(run(s, { type: 'B_ROLL_CANCEL' }))).toBe('p1')
+    s = run(s, { type: 'B_LAND' })
+    expect([s.bingo.called, turn(s)]).toEqual([[1], 'p2'])
+  })
+  it('moves on when the host rolls, skips or removes someone', () => {
+    let s = run(start(3, { playersRoll: true }), { type: 'B_START' }, { type: 'B_CALL', number: 9 })
+    expect(turn(s)).toBe('p2')
+    s = run(s, { type: 'B_REMOVE', id: 'p2' })
+    expect(turn(s)).toBe('p3')
+    expect(turn(run(s, { type: 'B_SKIP_TURN' }))).toBe('p1')
+    s = run(s, { type: 'B_REMOVE', id: 'p3' }, { type: 'B_REMOVE', id: 'p1' })
+    expect(turn(s)).toBe(null)
+    expect(run(s, { type: 'B_CALL', number: 10 }).bingo.called).toEqual([9, 10])
+  })
+  it('can call all 75 numbers and then stops', () => {
+    let s = run(start(2, { playersRoll: true }), { type: 'B_START' })
+    for (let i = 0; i < 80; i++) s = run(s, roll(1, i * 7919), roll(2, i * 104729))
+    expect(new Set(s.bingo.called).size).toBe(75)
+    expect(s.bingo.called).toHaveLength(75)
+  })
+})
+
+describe('players changing their card', () => {
+  const change = { type: 'B_CHANGE', id: 'p1' }
+  const cards = (s) => s.bingo.players[0].cards
+  it('gives cards nobody had, until the first number rolls', () => {
+    let s = run(start(2, { changeCards: true, cardsEach: 2, roll: 3 }), change)
+    expect(cards(s)).toEqual([5, 6])
+    s = run(s, { type: 'B_START' }, change)
+    expect(cards(s)).toEqual([7, 8])
+    expect(publicState(s, 0).bingo.canChange).toBe(true)
+    s = run(s, { type: 'B_CALL', number: 3 }, change)
+    expect(cards(s)).toEqual([7, 8])
+    s = run(s, { type: 'B_LAND' }, change)
+    expect(cards(s)).toEqual([7, 8])
+    expect(publicState(s, 0).bingo.canChange).toBe(false)
+  })
+  it('is off unless the host allows it', () => {
+    const s = start(2)
+    expect(cards(run(s, change))).toEqual(cards(s))
+    expect(publicState(s, 0).bingo.canChange).toBe(false)
+  })
+})

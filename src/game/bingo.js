@@ -120,6 +120,16 @@ export const winnersNow = (b) => b.winners.filter((w) => w.at === b.called.lengt
 export const marksItself = (b, player) => player.auto ?? b.autoMark
 export const isFull = (b) => b.players.length >= b.maxPlayers
 
+// Players roll in the order they joined. Someone who left hands the turn on.
+export const roller = (b) => (b.playersRoll ? b.players.find((p) => p.id === b.turn) ?? b.players[0] ?? null : null)
+const passTurn = (b) => {
+  const at = b.players.indexOf(roller(b))
+  return b.players[(at + 1) % b.players.length]?.id ?? null
+}
+// Players may change cards only until the first number rolls.
+export const cardsLocked = (b) => !['join', 'play'].includes(b.phase) || b.called.length > 0 || Boolean(b.rolling)
+export const canRoll = (b) => b.phase === 'play' && !b.rolling && b.called.length < TOP
+
 const clamp = (n, lo, hi, or) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Math.round(Number(n)))) : or)
 const tidyLimits = (a, old = {}) => ({
   cardsEach: clamp(a.cardsEach, 1, MAX_CARDS, old.cardsEach ?? 1),
@@ -127,6 +137,8 @@ const tidyLimits = (a, old = {}) => ({
   patterns: tidyPatterns(a.patterns, old.patterns ?? ['line']),
   roll: ROLLS.includes(a.roll) ? a.roll : old.roll ?? 0,
   autoMark: a.autoMark === undefined ? Boolean(old.autoMark) : Boolean(a.autoMark),
+  playersRoll: Boolean(a.playersRoll ?? old.playersRoll),
+  changeCards: Boolean(a.changeCards ?? old.changeCards),
 })
 
 // When the rolling numbers change, in ms: quick at first, then slower and slower.
@@ -136,7 +148,7 @@ export function rollTimes(ms) {
   return times
 }
 
-const land = (b, number) => [{ ...b, called: [...b.called, number], rolling: null, miss: null }, 'ball']
+const land = (b, number) => [{ ...b, called: [...b.called, number], rolling: null, miss: null, turn: passTurn(b) }, 'ball']
 
 export function startBingo(a) {
   return {
@@ -150,6 +162,7 @@ export function startBingo(a) {
     rolling: null,
     winners: [],
     miss: null,
+    turn: null, // the player who rolls next, when players roll
     link: null,
     ...tidyLimits(a),
   }
@@ -194,7 +207,7 @@ export function bingoStep(b, a) {
       return name ? [{ ...b, players: b.players.map((p) => (p === player ? { ...p, name } : p)) }, null] : null
     }
     case 'B_REMOVE':
-      return player ? [{ ...b, players: b.players.filter((p) => p !== player) }, null] : null
+      return player ? [{ ...b, turn: player === roller(b) ? passTurn(b) : b.turn, players: b.players.filter((p) => p !== player) }, null] : null
     case 'B_CARDS': {
       const count = clamp(a.count, 1, MAX_CARDS, null)
       return player && count && count !== player.cards.length ? [dealTo(b, a.id, count), null] : null
@@ -203,6 +216,9 @@ export function bingoStep(b, a) {
       return player ? [{ ...b, players: b.players.map((p) => (p === player ? { ...p, auto: Boolean(a.on) } : p)) }, null] : null
     case 'B_NEW_CARDS':
       return player ? [dealTo(b, a.id, player.cards.length, false), null] : null
+    // A player asks for other cards from their own phone.
+    case 'B_CHANGE':
+      return player && b.changeCards && !cardsLocked(b) ? [dealTo(b, a.id, player.cards.length, false), null] : null
     case 'B_LIMITS': {
       const next = { ...b, ...tidyLimits(a, b) }
       if (b.phase === 'win') next.patterns = b.patterns
@@ -220,6 +236,14 @@ export function bingoStep(b, a) {
     case 'B_CALL':
       if (b.phase !== 'play' || b.rolling || !Number.isInteger(a.number) || a.number < 1 || a.number > TOP || b.called.includes(a.number)) return null
       return b.roll ? [{ ...b, rolling: { number: a.number, ms: b.roll * 1000 }, miss: null }, null] : land(b, a.number)
+    // A player pressed Roll. `pick` is a random number, so the phone never chooses.
+    case 'B_ROLL': {
+      if (!player || player !== roller(b) || !canRoll(b)) return null
+      const left = Array.from({ length: TOP }, (_, i) => i + 1).filter((n) => !b.called.includes(n))
+      return bingoStep(b, { type: 'B_CALL', number: left[a.pick % left.length] })
+    }
+    case 'B_SKIP_TURN':
+      return b.playersRoll && canRoll(b) ? [{ ...b, turn: passTurn(b) }, null] : null
     case 'B_LAND':
       return b.rolling ? land(b, b.rolling.number) : null
     case 'B_ROLL_CANCEL':
@@ -248,7 +272,7 @@ export function bingoStep(b, a) {
     case 'B_CONTINUE':
       return b.phase === 'win' && b.called.length < TOP ? [{ ...b, phase: 'play' }, 'flop'] : null
     case 'B_NEW_ROUND': {
-      const fresh = { ...b, phase: 'join', round: b.round + 1, open: true, called: [], rolling: null, winners: [], miss: null }
+      const fresh = { ...b, phase: 'join', round: b.round + 1, open: true, called: [], rolling: null, winners: [], miss: null, turn: null }
       if (a.sameCards) return [fresh, 'flop']
       let nextCard = 1
       const players = b.players.map((p) => ({ ...p, cards: p.cards.map(() => nextCard++) }))

@@ -106,6 +106,12 @@ function Calling({ v, muted }) {
       {/* the machine: balls tumble in the glass and the called one drops out in front */}
       <div className={`absolute top-[36px] left-[40px] h-[628px] w-[460px] overflow-hidden ${panel}`} style={{ background: dark }}>
         <Drum fast={rolling} />
+        {v.turn && v.called.length < TOP && (
+          <div key={v.turn.id} className="absolute inset-x-[14px] top-[12px] z-10 animate-pop rounded-[14px] bg-[#ffd24a] px-3 py-1.5 text-center leading-[1.1] text-[#2b0522]">
+            <div className="truncate text-[42px] font-extrabold">{v.turn.name}</div>
+            <div className="text-[27px] font-bold">{rolling ? 'is rolling!' : 'your turn: press Roll!'}</div>
+          </div>
+        )}
         <div className="absolute inset-x-0 bottom-[118px] flex justify-center">
           {rolling ? <Ball number={roll} plain size={310} className="animate-heartbeat" />
             : last ? <Enter key={last} move="roll"><Ball number={last} size={310} /></Enter>

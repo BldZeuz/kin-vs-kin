@@ -70,7 +70,7 @@ export const GAMES = [
     bg: '#b3195f', ink: '#fbf5e6', accent: '#ffd24a',
     rules: [
       ['Joining', 'Guests scan the code on the TV and type their name. Each one gets a numbered card that nobody else has.'],
-      ['Calling', 'You draw the numbers and the TV shows them. Players tap the numbers they have. You choose one or more winning patterns or draw your own, the number of cards each, and how many can play.'],
+      ['Calling', 'You draw the numbers and the TV shows them. Players tap the numbers they have. You choose one or more winning patterns or draw your own, the number of cards each, and how many can play. You can also let players take turns rolling from their phones, or change their card before the first roll.'],
       ['Winning', 'Players press BINGO on their phone. The game checks the card, so a wrong call is turned away. Then keep playing for the next winner, or start a new round.'],
     ],
   },

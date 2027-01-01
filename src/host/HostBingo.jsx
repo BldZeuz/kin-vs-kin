@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ball, LETTER_COLORS } from '../components/BingoBits.jsx'
 import { QrCode } from '../components/QrCode.jsx'
-import { callName, cardLabel, isFull, LETTERS, marksItself, MAX_CARDS, NAME_LENGTH, patternNames, readyCard, TOP, winnersNow } from '../game/bingo.js'
+import { callName, cardLabel, isFull, LETTERS, marksItself, MAX_CARDS, NAME_LENGTH, patternNames, readyCard, roller, TOP, winnersNow } from '../game/bingo.js'
 import { BingoLimits } from './BingoLimits.jsx'
 import { newSeed } from './BingoSetup.jsx'
 import { TvPreview } from './TvPreview.jsx'
@@ -74,17 +74,19 @@ function NewRound({ dispatch }) {
 function Calling({ b, callNext, dispatch }) {
   const [asking, setAsking] = useState(false)
   const last = b.called.at(-1)
+  const turn = roller(b)
   const ready = b.players.filter((p) => readyCard(b, p))
   return (
     <div>
       <div className="flex flex-wrap items-center gap-5">
         {b.rolling ? <Ball size={120} className="animate-heartbeat" /> : last ? <Ball key={last} number={last} size={120} className="animate-pop" /> : null}
         <div>
-          <Btn autoFocus look="main" big disabled={b.called.length >= TOP} onClick={callNext}>{b.rolling ? 'Rolling... show it now' : last ? 'Call the next number' : 'Call the first number'} · Space</Btn>
+          <Btn autoFocus look="main" big disabled={b.called.length >= TOP} onClick={callNext}>{b.rolling ? 'Rolling... show it now' : turn ? `Roll for ${turn.name}` : last ? 'Call the next number' : 'Call the first number'} · Space</Btn>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             {b.rolling ? <Btn onClick={() => dispatch({ type: 'B_ROLL_CANCEL' })}>Cancel this roll</Btn> : last && <Btn onClick={() => dispatch({ type: 'B_UNCALL', number: last })}>Take back {callName(last)}</Btn>}
             <span className="font-bold">{b.called.length} of {TOP} called</span>
           </div>
+          {turn && !b.rolling && <div className="mt-3 flex flex-wrap items-center gap-3" role="status"><span className="text-lg font-bold">Waiting for <b>{turn.name}</b> to roll.</span>{b.players.length > 1 && <Btn onClick={() => dispatch({ type: 'B_SKIP_TURN' })}>Skip {turn.name}</Btn>}</div>}
         </div>
       </div>
       {b.miss && <p className="mt-4 border-2 border-bark bg-chalk px-3 py-2 font-bold" role="status">{b.miss.name} called bingo, but the card is not complete.</p>}

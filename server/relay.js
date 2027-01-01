@@ -1,6 +1,6 @@
 // Passes the host's public game state to every TV and phone buzzer.
 // Boards can only listen; a buzzer can only say "buzz" for its family or player;
-// a bingo phone can only give its name and call bingo for itself.
+// a bingo phone can only give its name, ask for other cards, roll and call bingo for itself.
 import { createHash } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { MAX_PLAYERS } from '../src/game/limits.js'
@@ -67,10 +67,10 @@ export function createRelay(server, { hostCode, buzzCode, now = Date.now }) {
         return send(ws, stateMessage())
       }
       const id = cards.get(ws)
-      if (!id || !host || !last?.state?.bingo || !['name', 'claim'].includes(msg?.type)) return
+      if (!id || !host || !last?.state?.bingo || !['name', 'claim', 'roll', 'change'].includes(msg?.type)) return
       if (now() - lastSaid < 300) return
       lastSaid = now()
-      if (msg.type === 'claim') send(host, { type: 'bingo-claim', id })
+      if (msg.type !== 'name') send(host, { type: `bingo-${msg.type}`, id })
       else if (typeof msg.name === 'string' && msg.name.trim()) send(host, { type: 'bingo-join', id, name: msg.name.slice(0, 40) })
     })
     ws.on('close', () => cards.delete(ws))

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStayAwake } from '../buzz/useBuzzer.js'
 import { Ball, BingoCard, PatternGrid } from '../components/BingoBits.jsx'
-import { callName, cardLabel, NAME_LENGTH, patternNames, patternOf } from '../game/bingo.js'
+import { callName, cardLabel, NAME_LENGTH, patternNames, patternOf, TOP } from '../game/bingo.js'
 import { useBingoPhone, useMarks } from './useBingoPhone.js'
 
 const page = 'mx-auto flex min-h-dvh max-w-lg flex-col px-4 py-5'
@@ -64,8 +64,17 @@ function Play({ view, me, hostOnline, say }) {
   const mine = winners.filter((w) => w.id === me.id)
   const miss = view.miss?.id === me.id && view.miss.count !== seenMiss
   const last = called.at(-1)
+  const myTurn = view.turn?.id === me.id
+  const [sent, setSent] = useState(null) // the last Roll or Change press, until the game answers
 
   useEffect(() => { if (last) setTip(null) }, [last])
+  useEffect(() => {
+    if (!sent) return
+    const id = setTimeout(() => setSent(null), 1200)
+    return () => clearTimeout(id)
+  }, [sent])
+  const canRoll = myTurn && phase === 'play' && !view.rolling && called.length < TOP
+  useEffect(() => { if (canRoll) navigator.vibrate?.(120) }, [canRoll])
   useEffect(() => { if (mine.length) navigator.vibrate?.([100, 60, 100, 60, 300]) }, [mine.length])
   useEffect(() => {
     if (!wait) return
@@ -79,6 +88,7 @@ function Play({ view, me, hostOnline, say }) {
     if (marks.includes(n) || called.includes(n)) { setTip(null); toggle(n) }
     else setTip(phase === 'join' ? 'The game has not started yet.' : `${callName(n)} has not been called.`)
   }
+  const press = (type) => { setTip(null); setSent(type); say({ type }) }
   const claim = () => { setSeenMiss(view.miss?.count ?? 0); setTip(null); setWait(true); say({ type: 'claim' }) }
   const marked = me.auto ? called : marks.filter((n) => called.includes(n))
   const playing = phase !== 'join'
@@ -87,9 +97,9 @@ function Play({ view, me, hostOnline, say }) {
       : phase === 'win' ? `${winners.map((w) => w.name).join(', ')} got a bingo!`
         : tip ?? (miss ? 'Not a bingo yet. Keep going!'
           : phase === 'join' ? `You’re in! ${me.cards.length > 1 ? 'These are your cards' : 'This is your card'}. Wait for the host to start.`
-            : view.rolling ? 'Rolling the next number...' : !last ? 'Get ready for the first number.' : me.auto ? 'Your numbers are marked for you.' : 'Tap the numbers you have.')
+            : view.rolling ? myTurn ? 'You are rolling...' : view.turn ? `${view.turn.name} is rolling...` : 'Rolling the next number...' : !last ? 'Get ready for the first number.' : me.auto ? 'Your numbers are marked for you.' : 'Tap the numbers you have.')
   return (
-    <main className={`${page} pb-28 ${playing ? 'pt-3!' : ''} ${mine.length ? 'bg-mustard' : ''}`}>
+    <main className={`${page} ${view.turn ? 'pb-32' : 'pb-28'} ${playing ? 'pt-3!' : ''} ${mine.length ? 'bg-mustard' : ''}`}>
       <div className="flex items-baseline justify-between gap-3">
         <h1 className="min-w-0 truncate font-sign text-3xl">{me.name}</h1>
         {playing ? me.cards.length === 1 && <b className="shrink-0 text-xl">Card {cardLabel(me.cards[0])}</b>
@@ -117,12 +127,21 @@ function Play({ view, me, hostOnline, say }) {
         </div>
       )}
       <p className="my-2 min-h-7 text-xl leading-tight font-extrabold text-balance" role="status">{status}</p>
+      {view.canChange && (
+        <button disabled={!hostOnline || sent !== null} onClick={() => press('change')} className="mb-3 w-full border-4 border-bark bg-white py-2 text-xl font-extrabold disabled:opacity-50">
+          {me.cards.length > 1 ? 'Change my cards' : 'Change my card'}<span className="block text-sm font-bold">Locks when the first number rolls</span>
+        </button>
+      )}
       <div className={me.cards.length > 1 ? 'space-y-5' : ''}>
         {me.cards.map((no) => <BingoCard key={no} title={!playing || me.cards.length > 1} seed={view.seed} no={no} marked={marked} winning={mine.find((w) => w.card === no)?.cells} onTap={me.auto ? undefined : tap} />)}
       </div>
       {playing && (
         <div className="fixed inset-x-0 bottom-0 border-t-4 border-bark bg-chalk p-2">
-          <button disabled={!hostOnline || wait || mine.length > 0 || !called.length} onClick={claim} className="mx-auto block w-full max-w-lg border-4 border-bark bg-tomato py-2 font-sign text-4xl text-chalk disabled:opacity-45">Bingo!</button>
+          {view.turn && !myTurn && called.length < TOP && <p className="mb-1 truncate text-center text-lg leading-tight font-bold">{view.turn.name} {view.rolling ? 'is rolling' : 'rolls next'}</p>}
+          <div className="mx-auto flex max-w-lg gap-2">
+            {myTurn && called.length < TOP && <button disabled={!hostOnline || sent !== null || !canRoll} onClick={() => press('roll')} className="flex-1 border-4 border-bark bg-mustard py-2 font-sign text-3xl disabled:opacity-45">{view.rolling ? 'Rolling' : 'Roll!'}</button>}
+            <button disabled={!hostOnline || wait || mine.length > 0 || !called.length} onClick={claim} className={`flex-1 border-4 border-bark bg-tomato py-2 font-sign text-chalk disabled:opacity-45 ${myTurn ? 'text-3xl' : 'text-4xl'}`}>Bingo!</button>
+          </div>
         </div>
       )}
     </main>
