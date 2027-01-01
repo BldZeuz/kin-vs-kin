@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ball, LETTER_COLORS } from '../components/BingoBits.jsx'
 import { QrCode } from '../components/QrCode.jsx'
-import { callName, cardLabel, isFull, LETTERS, MAX_CARDS, NAME_LENGTH, patternNames, readyCard, TOP, winnersNow } from '../game/bingo.js'
+import { callName, cardLabel, isFull, LETTERS, marksItself, MAX_CARDS, NAME_LENGTH, patternNames, readyCard, TOP, winnersNow } from '../game/bingo.js'
 import { BingoLimits } from './BingoLimits.jsx'
 import { newSeed } from './BingoSetup.jsx'
 import { TvPreview } from './TvPreview.jsx'
@@ -138,6 +138,7 @@ function Players({ b, dispatch }) {
               <li key={p.id} className="px-3 py-2">
                 <button type="button" aria-expanded={open} onClick={() => setEditing(open ? null : p.id)} className="flex w-full items-baseline gap-2 text-left">
                   <b className="min-w-0 flex-1 truncate text-lg">{wins.length > 0 && '★ '}{p.name}</b>
+                  {marksItself(b, p) && <span className="shrink-0 bg-mustard px-1.5 text-sm font-bold">Auto-mark</span>}
                   <span className="shrink-0 font-bold tabular-nums">{p.cards.length > 1 ? 'Cards' : 'Card'} {p.cards.length > 3 ? `${cardLabel(p.cards[0])} +${p.cards.length - 1}` : p.cards.map(cardLabel).join(', ')}</span>
                 </button>
                 {open && (
@@ -149,6 +150,10 @@ function Players({ b, dispatch }) {
                       <span className="px-1 font-bold">{p.cards.length} {p.cards.length === 1 ? 'card' : 'cards'}</span>
                       <Btn aria-label="One more card" disabled={p.cards.length >= MAX_CARDS} onClick={() => dispatch({ type: 'B_CARDS', id: p.id, count: p.cards.length + 1 })}>+</Btn>
                     </span>
+                    <label className="flex w-full items-center gap-2 font-bold">
+                      <input type="checkbox" className="h-5 w-5 accent-bottle" checked={marksItself(b, p)} onChange={(e) => dispatch({ type: 'B_AUTO_MARK', id: p.id, on: e.target.checked })} />
+                      Mark this player&rsquo;s numbers automatically
+                    </label>
                     <Btn onClick={() => dispatch({ type: 'B_NEW_CARDS', id: p.id })}>Different cards</Btn>
                     <Btn onClick={() => dispatch({ type: 'B_REMOVE', id: p.id })}>Remove player</Btn>
                   </div>

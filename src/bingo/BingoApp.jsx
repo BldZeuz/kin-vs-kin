@@ -80,14 +80,14 @@ function Play({ view, me, hostOnline, say }) {
     else setTip(phase === 'join' ? 'The game has not started yet.' : `${callName(n)} has not been called.`)
   }
   const claim = () => { setSeenMiss(view.miss?.count ?? 0); setTip(null); setWait(true); say({ type: 'claim' }) }
-  const marked = view.autoMark ? called : marks.filter((n) => called.includes(n))
+  const marked = me.auto ? called : marks.filter((n) => called.includes(n))
   const playing = phase !== 'join'
   const status = !hostOnline ? 'Waiting for the host...'
     : mine.length ? `You won with ${patternNames(mine.flatMap((w) => w.patterns).filter((id, i, all) => all.indexOf(id) === i))}! Show everyone your card.`
       : phase === 'win' ? `${winners.map((w) => w.name).join(', ')} got a bingo!`
         : tip ?? (miss ? 'Not a bingo yet. Keep going!'
           : phase === 'join' ? `You’re in! ${me.cards.length > 1 ? 'These are your cards' : 'This is your card'}. Wait for the host to start.`
-            : view.rolling ? 'Rolling the next number...' : !last ? 'Get ready for the first number.' : view.autoMark ? 'Your numbers are marked for you.' : 'Tap the numbers you have.')
+            : view.rolling ? 'Rolling the next number...' : !last ? 'Get ready for the first number.' : me.auto ? 'Your numbers are marked for you.' : 'Tap the numbers you have.')
   return (
     <main className={`${page} pb-28 ${playing ? 'pt-3!' : ''} ${mine.length ? 'bg-mustard' : ''}`}>
       <div className="flex items-baseline justify-between gap-3">
@@ -118,7 +118,7 @@ function Play({ view, me, hostOnline, say }) {
       )}
       <p className="my-2 min-h-7 text-xl leading-tight font-extrabold text-balance" role="status">{status}</p>
       <div className={me.cards.length > 1 ? 'space-y-5' : ''}>
-        {me.cards.map((no) => <BingoCard key={no} title={!playing || me.cards.length > 1} seed={view.seed} no={no} marked={marked} winning={mine.find((w) => w.card === no)?.cells} onTap={view.autoMark ? undefined : tap} />)}
+        {me.cards.map((no) => <BingoCard key={no} title={!playing || me.cards.length > 1} seed={view.seed} no={no} marked={marked} winning={mine.find((w) => w.card === no)?.cells} onTap={me.auto ? undefined : tap} />)}
       </div>
       {playing && (
         <div className="fixed inset-x-0 bottom-0 border-t-4 border-bark bg-chalk p-2">

@@ -116,6 +116,8 @@ export const updateSaved = (b) => (b.patterns ? b : {
 })
 
 export const winnersNow = (b) => b.winners.filter((w) => w.at === b.called.length)
+// A choice made for one player wins over the setting for everyone.
+export const marksItself = (b, player) => player.auto ?? b.autoMark
 export const isFull = (b) => b.players.length >= b.maxPlayers
 
 const clamp = (n, lo, hi, or) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Math.round(Number(n)))) : or)
@@ -197,11 +199,15 @@ export function bingoStep(b, a) {
       const count = clamp(a.count, 1, MAX_CARDS, null)
       return player && count && count !== player.cards.length ? [dealTo(b, a.id, count), null] : null
     }
+    case 'B_AUTO_MARK':
+      return player ? [{ ...b, players: b.players.map((p) => (p === player ? { ...p, auto: Boolean(a.on) } : p)) }, null] : null
     case 'B_NEW_CARDS':
       return player ? [dealTo(b, a.id, player.cards.length, false), null] : null
     case 'B_LIMITS': {
       const next = { ...b, ...tidyLimits(a, b) }
       if (b.phase === 'win') next.patterns = b.patterns
+      // Switching it for everyone replaces the choices made for single players.
+      if (next.autoMark !== b.autoMark) next.players = b.players.map((p) => ({ ...p, auto: undefined }))
       if (b.phase !== 'join') next.cardsEach = b.cardsEach
       return [next.cardsEach === b.cardsEach ? next : dealTo(next, null, next.cardsEach), null]
     }

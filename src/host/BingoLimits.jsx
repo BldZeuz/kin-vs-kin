@@ -68,7 +68,7 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
       </div>
       <label className="flex gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-bottle" checked={value.autoMark} onChange={(e) => onChange({ autoMark: e.target.checked })} />
-        <span><b>Mark cards automatically</b><br />Off: players tap their own numbers.</span>
+        <span><b>Mark cards automatically for everyone</b><br />Off: players tap their own numbers. To help one person only, tap their name in the Players list.</span>
       </label>
     </div>
   )

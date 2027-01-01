@@ -194,3 +194,20 @@ describe('patterns the host draws', () => {
     expect(start(1, { patterns: ids }).bingo.patterns).toHaveLength(MAX_PATTERNS)
   })
 })
+
+describe('marking cards automatically', () => {
+  const autos = (s) => publicState(s, 0).bingo.players.map((p) => Boolean(p.auto))
+  it('can be on for one player only, and stays on in the next round', () => {
+    const s = run(start(3), { type: 'B_AUTO_MARK', id: 'p2', on: true })
+    expect(autos(s)).toEqual([false, true, false])
+    expect(autos(run(s, { type: 'B_RENAME', id: 'p2', name: 'Lola' }, { type: 'B_NEW_ROUND', seed: 9 }))).toEqual([false, true, false])
+    expect(autos(run(s, { type: 'B_LIMITS', cardsEach: 2 }))).toEqual([false, true, false])
+  })
+  it('can be off for one player, and the switch for everyone starts afresh', () => {
+    let s = run(start(3, { autoMark: true }), { type: 'B_AUTO_MARK', id: 'p1', on: false })
+    expect(autos(s)).toEqual([false, true, true])
+    s = run(s, { type: 'B_LIMITS', autoMark: false })
+    expect(autos(s)).toEqual([false, false, false])
+    expect(autos(run(s, { type: 'B_LIMITS', autoMark: true }))).toEqual([true, true, true])
+  })
+})
