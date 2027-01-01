@@ -120,11 +120,14 @@ export const winnersNow = (b) => b.winners.filter((w) => w.at === b.called.lengt
 export const marksItself = (b, player) => player.auto ?? b.autoMark
 export const isFull = (b) => b.players.length >= b.maxPlayers
 
-// Players roll in the order they joined. Someone who left hands the turn on.
-export const roller = (b) => (b.playersRoll ? b.players.find((p) => p.id === b.turn) ?? b.players[0] ?? null : null)
+// The host can choose who rolls. Like marking, that wins over the setting for everyone.
+export const mayRoll = (b, player) => Boolean(player.rolls ?? b.playersRoll)
+export const rollers = (b) => b.players.filter((p) => mayRoll(b, p))
+// They take turns in the order they joined. Null means only the host rolls.
+export const roller = (b) => rollers(b).find((p) => p.id === b.turn) ?? rollers(b)[0] ?? null
 const passTurn = (b) => {
-  const at = b.players.indexOf(roller(b))
-  return b.players[(at + 1) % b.players.length]?.id ?? null
+  const all = rollers(b)
+  return all[(all.indexOf(roller(b)) + 1) % all.length]?.id ?? null
 }
 // Players may change cards only until the first number rolls.
 export const cardsLocked = (b) => !['join', 'play'].includes(b.phase) || b.called.length > 0 || Boolean(b.rolling)
@@ -214,6 +217,8 @@ export function bingoStep(b, a) {
     }
     case 'B_AUTO_MARK':
       return player ? [{ ...b, players: b.players.map((p) => (p === player ? { ...p, auto: Boolean(a.on) } : p)) }, null] : null
+    case 'B_MAY_ROLL':
+      return player ? [{ ...b, turn: !a.on && player === roller(b) ? passTurn(b) : b.turn, players: b.players.map((p) => (p === player ? { ...p, rolls: Boolean(a.on) } : p)) }, null] : null
     case 'B_NEW_CARDS':
       return player ? [dealTo(b, a.id, player.cards.length, false), null] : null
     // A player asks for other cards from their own phone.
@@ -223,7 +228,8 @@ export function bingoStep(b, a) {
       const next = { ...b, ...tidyLimits(a, b) }
       if (b.phase === 'win') next.patterns = b.patterns
       // Switching it for everyone replaces the choices made for single players.
-      if (next.autoMark !== b.autoMark) next.players = b.players.map((p) => ({ ...p, auto: undefined }))
+      if (next.autoMark !== b.autoMark) next.players = next.players.map((p) => ({ ...p, auto: undefined }))
+      if (next.playersRoll !== Boolean(b.playersRoll)) next.players = next.players.map((p) => ({ ...p, rolls: undefined }))
       if (b.phase !== 'join') next.cardsEach = b.cardsEach
       return [next.cardsEach === b.cardsEach ? next : dealTo(next, null, next.cardsEach), null]
     }
@@ -243,7 +249,7 @@ export function bingoStep(b, a) {
       return bingoStep(b, { type: 'B_CALL', number: left[a.pick % left.length] })
     }
     case 'B_SKIP_TURN':
-      return b.playersRoll && canRoll(b) ? [{ ...b, turn: passTurn(b) }, null] : null
+      return roller(b) && canRoll(b) ? [{ ...b, turn: passTurn(b) }, null] : null
     case 'B_LAND':
       return b.rolling ? land(b, b.rolling.number) : null
     case 'B_ROLL_CANCEL':

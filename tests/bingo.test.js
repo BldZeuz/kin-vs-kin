@@ -276,3 +276,38 @@ describe('players changing their card', () => {
     expect(publicState(s, 0).bingo.canChange).toBe(false)
   })
 })
+
+describe('choosing who rolls', () => {
+  const roll = (i) => ({ type: 'B_ROLL', id: `p${i}`, pick: 0 })
+  const may = (i, on = true) => ({ type: 'B_MAY_ROLL', id: `p${i}`, on })
+  const turn = (s) => publicState(s, 0).bingo.turn?.id ?? null
+  it('lets only the chosen person roll, every time', () => {
+    let s = run(start(3), may(2), { type: 'B_START' }, roll(1), roll(3))
+    expect([s.bingo.called, turn(s)]).toEqual([[], 'p2'])
+    s = run(s, roll(2), roll(2), roll(1), roll(2))
+    expect([s.bingo.called, turn(s)]).toEqual([[1, 2, 3], 'p2'])
+    expect(turn(run(s, { type: 'B_NEW_ROUND', seed: 5 }, { type: 'B_START' }))).toBe('p2')
+  })
+  it('takes turns among the chosen ones only', () => {
+    let s = run(start(4), may(2), may(4), { type: 'B_START' }, roll(2))
+    expect(turn(s)).toBe('p4')
+    s = run(s, roll(3), roll(4))
+    expect([s.bingo.called, turn(s)]).toEqual([[1, 2], 'p2'])
+  })
+  it('goes back to the host when nobody is left to roll', () => {
+    const s = run(start(3), may(2), { type: 'B_START' })
+    for (const a of [may(2, false), { type: 'B_REMOVE', id: 'p2' }]) {
+      const t = run(s, a)
+      expect(turn(t)).toBe(null)
+      expect(run(t, { type: 'B_CALL', number: 8 }).bingo.called).toEqual([8])
+    }
+  })
+  it('can leave one person out, and the switch for everyone starts afresh', () => {
+    let s = run(start(3, { playersRoll: true }), { type: 'B_START' }, may(1, false))
+    expect(turn(s)).toBe('p2')
+    s = run(s, roll(2), roll(3))
+    expect(turn(s)).toBe('p2')
+    s = run(s, { type: 'B_LIMITS', playersRoll: false, autoMark: true })
+    expect([turn(s), publicState(s, 0).bingo.players.every((p) => p.auto)]).toEqual([null, true])
+  })
+})

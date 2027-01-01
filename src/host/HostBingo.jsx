@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ball, LETTER_COLORS } from '../components/BingoBits.jsx'
 import { QrCode } from '../components/QrCode.jsx'
-import { callName, cardLabel, isFull, LETTERS, marksItself, MAX_CARDS, NAME_LENGTH, patternNames, readyCard, roller, TOP, winnersNow } from '../game/bingo.js'
+import { callName, cardLabel, isFull, LETTERS, marksItself, MAX_CARDS, mayRoll, NAME_LENGTH, patternNames, readyCard, roller, rollers, TOP, winnersNow } from '../game/bingo.js'
 import { BingoLimits } from './BingoLimits.jsx'
 import { newSeed } from './BingoSetup.jsx'
 import { TvPreview } from './TvPreview.jsx'
@@ -86,7 +86,7 @@ function Calling({ b, callNext, dispatch }) {
             {b.rolling ? <Btn onClick={() => dispatch({ type: 'B_ROLL_CANCEL' })}>Cancel this roll</Btn> : last && <Btn onClick={() => dispatch({ type: 'B_UNCALL', number: last })}>Take back {callName(last)}</Btn>}
             <span className="font-bold">{b.called.length} of {TOP} called</span>
           </div>
-          {turn && !b.rolling && <div className="mt-3 flex flex-wrap items-center gap-3" role="status"><span className="text-lg font-bold">Waiting for <b>{turn.name}</b> to roll.</span>{b.players.length > 1 && <Btn onClick={() => dispatch({ type: 'B_SKIP_TURN' })}>Skip {turn.name}</Btn>}</div>}
+          {turn && !b.rolling && <div className="mt-3 flex flex-wrap items-center gap-3" role="status"><span className="text-lg font-bold">Waiting for <b>{turn.name}</b> to roll.</span>{rollers(b).length > 1 && <Btn onClick={() => dispatch({ type: 'B_SKIP_TURN' })}>Skip {turn.name}</Btn>}</div>}
         </div>
       </div>
       {b.miss && <p className="mt-4 border-2 border-bark bg-chalk px-3 py-2 font-bold" role="status">{b.miss.name} called bingo, but the card is not complete.</p>}
@@ -140,6 +140,7 @@ function Players({ b, dispatch }) {
               <li key={p.id} className="px-3 py-2">
                 <button type="button" aria-expanded={open} onClick={() => setEditing(open ? null : p.id)} className="flex w-full items-baseline gap-2 text-left">
                   <b className="min-w-0 flex-1 truncate text-lg">{wins.length > 0 && '★ '}{p.name}</b>
+                  {mayRoll(b, p) && <span className="shrink-0 bg-bottle px-1.5 text-sm font-bold text-chalk">Rolls</span>}
                   {marksItself(b, p) && <span className="shrink-0 bg-mustard px-1.5 text-sm font-bold">Auto-mark</span>}
                   <span className="shrink-0 font-bold tabular-nums">{p.cards.length > 1 ? 'Cards' : 'Card'} {p.cards.length > 3 ? `${cardLabel(p.cards[0])} +${p.cards.length - 1}` : p.cards.map(cardLabel).join(', ')}</span>
                 </button>
@@ -152,6 +153,10 @@ function Players({ b, dispatch }) {
                       <span className="px-1 font-bold">{p.cards.length} {p.cards.length === 1 ? 'card' : 'cards'}</span>
                       <Btn aria-label="One more card" disabled={p.cards.length >= MAX_CARDS} onClick={() => dispatch({ type: 'B_CARDS', id: p.id, count: p.cards.length + 1 })}>+</Btn>
                     </span>
+                    <label className="flex w-full items-center gap-2 font-bold">
+                      <input type="checkbox" className="h-5 w-5 accent-bottle" checked={mayRoll(b, p)} onChange={(e) => dispatch({ type: 'B_MAY_ROLL', id: p.id, on: e.target.checked })} />
+                      Let this player roll
+                    </label>
                     <label className="flex w-full items-center gap-2 font-bold">
                       <input type="checkbox" className="h-5 w-5 accent-bottle" checked={marksItself(b, p)} onChange={(e) => dispatch({ type: 'B_AUTO_MARK', id: p.id, on: e.target.checked })} />
                       Mark this player&rsquo;s numbers automatically
