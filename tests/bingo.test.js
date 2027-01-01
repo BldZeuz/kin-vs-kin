@@ -312,37 +312,92 @@ describe('choosing who rolls', () => {
   })
 })
 
-describe('Lucky 15', () => {
-  const lucky = (n, more) => start(n, { lucky: true, ...more })
-  it('makes cards of 15 different numbers, three under each letter, all unique', () => {
-    const sets = new Set()
-    for (let no = 1; no <= MAX_GUESTS * MAX_CARDS; no++) {
-      const card = cardFor(8, no, true)
-      expect(new Set(card).size).toBe(15)
-      card.forEach((n, i) => expect('BINGO'.indexOf(letterOf(n))).toBe(i % 5))
-      sets.add([...card].sort((a, b) => a - b).join())
-    }
-    expect(sets.size).toBe(MAX_GUESTS * MAX_CARDS)
-  })
+describe('Lucky cards', () => {
+  const lucky = (n, more) => start(n, { lucky: 15, ...more })
   it('wins on the fifteenth number and not before', () => {
     let s = run(lucky(2), { type: 'B_START' })
-    const card = cardFor(s.bingo.seed, 1, true)
+    const card = cardFor(s.bingo.seed, 1).filter(Boolean).slice(5, 20)
     s = run(call(s, card.slice(0, 14)), { type: 'B_CLAIM', id: 'p1' })
     expect(s.bingo).toMatchObject({ phase: 'play', miss: { id: 'p1' } })
     s = run(call(s, card), { type: 'B_CLAIM', id: 'p1' })
-    expect(s.bingo).toMatchObject({ phase: 'win', winners: [{ id: 'p1', patterns: ['lucky'] }] })
-    expect(publicState(s, 0).bingo).toMatchObject({ lucky: true, patterns: ['lucky'] })
+    expect(s.bingo).toMatchObject({ phase: 'win', winners: [{ id: 'p1', patterns: ['lucky:15'] }] })
+    expect(publicState(s, 0).bingo).toMatchObject({ lucky: 15, patterns: ['lucky:15'] })
     expect(publicState(s, 0).bingo.winners[0].cells).toHaveLength(15)
-    expect(run(s, { type: 'B_UNCALL', number: card[12] }).bingo).toMatchObject({ phase: 'play', winners: [] })
+    expect(run(s, { type: 'B_UNCALL', number: card[7] }).bingo).toMatchObject({ phase: 'play', winners: [] })
   })
   it('can change only before the start, and keeps the chosen patterns for classic', () => {
-    let s = run(start(1, { patterns: ['x'] }), { type: 'B_LIMITS', lucky: true }, { type: 'B_START' }, { type: 'B_LIMITS', lucky: false })
-    expect(s.bingo.lucky).toBe(true)
+    let s = run(start(1, { patterns: ['x'] }), { type: 'B_LIMITS', lucky: 15 }, { type: 'B_START' }, { type: 'B_LIMITS', lucky: 0 })
+    expect(s.bingo.lucky).toBe(15)
     s = run(s, { type: 'B_NEW_ROUND', seed: 3 })
-    expect(s.bingo.lucky).toBe(true)
-    expect(publicState(run(s, { type: 'B_LIMITS', lucky: false }), 0).bingo).toMatchObject({ lucky: false, patterns: ['x'] })
+    expect(s.bingo.lucky).toBe(15)
+    expect(publicState(run(s, { type: 'B_LIMITS', lucky: 0 }), 0).bingo).toMatchObject({ lucky: 0, patterns: ['x'] })
   })
   it('cannot be chosen as a classic pattern', () => {
-    expect(start(1, { patterns: ['lucky'] }).bingo.patterns).toEqual(['line'])
+    expect(start(1, { patterns: ['lucky:15'] }).bingo.patterns).toEqual(['line'])
+  })
+})
+
+describe('Lucky cards of any size', () => {
+  it('wins with any numbers of the card, for every size from 5 to 24', () => {
+    for (let size = 5; size <= 24; size++) {
+      let s = run(start(1, { lucky: size }), { type: 'B_START' })
+      const numbers = cardFor(s.bingo.seed, 1).filter(Boolean).reverse().slice(0, size)
+      const others = Array.from({ length: 75 }, (_, i) => i + 1).filter((n) => !cardFor(s.bingo.seed, 1).includes(n)).slice(0, 10)
+      s = run(call(s, [...others, ...numbers.slice(1)]), { type: 'B_CLAIM', id: 'p1' })
+      expect(s.bingo.phase).toBe('play')
+      s = run(call(s, numbers), { type: 'B_CLAIM', id: 'p1' })
+      expect(s.bingo).toMatchObject({ phase: 'win', winners: [{ patterns: [`lucky:${size}`] }] })
+      expect(publicState(s, 0).bingo.winners[0].cells).toHaveLength(size)
+    }
+  })
+  it('opens a Lucky 15 game saved before sizes', () => {
+    const old = { ...start(1, { lucky: 15 }).bingo, lucky: true, winners: [{ card: 1, patterns: ['lucky'] }] }
+    expect(updateSaved(old)).toMatchObject({ lucky: 15, winners: [{ patterns: ['lucky:15'] }] })
+  })
+  it('keeps the size within limits', () => {
+    expect([2, 99, 12, 'x'].map((lucky) => start(1, { lucky }).bingo.lucky)).toEqual([5, 24, 12, 15])
+  })
+})
+
+describe('the quiet balance', () => {
+  // How often the host's button gives each number, over evenly spread picks.
+  const odds = (s) => {
+    const count = {}
+    for (let i = 0; i < 7500; i++) {
+      const n = run(s, { type: 'B_DRAW', pick: Math.floor((i + 0.5) / 7500 * 4294967296) }).bingo.called.at(-1)
+      count[n] = (count[n] ?? 0) + 1
+    }
+    return count
+  }
+  // Player 1 needs one number, and player 2 needs another one.
+  const close = (wins) => {
+    const s = run(start(3, { patterns: ['corners'] }), { type: 'B_START' })
+    const [one, two] = [1, 2].map((no) => [0, 4, 20, 24].map((i) => cardFor(s.bingo.seed, no)[i]))
+    const [a, b] = [one.find((n) => !two.includes(n)), two.find((n) => !one.includes(n))]
+    const t = call(s, [...one, ...two].filter((n) => n !== a && n !== b))
+    return [{ ...t, bingo: { ...t.bingo, players: t.bingo.players.map((p) => (p.id === 'p1' ? { ...p, wins } : p)) } }, a, b]
+  }
+  it('makes the finishing number 20% less likely for each win, never below half', () => {
+    for (const [wins, chance] of [[0, 1], [1, 0.8], [2, 0.6], [3, 0.5], [9, 0.5]]) {
+      const [s, a, b] = close(wins)
+      const o = odds(s)
+      expect(o[a] / o[b]).toBeCloseTo(chance, 1)
+    }
+  })
+  it('works in Lucky too, where any open number finishes the card', () => {
+    let s = run(start(2, { lucky: 10 }), { type: 'B_START' })
+    const [one, two] = [1, 2].map((no) => cardFor(s.bingo.seed, no).filter(Boolean))
+    s = call(s, one.filter((n) => !two.includes(n)).slice(0, 9))
+    s = { ...s, bingo: { ...s.bingo, players: s.bingo.players.map((p, i) => ({ ...p, wins: i ? 0 : 3 })) } }
+    const o = odds(s)
+    const mine = one.find((n) => !s.bingo.called.includes(n))
+    const other = Array.from({ length: 75 }, (_, i) => i + 1).find((n) => !one.includes(n))
+    expect(o[mine] / o[other]).toBeCloseTo(0.5, 1)
+  })
+  it('counts wins over the rounds and never shows them', () => {
+    let s = run(start(2, { lucky: 5 }), { type: 'B_START' })
+    s = run(call(s, cardFor(s.bingo.seed, 1).filter(Boolean).slice(0, 5)), { type: 'B_CLAIM', id: 'p1' }, { type: 'B_NEW_ROUND', seed: 7 }, { type: 'B_NEW_ROUND', sameCards: true })
+    expect(s.bingo.players.map((p) => p.wins)).toEqual([1, 0])
+    expect(publicState(s, 0).bingo.players.every((p) => !('wins' in p))).toBe(true)
   })
 })

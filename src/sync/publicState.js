@@ -318,7 +318,7 @@ function bingoView(b) {
     phase: b.phase,
     round: b.round,
     seed: b.seed,
-    lucky: Boolean(b.lucky),
+    lucky: b.lucky ?? 0,
     patterns: winsWith(b),
     called: b.called,
     // Only that it is rolling: the number itself stays with the host until it lands.

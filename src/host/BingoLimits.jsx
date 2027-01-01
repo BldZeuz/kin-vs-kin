@@ -1,13 +1,13 @@
 import { PatternGrid } from '../components/BingoBits.jsx'
 import { useState } from 'react'
-import { isCustom, MAX_CARDS, MAX_GUESTS, MAX_PATTERNS, PATTERNS, patternOf, ROLLS } from '../game/bingo.js'
+import { isCustom, LUCKY, LUCKY_MAX, LUCKY_MIN, MAX_CARDS, MAX_GUESTS, MAX_PATTERNS, PATTERNS, patternOf, ROLLS } from '../game/bingo.js'
 import { myPatterns, saveMyPatterns } from './myPatterns.js'
 import { PatternMaker } from './PatternMaker.jsx'
 import { NumberField } from './ui.jsx'
 
-const MODES = [
-  { lucky: false, name: 'Classic bingo', text: 'Cards with 24 numbers and a free square. You choose the winning patterns.' },
-  { lucky: true, name: 'Lucky 15', text: 'Cards with 15 numbers. The first to fill all 15 wins.' },
+const modes = (count) => [
+  { lucky: 0, name: 'Classic bingo', text: 'You choose the winning patterns.' },
+  { lucky: count, name: `Lucky ${count}`, text: `Normal cards. The first to mark any ${count} numbers wins.` },
 ]
 
 // The same controls before the game and during it. `locked` stops changes that
@@ -40,16 +40,25 @@ export function BingoLimits({ value, onChange, locked = false, patternLocked = f
       <div role="group" aria-label="Game mode">
         <p className="mb-2"><b>Game mode</b>{locked && <><br />You can change this before the next round starts.</>}</p>
         <div className="grid gap-2 sm:grid-cols-2">
-          {MODES.map((m) => {
-            const on = Boolean(value.lucky) === m.lucky
+          {modes(value.lucky || LUCKY).map((m) => {
+            const on = Boolean(value.lucky) === Boolean(m.lucky)
             return (
-              <button key={m.name} type="button" disabled={locked} aria-pressed={on} onClick={() => onChange({ lucky: m.lucky })}
+              <button key={m.lucky ? 'lucky' : 'classic'} type="button" disabled={locked} aria-pressed={on} onClick={() => onChange({ lucky: m.lucky })}
                 className={`border-2 border-bark p-3 text-left disabled:cursor-not-allowed ${on ? 'bg-mustard' : 'bg-white enabled:hover:bg-chalk disabled:opacity-50'}`}>
                 <b className="text-xl font-extrabold">{m.name}{on && <span aria-hidden="true"> ✓</span>}</b><br />{m.text}
               </button>
             )
           })}
         </div>
+        {Boolean(value.lucky) && !locked && (
+          <div role="group" aria-label="Numbers needed to win" className="mt-3 flex flex-wrap items-center gap-2">
+            <b className="mr-1">Numbers needed to win</b>
+            {[10, 15].map((n) => <button key={n} type="button" aria-pressed={value.lucky === n} onClick={() => onChange({ lucky: n })} className={`border-2 border-bark px-4 py-1.5 font-extrabold ${value.lucky === n ? 'bg-mustard' : 'bg-white hover:bg-chalk'}`}>{n}</button>)}
+            <label className="ml-2 flex items-center gap-2 font-bold">or your own, {LUCKY_MIN} to {LUCKY_MAX}
+              <NumberField className="w-16" min={LUCKY_MIN} max={LUCKY_MAX} value={value.lucky} onCommit={(lucky) => onChange({ lucky })} />
+            </label>
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap gap-x-8 gap-y-3">
         <label className="font-bold">Cards for each player, 1 to {MAX_CARDS}

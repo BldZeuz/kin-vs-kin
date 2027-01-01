@@ -195,8 +195,7 @@ export function HostBingo({ state, dispatch, info }) {
     if (Date.now() - lastCall.current < 700) return
     lastCall.current = Date.now()
     if (b.rolling) return dispatch({ type: 'B_LAND' })
-    const left = Array.from({ length: TOP }, (_, i) => i + 1).filter((n) => !b.called.includes(n))
-    if (left.length) dispatch({ type: 'B_CALL', number: left[newSeed() % left.length] })
+    dispatch({ type: 'B_DRAW', pick: newSeed() })
   }
   useEffect(() => {
     const onKey = (e) => {

@@ -133,7 +133,7 @@ function Play({ view, me, hostOnline, say }) {
         </button>
       )}
       <div className={me.cards.length > 1 ? 'space-y-5' : ''}>
-        {me.cards.map((no) => <BingoCard key={no} title={!playing || me.cards.length > 1} seed={view.seed} no={no} lucky={view.lucky} marked={marked} winning={mine.find((w) => w.card === no)?.cells} onTap={me.auto ? undefined : tap} />)}
+        {me.cards.map((no) => <BingoCard key={no} title={!playing || me.cards.length > 1 || view.lucky > 0} seed={view.seed} no={no} goal={playing ? view.lucky : 0} marked={marked} winning={mine.find((w) => w.card === no)?.cells} onTap={me.auto ? undefined : tap} />)}
       </div>
       {playing && (
         <div className="fixed inset-x-0 bottom-0 border-t-4 border-bark bg-chalk p-2">
