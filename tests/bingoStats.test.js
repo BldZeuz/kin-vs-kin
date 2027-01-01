@@ -12,11 +12,11 @@ describe('bingo statistics', () => {
     const s = winRow(start())
     const once = recordRound([], s.bingo, 1000)
     expect(recordRound(once, s.bingo, 2000)).toBe(once)
-    const stats = bingoStats(once)
+    const stats = bingoStats(once, s.bingo)
     expect(stats).toMatchObject({ rounds: 1, players: 2, wins: 1, averageCalls: 5 })
     expect(stats.table).toEqual([
-      { name: 'Lola', rounds: 1, wins: 1, roundsWon: 1, fastest: 5 },
-      { name: 'Ben', rounds: 1, wins: 0, roundsWon: 0, fastest: null },
+      { name: 'Lola', rounds: 1, wins: 1, roundsWon: 1, fastest: 5, balance: 80 },
+      { name: 'Ben', rounds: 1, wins: 0, roundsWon: 0, fastest: null, balance: 100 },
     ])
     expect(stats.numbers).toHaveLength(5)
     expect(stats.recent[0]).toMatchObject({ at: 1000, game: 'Any line', calls: 5 })
@@ -28,7 +28,7 @@ describe('bingo statistics', () => {
     expect(recordRound(rounds, s.bingo, 2)).toBe(rounds) // nothing called yet
     s = run(s, { type: 'B_START' }, { type: 'B_CALL', number: 7 })
     rounds = recordRound(rounds, s.bingo, 3)
-    expect(bingoStats(rounds).table[0]).toEqual({ name: 'Nena', rounds: 2, wins: 1, roundsWon: 1, fastest: 5 })
+    expect(bingoStats(rounds).table[0]).toMatchObject({ name: 'Nena', rounds: 2, wins: 1, roundsWon: 1, fastest: 5 })
   })
   it('takes back a win or a round that was undone', () => {
     const s = winRow(start())
@@ -36,6 +36,17 @@ describe('bingo statistics', () => {
     const noWin = recordRound(rounds, run(s, { type: 'B_UNCALL', number: s.bingo.called[0] }).bingo, 2)
     expect(bingoStats(noWin)).toMatchObject({ rounds: 1, wins: 0, averageCalls: null })
     expect(recordRound(noWin, start().bingo, 3)).toEqual([])
+  })
+  it('shows the balance of the players in this game only', () => {
+    let s = winRow(start())
+    const rounds = recordRound([], s.bingo, 1)
+    const shown = (b) => bingoStats(rounds, b).table.map((p) => p.balance)
+    const withWins = (wins) => ({ ...s.bingo, winners: [], players: s.bingo.players.map((p) => (p.id === 'p1' ? { ...p, wins } : p)) })
+    expect([0, 1, 2, 3, 9].map((n) => shown(withWins(n))[0])).toEqual([100, 80, 60, 50, 50])
+    s = run(s, { type: 'B_NEW_ROUND', seed: 9 })
+    expect(shown(s.bingo)).toEqual([80, 100])
+    expect(shown(run(s, { type: 'B_REMOVE', id: 'p2' }).bingo)).toEqual([100, null])
+    expect(shown(null)).toEqual([null, null])
   })
   it('keeps the wins of someone who was removed', () => {
     const s = run(winRow(start()), { type: 'B_REMOVE', id: 'p1' })

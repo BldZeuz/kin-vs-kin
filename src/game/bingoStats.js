@@ -1,6 +1,6 @@
 // Bingo statistics. Every round is kept as one small record, and the totals are
 // always worked out from those records, so undoing a win also undoes its statistics.
-import { patternNames, TOP, winsWith } from './bingo.js'
+import { balanceOf, patternNames, TOP, winsWith } from './bingo.js'
 
 export const MAX_ROUNDS = 300
 const SHOWN_PLAYERS = 200
@@ -28,11 +28,13 @@ export function recordRound(rounds, b, now) {
 
 const average = (list) => (list.length ? Math.round(list.reduce((sum, n) => sum + n, 0) / list.length) : null)
 
-// What the statistics page receives. Player ids stay with the host.
-export function bingoStats(rounds) {
+// What the statistics page receives. Player ids stay with the host. `b` is the game
+// being played, if any: only its players have a balance, as a percentage.
+export function bingoStats(rounds, b = null) {
+  const chances = b ? balanceOf(b) : new Map()
   const people = new Map()
   const person = (id, name) => {
-    if (!people.has(id)) people.set(id, { name, rounds: 0, wins: 0, roundsWon: 0, fastest: null })
+    if (!people.has(id)) people.set(id, { name, rounds: 0, wins: 0, roundsWon: 0, fastest: null, balance: chances.has(id) ? Math.round(100 * chances.get(id)) : null })
     const p = people.get(id)
     p.name = name // the newest name
     return p

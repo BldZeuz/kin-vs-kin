@@ -42,7 +42,7 @@ function Players({ table }) {
           <thead>
             <tr className="border-b-4 border-bark align-bottom leading-tight">
               <th scope="col" className="py-2 pr-3 text-left">Name</th>
-              {['Wins', 'Rounds', 'Rounds won', 'Fastest win'].map((h) => <th key={h} scope="col" className={cell}>{h}</th>)}
+              {['Wins', 'Balance', 'Rounds', 'Rounds won', 'Fastest win'].map((h) => <th key={h} scope="col" className={cell}>{h}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y-2 divide-bark/20">
@@ -50,6 +50,7 @@ function Players({ table }) {
               <tr key={i}>
                 <th scope="row" className="py-2.5 pr-3 text-left text-xl font-extrabold whitespace-nowrap">{p.name}</th>
                 <td className={`${cell} text-xl font-extrabold`}>{p.wins}</td>
+                <td className={cell}>{p.balance ? `${p.balance}%` : '-'}</td>
                 <td className={cell}>{p.rounds}</td>
                 <td className={cell}>{Math.round((100 * p.roundsWon) / p.rounds)}%</td>
                 <td className={`${cell} whitespace-nowrap`}>{p.fastest ? count(p.fastest, 'number') : '-'}</td>
@@ -58,6 +59,7 @@ function Players({ table }) {
           </tbody>
         </table>
       </div>
+      <p className="mt-4 leading-snug"><b>Balance</b> is how likely the number that finishes a player&rsquo;s card is to be called, compared with normal (100%). Each win ahead of the player with the fewest wins in this game takes off 20%, down to 50%. If that number also finishes the card of someone with a higher balance, the higher one counts. Numbers the host taps are not affected.</p>
     </section>
   )
 }

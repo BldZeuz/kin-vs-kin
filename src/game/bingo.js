@@ -135,23 +135,28 @@ export const updateSaved = (b) => {
   return b.lucky === true ? { ...b, lucky: LUCKY, winners: b.winners.map((w) => ({ ...w, patterns: [`lucky:${LUCKY}`] })) } : b
 }
 
-// A quiet balance, kept in the rules only. Every win a player is ahead of the player
+// A quiet balance, shown only on the statistics page. Every win a player is ahead of the player
 // with the fewest makes a number that would finish their card 20% less likely to
 // come up, and never less than half as likely. If it also finishes the card of
 // someone with the fewest wins, nothing changes. Numbers the host taps are untouched.
 const BALANCE = 0.2
 const BALANCE_LOWEST = 0.5
 const winsOf = (b, p) => (p.wins ?? 0) + b.winners.filter((w) => w.id === p.id).length
-function drawNumber(b, pick) {
-  const left = Array.from({ length: TOP }, (_, i) => i + 1).filter((n) => !b.called.includes(n))
+// Each player's chance in the current game, from 0.5 to 1, where 1 is normal.
+export function balanceOf(b) {
   const wins = b.players.map((p) => winsOf(b, p))
   const fewest = Math.min(...wins)
+  return new Map(b.players.map((p, i) => [p.id, Math.max(BALANCE_LOWEST, 1 - BALANCE * (wins[i] - fewest))]))
+}
+function drawNumber(b, pick) {
+  const left = Array.from({ length: TOP }, (_, i) => i + 1).filter((n) => !b.called.includes(n))
+  const chances = balanceOf(b)
   const weight = new Map()
-  if (wins.some((n) => n > fewest)) {
+  if ([...chances.values()].some((c) => c < 1)) {
     const has = new Set(b.called)
     const waysOf = winsWith(b).map((id) => [id, patternOf(id)])
-    b.players.forEach((p, at) => {
-      const chance = Math.max(BALANCE_LOWEST, 1 - BALANCE * (wins[at] - fewest))
+    b.players.forEach((p) => {
+      const chance = chances.get(p.id)
       for (const no of p.cards) {
         const card = cardOf(b, no)
         const open = card.filter((n) => n && !has.has(n))

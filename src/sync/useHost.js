@@ -60,7 +60,7 @@ export function useHostSync(state, code, onWrongCode, dispatch) {
   useEffect(() => {
     if (!code) return
     const push = () => socket.current.send({ type: 'state', state: publicState(latest.current, Date.now()) })
-    const pushStats = () => socket.current.send({ type: 'stats', stats: bingoStats(loadRounds()) })
+    const pushStats = () => socket.current.send({ type: 'stats', stats: bingoStats(loadRounds(), latest.current.bingo) })
     socket.current = connect('host', {
       onOpen: (ws) => ws.send(JSON.stringify({ type: 'hello', code })),
       onMessage: (m) => {
@@ -93,12 +93,10 @@ export function useHostSync(state, code, onWrongCode, dispatch) {
   // Keeps the statistics page up to date while bingo is played.
   const { bingo } = state
   useEffect(() => {
-    if (!bingo) return
     const before = loadRounds()
-    const rounds = recordRound(before, bingo, Date.now())
-    if (rounds === before) return
-    saveRounds(rounds)
-    socket.current?.send({ type: 'stats', stats: bingoStats(rounds) })
+    const rounds = bingo ? recordRound(before, bingo, Date.now()) : before
+    if (rounds !== before) saveRounds(rounds)
+    socket.current?.send({ type: 'stats', stats: bingoStats(rounds, bingo) })
   }, [bingo])
   return status
 }
