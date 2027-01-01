@@ -14,15 +14,15 @@ export default function BoardApp() {
   const lastFx = useRef(null)
   const scene = useRef(null)
   const lastTunePlay = useRef(null)
+  const stealTimer = useRef(null)
 
   const game = gameById(view?.lobby ?? view?.screen)
   useEffect(() => { document.title = `${game?.name ?? SITE}: TV board` }, [game])
   useEffect(() => { loadCustomSounds() }, [])
-  useEffect(() => {
-    const mode = !started || view?.muted || view?.music === false ? 'off' : tensionLevel(view)
-    setTensionBed(mode)
-    return () => setTensionBed('off')
-  }, [started, view])
+  const bedMode = !started || view?.muted || view?.music === false ? 'off' : tensionLevel(view)
+  useEffect(() => { setTensionBed(bedMode) }, [bedMode])
+  useEffect(() => () => setTensionBed('off'), [])
+  useEffect(() => () => clearTimeout(stealTimer.current), [])
   useEffect(() => {
     const pb = view?.tune?.playback
     if (!started || view?.muted || !pb?.playing) {
@@ -42,7 +42,10 @@ export default function BoardApp() {
     if (!fresh) return
     if (!view.muted) play(view.fx.type)
     // The third strike is heard first, then the other family's chance.
-    if (!view.muted && view.fx.type === 'strike' && view.classic?.phase === 'steal') setTimeout(() => play('steal'), 1200)
+    clearTimeout(stealTimer.current)
+    if (!view.muted && view.fx.type === 'strike' && view.classic?.phase === 'steal') {
+      stealTimer.current = setTimeout(() => play('steal'), 1200)
+    }
     // Animated directly: a CSS class would need a remount to replay.
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !scene.current) return
     const t = view.fx.type

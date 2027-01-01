@@ -77,6 +77,8 @@ File names are matched case-insensitively by slot name (for example: `strike.mp3
 | `sad` | Comic sad trombone (*wah-wah-wah-waaaah*) |
 | `rimshot` | Joke sting (*ba-dum-tss!*) |
 | `tension` | Dramatic minor brass suspense sting |
+| `crowdAww` | Studio crowd descending *awwww!* reaction |
+| `gasp` | Sudden studio crowd gasp |
 
 ### Background Tension Music Loop
 | File name | Description |

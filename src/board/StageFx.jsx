@@ -24,6 +24,8 @@ const STINGERS = {
   sad: { text: 'WAAAH…', cls: 'bg-blue text-chalk border-[#17100b]' },
   rimshot: { text: 'BA-DUM-TSS!', cls: 'bg-mustard text-[#17100b] border-[#17100b]' },
   tension: { text: 'OH-OH…', cls: 'bg-plum text-[#ffd36b] border-[#17100b]' },
+  crowdAww: { text: 'AWWW…', cls: 'bg-blue text-chalk border-[#17100b]' },
+  gasp: { text: 'GASP!', cls: 'bg-plum text-[#ffd36b] border-[#17100b]' },
 }
 
 export function Confetti() {

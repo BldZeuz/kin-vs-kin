@@ -14,7 +14,7 @@ export function Clock({ clock, at, size = 130, muted }) {
   }, [clock.left, clock.running, at])
   const seconds = Math.ceil(left / 1000)
   const urgent = clock.running && seconds <= 5 && seconds > 0
-  useEffect(() => { if (urgent && !muted) play('tick') }, [urgent, seconds, muted])
+  useEffect(() => { if (urgent && !muted) play('tick', { pitch: 1 + (5 - seconds) * 0.08 }) }, [urgent, seconds, muted])
   const turn = 2 * Math.PI * 25
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} role="timer" aria-label={`${seconds} seconds`}
